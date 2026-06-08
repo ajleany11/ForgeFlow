@@ -1,73 +1,105 @@
-# React + TypeScript + Vite
+# ForgeFlow Startup Guide
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+This repository contains a Django backend and a Vite + React frontend.
 
-Currently, two official plugins are available:
+## 1. Backend (Django)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+### Prerequisites
+- Python 3.11+ (or compatible Python 3.x)
+- Git Bash / PowerShell / Command Prompt on Windows
 
-## React Compiler
+### Setup
+1. Open a terminal in the repository root (`c:\Users\GGreene\ForgeFlow`).
+2. Create a virtual environment (if one does not already exist):
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+python -m venv venv
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+3. Activate the virtual environment:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+- PowerShell:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```powershell
+venv\Scripts\Activate.ps1
 ```
+
+- Command Prompt:
+
+```cmd
+venv\Scripts\activate
+```
+
+4. Install the Python dependencies:
+
+```powershell
+pip install django djangorestframework
+```
+
+If you later add a `requirements.txt`, replace the install command with:
+
+```bash
+pip install -r requirements.txt
+```
+
+### Run database migrations
+
+```bash
+python manage.py migrate
+```
+
+### Start the Django development server
+
+```bash
+python manage.py runserver
+```
+
+The backend will be available at `http://127.0.0.1:8000/`.
+
+## 2. Frontend (React + Vite)
+
+The frontend code lives in `ForgeFlowFrontEnd/`.
+
+### Setup
+1. Open a new terminal and navigate to the frontend folder:
+
+```bash
+cd ForgeFlowFrontEnd
+```
+
+2. Install dependencies:
+
+```bash
+npm install
+```
+
+### Start the frontend development server
+
+```bash
+npm run dev
+```
+
+The frontend dev server will typically run at `http://127.0.0.1:5173/`.
+
+## 3. Common workflow
+
+1. Start the backend:
+
+```bash
+cd c:\Users\PIngraham\ForgeFlow
+venv\Scripts\Activate.ps1
+python manage.py runserver
+```
+
+2. Start the frontend in a second terminal:
+
+```bash
+cd c:\Users\PIngraham\ForgeFlow\ForgeFlowFrontEnd
+npm install
+npm run dev
+```
+
+## 4. Notes
+- The Django project uses SQLite at `db.sqlite3` by default.
+- `DEBUG = True` in `ForgeFlow/ForgeFlow/settings.py`, so this is configured for development.
+- If you need to create Django apps or add APIs, use `python manage.py startapp <appname>`.
