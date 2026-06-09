@@ -34,7 +34,7 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
         const endpoint = isSignup ? 'auth/register/' : 'auth/login/';
         // Construct the payload data object
         const payload = isSignup
-            ? { username, email, first_name: firstName, last_name: lastName, password, confirm_password: confirmPassword}
+            ? { username, email, password }
             : { username, password};
 
         try {
