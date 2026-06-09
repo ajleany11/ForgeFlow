@@ -34,8 +34,8 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
         const endpoint = isSignup ? 'auth/register/' : 'auth/login/';
         // Construct the payload data object
         const payload = isSignup
-            ? { username, email, first_name: firstName, last_name: lastName, password, confirm_password: confirmPassword }
-            : { username, password };
+            ? { username, email, first_name: firstName, last_name: lastName, password, confirm_password: confirmPassword}
+            : { username, password};
 
         try {
             const response = await api.post(endpoint, payload);
@@ -50,33 +50,17 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
                 if (token) onLogin(token);
             }
         } catch (err: unknown) {
-            let errorMsg = 'An error occurred. Please try again.';
-
-            if (axios.isAxiosError(err) && err.response?.data) {
-                const data = err.response.data as Record<string, unknown>;
-                if (typeof data.detail === 'string') {
-                    errorMsg = data.detail;
-                } else if (typeof data === 'object') {
-                    const messages: string[] = [];
-                    Object.values(data).forEach((value) => {
-                        if (Array.isArray(value)) {
-                            messages.push(value.join(' '));
-                        } else if (typeof value === 'string') {
-                            messages.push(value);
-                        }
-                    });
-                    if (messages.length) errorMsg = messages.join(' ');
-                }
-            }
-
+            const errorMsg = axios.isAxiosError<{ detail?: string }>(err)
+                ? err.response?.data?.detail || 'An error occurred. Please try again.'
+                : 'An error occurred. Please try again.';
             setError(errorMsg);
         } finally {
             setIsLoading(false);
         }
     };
     return (
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: '#f0f2f5' }}>
-            <form onSubmit={handleSubmit} style={{ background: '#fff', padding: '40px', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', display: 'flex', flexDirection: 'column', gap: '15px', width: '300px' }}>
+        <div style={{ minHeight: '100vh', background: '#f0f2f5', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '24px' }}>
+            <form onSubmit={handleSubmit} style={{ background: '#fff', padding: 'clamp(24px, 5vw, 40px)', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', display: 'flex', flexDirection: 'column', gap: '15px', width: '100%', maxWidth: '380px' }}>
                 <h2 style={{ textAlign: 'center', margin: '0' }}>{isSignup ? 'Create Account' : 'Django Sign in'}</h2>
 
                 {error && <div style={{ color: '#dc3545', fontSize: '14px', textAlign: 'center' }}>{error}</div>}
