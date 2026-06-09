@@ -41,6 +41,8 @@ INSTALLED_APPS = [
     #added apps 
     'rest_framework',
     'accounts',
+    'projects',
+    'models_routing',
     "corsheaders",
 ]
 

@@ -21,7 +21,12 @@ urlpatterns = [
     # django admin
     path('admin/', admin.site.urls),
 
-    #User management
-    path("api/auth/", include("accounts.urls")),
-    
+    # User management
+    path('api/auth/', include('accounts.urls')),
+
+    # Project API
+    path('api/', include('projects.urls')),
+
+    # Models Routing API
+    path('api/models-routing/', include('models_routing.urls')),
 ]
