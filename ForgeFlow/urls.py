@@ -29,4 +29,16 @@ urlpatterns = [
 
     # Models Routing API
     path('api/models-routing/', include('models_routing.urls')),
+
+    # UI Builder API
+    path('api/ui-builder/', include('ui_builder.urls')),
+
+    # Architecture API
+    path('api/architecture/', include('designer.urls')),
+
+    # API Designer API
+    path('api/api-designer/', include('api_designer.urls')),
+
+    # Workflows API
+    path('api/workflows/', include('workflows.urls')),
 ]

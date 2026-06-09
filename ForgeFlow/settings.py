@@ -43,6 +43,10 @@ INSTALLED_APPS = [
     'accounts',
     'projects',
     'models_routing',
+    'ui_builder',
+    'designer',
+    'api_designer',
+    'workflows',
     "corsheaders",
 ]
 
