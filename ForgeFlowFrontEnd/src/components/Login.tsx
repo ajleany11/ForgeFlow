@@ -59,8 +59,8 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
         }
     };
     return (
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', background: '#f0f2f5' }}>
-            <form onSubmit={handleSubmit} style={{ background: '#fff', padding: '40px', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', display: 'flex', flexDirection: 'column', gap: '15px', width: '300px' }}>
+        <div style={{ minHeight: '100vh', background: '#f0f2f5', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '24px' }}>
+            <form onSubmit={handleSubmit} style={{ background: '#fff', padding: 'clamp(24px, 5vw, 40px)', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', display: 'flex', flexDirection: 'column', gap: '15px', width: '100%', maxWidth: '380px' }}>
                 <h2 style={{ textAlign: 'center', margin: '0' }}>{isSignup ? 'Create Account' : 'Django Sign in'}</h2>
 
                 {error && <div style={{ color: '#dc3545', fontSize: '14px', textAlign: 'center' }}>{error}</div>}
