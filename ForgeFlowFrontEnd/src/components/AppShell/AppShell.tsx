@@ -8,13 +8,15 @@ interface AppShellProps {
 
 export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-            <Header />
-            <div style={{ display: 'flex', flex: 1}}>
+        <div className="ff-app-shell">
+            <div className="ff-shell-body">
                 <Sidebar />
-                <main style={{ flex: 1, padding: '20px', overflowY: 'auto'}}>
-                    {children}
-                </main>
+                <div className="ff-content-shell">
+                    <Header />
+                    <main className="ff-main-content">
+                        {children}
+                    </main>
+                </div>
             </div>
         </div>
     );
