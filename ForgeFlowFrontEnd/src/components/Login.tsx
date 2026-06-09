@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import api from '../api/api';
+import { loginUser, type LoginResponse } from '../api/authApi';
 
 interface LoginProps {
     onLogin: (token: string) => void;
@@ -25,29 +26,27 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
 
         // Client-side validation: Stop execution immediately if passwords mismatch
         if (isSignup && password !== confirmPassword) {
-            setError('Passwords do not match!');
+            setError('Passwords do not match! Please re-enter your password.');
             return;
         }
 
         setIsLoading(true);
         // Determine backend path based on mode
-        const endpoint = isSignup ? 'auth/register/' : 'auth/login/';
         // Construct the payload data object
         const payload = isSignup
             ? { username, email, first_name: firstName, last_name: lastName, password, confirm_password: confirmPassword}
             : { username, password};
 
         try {
-            const response = await api.post(endpoint, payload);
-
             if (isSignup) {
+                await api.post('auth/register/', payload);
                 setSuccess('Account created successfully! You can now log in.');
                 setIsSignup(false); // Flip UI back to login mode automatically
                 setPassword('');    // Clear password field for security
                 setConfirmPassword(''); // Reset input
             } else {
-                const token = response.data.access || response.data.token;
-                if (token) onLogin(token);
+                const loginResponse: LoginResponse = await loginUser(username, password);
+                onLogin(loginResponse.access);
             }
         } catch (err: unknown) {
             const errorMsg = axios.isAxiosError<{ detail?: string }>(err)
@@ -61,8 +60,8 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
     return (
         <div style={{ minHeight: '100vh', background: '#f0f2f5', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '24px' }}>
             <form onSubmit={handleSubmit} style={{ background: '#fff', padding: 'clamp(24px, 5vw, 40px)', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', display: 'flex', flexDirection: 'column', gap: '15px', width: '100%', maxWidth: '380px' }}>
-                <h2 style={{ textAlign: 'center', margin: '0' }}>{isSignup ? 'Create Account' : 'Django Sign in'}</h2>
-
+                <h2 style={{ textAlign: 'center', margin: '0' }}>{isSignup ? 'Create Account' : 'Django Sign in'}</h2> {/* Display Sign up or Login based on mode */}
+                <p style={{ textAlign: 'center', color: '#6b7280', fontSize: '14px', margin: '0' }}>{isSignup ? 'Welcome! Please fill in the details to create your account.' : 'Welcome back! Please enter your credentials to log in.'}</p>
                 {error && <div style={{ color: '#dc3545', fontSize: '14px', textAlign: 'center' }}>{error}</div>}
                 {success && <div style={{ color: '#28a745', fontSize: '14px', textAlign: 'center' }}>{success}</div>}
 

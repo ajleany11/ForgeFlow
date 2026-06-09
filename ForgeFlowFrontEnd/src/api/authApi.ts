@@ -12,6 +12,8 @@ export type LoginResponse = {
   };
 };
 
+export type CurrentUserResponse = LoginResponse["user"];
+
 export async function loginUser(username: string, password: string) {
   const response = await api.post<LoginResponse>("/auth/login/", {
     username,
@@ -22,6 +24,6 @@ export async function loginUser(username: string, password: string) {
 }
 
 export async function getCurrentUser() {
-  const response = await api.get("/auth/me/");
+  const response = await api.get<CurrentUserResponse>("/auth/me/");
   return response.data;
 }

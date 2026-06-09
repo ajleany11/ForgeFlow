@@ -135,8 +135,10 @@ a {
 }
 
 .ff-nav-section a span {
-  width: 22px;
+  width: 34px;
   color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
   opacity: 0.95;
   text-align: center;
 }
@@ -655,6 +657,44 @@ a {
   font-size: 13px;
   font-weight: 800;
   text-decoration: none;
+}
+
+.ff-state-banner,
+.ff-empty-state {
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  background: #ffffff;
+  color: var(--ff-muted);
+  font-size: 13px;
+}
+
+.ff-state-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.ff-state-banner.error {
+  color: #9d3d12;
+  border-color: #ffd5b5;
+  background: #fff7ed;
+}
+
+.ff-state-banner button {
+  min-height: 30px;
+  border: 1px solid #e0b08a;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #8a3a12;
+  font-weight: 800;
+}
+
+.ff-empty-state {
+  padding: 18px;
+  text-align: center;
+  background: #fbfcff;
 }
 
 .ff-timeline {
