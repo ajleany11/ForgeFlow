@@ -14,10 +14,11 @@ class UserSerializer(serializers.ModelSerializer):
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=8)
+    confirm_password = serializers.CharField(write_only=True, min_length=8)
 
     class Meta:
         model = User
-        fields = ["id", "username", "email", "password", "first_name", "last_name"]
+        fields = ["id", "username", "email", "password", "confirm_password", "first_name", "last_name"]
         extra_kwargs = {
             "email": {"required": True, "allow_blank": False},
             "first_name": {"required": False},
@@ -40,7 +41,13 @@ class RegisterSerializer(serializers.ModelSerializer):
         validate_password(value)
         return value
 
+    def validate(self, data):
+        if data.get("password") != data.get("confirm_password"):
+            raise serializers.ValidationError({"confirm_password": "Passwords do not match."})
+        return data
+
     def create(self, validated_data):
+        validated_data.pop("confirm_password", None)
         return User.objects.create_user(**validated_data)
 
 
