@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { AppShell } from './components/AppShell/AppShell';
 import { Login } from './components/Login';
+import { Dashboard } from './pages/Dashboard';
 import api from './api/api';
-
+import "./App.css";
 const App: React.FC = () => {
   const [token, setToken] = useState<string | null>(localStorage.getItem('authToken'));
 
@@ -26,13 +27,7 @@ const App: React.FC = () => {
 
   return (
     <AppShell>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
-        <h1>Welcome to the Dashboard</h1>
-        <button onClick={handleLogout} style={{ padding: '8px 15px', background: '#dc3545', color: '#fff', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>
-          Log Out
-        </button>
-      </div>
-      <p>This central layout content updates depending on the active route view.</p>
+      <Dashboard onLogout={handleLogout} />
     </AppShell>
   );
 }
