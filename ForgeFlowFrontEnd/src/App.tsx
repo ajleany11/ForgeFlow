@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AppShell } from './components/AppShell/AppShell';
 import { Login } from './components/Login';
 import { Dashboard } from './pages/Dashboard';
+import { FeatureLandingPage } from './pages/FeatureLandingPage';
 import api from './api/api';
 import { getCurrentUser } from './api/authApi';
 import {
@@ -11,7 +12,16 @@ import {
   getProjects,
   type DashboardData,
 } from './api/dashboardApi';
+import { getFeaturePageData, type FeaturePageData } from './api/featurePagesApi';
 import "./App.css";
+
+const featurePages = new Set([
+  'Architecture',
+  'Models & Routing',
+  'UI Builder',
+  'Workflows',
+  'API Designer',
+]);
 
 const mergeUserIntoDashboard = (data: DashboardData, user: Awaited<ReturnType<typeof getCurrentUser>>): DashboardData => {
   const displayName = user.first_name || user.username;
@@ -46,6 +56,9 @@ const App: React.FC = () => {
   const [searchValue, setSearchValue] = useState('');
   const [isDashboardLoading, setIsDashboardLoading] = useState(false);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
+  const [featurePageData, setFeaturePageData] = useState<FeaturePageData | null>(null);
+  const [isFeaturePageLoading, setIsFeaturePageLoading] = useState(false);
+  const [featurePageError, setFeaturePageError] = useState<string | null>(null);
 
   useEffect(() => {
     if (token) {
@@ -95,12 +108,36 @@ const App: React.FC = () => {
     return () => window.clearTimeout(timeoutId);
   }, [loadDashboardData]);
 
+  const loadFeaturePageData = useCallback(async (page: string) => {
+    if (!token || page === 'Dashboard' || !featurePages.has(page)) return;
+
+    setIsFeaturePageLoading(true);
+    setFeaturePageError(null);
+    setFeaturePageData(null);
+
+    try {
+      const nextData = await getFeaturePageData(page);
+      setFeaturePageData(nextData);
+    } catch {
+      setFeaturePageData(null);
+      setFeaturePageError(`Unable to load live ${page} data from the backend.`);
+    } finally {
+      setIsFeaturePageLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    void loadFeaturePageData(activePage);
+  }, [activePage, loadFeaturePageData]);
+
   const handleLogin = (newToken: string) => setToken(newToken);
 
   const handleLogout = () => {
     setToken(null);
     setDashboardData(fallbackDashboardData);
     setDashboardError(null);
+    setFeaturePageData(null);
+    setFeaturePageError(null);
     setActivePage(fallbackDashboardData.navigation.activePage);
   };
 
@@ -121,13 +158,33 @@ const App: React.FC = () => {
       onSearchChange={setSearchValue}
       onNavigate={setActivePage}
     >
-      <Dashboard
-        data={dashboardData}
-        isLoading={isDashboardLoading}
-        error={dashboardError}
-        onRetry={loadDashboardData}
-        onLogout={handleLogout}
-      />
+      {activePage === 'Dashboard' ? (
+        <Dashboard
+          data={dashboardData}
+          isLoading={isDashboardLoading}
+          error={dashboardError}
+          onRetry={loadDashboardData}
+          onLogout={handleLogout}
+        />
+      ) : featurePages.has(activePage) ? (
+        <FeatureLandingPage
+          page={activePage}
+          data={featurePageData}
+          dashboardData={dashboardData}
+          isLoading={isFeaturePageLoading}
+          error={featurePageError}
+          onRetry={() => loadFeaturePageData(activePage)}
+        />
+      ) : (
+        <FeatureLandingPage
+          page={activePage}
+          data={featurePageData}
+          dashboardData={dashboardData}
+          isLoading={false}
+          error={null}
+          onRetry={() => loadFeaturePageData(activePage)}
+        />
+      )}
     </AppShell>
   );
 }

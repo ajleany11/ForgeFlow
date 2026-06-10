@@ -89,6 +89,17 @@ class RouteDefinitionViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
 
+class ModelsRoutingOverviewView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        return Response({
+            'page': 'Models & Routing',
+            'status': 'ready',
+            'description': 'Backend endpoint for live model definitions, relationships, and route metadata.',
+        })
+
+
 class ValidationView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
