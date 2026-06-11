@@ -87,7 +87,7 @@ const Settings: React.FC = () => {
         </div>
       </div>
 
-      <style jsx>{`
+      <style>{`
         .settings-container {
           max-width: 1200px;
           margin: 0 auto;
