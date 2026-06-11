@@ -50,6 +50,13 @@ class ApiEndpoint(models.Model):
         related_name='api_endpoints',
         on_delete=models.SET_NULL,
     )
+    project = models.ForeignKey(
+        'projects.Project',
+        null=True,
+        blank=True,
+        related_name='api_endpoints',
+        on_delete=models.SET_NULL,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -6,7 +6,11 @@ from .models import ModelDefinition, RouteDefinition
 
 class RouteDefinitionAutoGenerationTests(TestCase):
     def setUp(self):
+        from projects.models import Project
+
+        project = Project.objects.create(name='MRProject', slug='mr-project')
         self.model_definition = ModelDefinition.objects.create(
+            project=project,
             name='TestModel',
             app_label='testapp',
         )

@@ -2,6 +2,7 @@ from django.db import models
 
 
 class ModelDefinition(models.Model):
+    project = models.ForeignKey('projects.Project', on_delete=models.CASCADE, related_name='models')
     name = models.CharField(max_length=200)
     app_label = models.CharField(max_length=200)
     description = models.TextField(blank=True)
@@ -9,8 +10,8 @@ class ModelDefinition(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        unique_together = ('name', 'app_label')
-        ordering = ['app_label', 'name']
+        unique_together = ('name', 'project')
+        ordering = ['project', 'app_label', 'name']
         verbose_name = 'model definition'
         verbose_name_plural = 'model definitions'
 
@@ -84,6 +85,7 @@ class RouteDefinition(models.Model):
     ]
 
     model = models.ForeignKey(ModelDefinition, on_delete=models.CASCADE, related_name='routes')
+    project = models.ForeignKey('projects.Project', on_delete=models.CASCADE, related_name='routes', null=True, blank=True)
     url_pattern = models.CharField(max_length=255)
     methods = models.JSONField(default=list, blank=True)
     description = models.TextField(blank=True)

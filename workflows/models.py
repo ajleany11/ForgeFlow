@@ -10,6 +10,7 @@ class Workflow(models.Model):
         ('archived', 'Archived'),
     ]
     
+    project = models.ForeignKey('projects.Project', on_delete=models.CASCADE, related_name='workflows', null=True, blank=True)
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='draft')

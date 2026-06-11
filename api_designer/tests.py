@@ -10,7 +10,10 @@ class APIDesignerPreviewTests(APITestCase):
         self.user = user_model.objects.create_user(username='previewuser', password='testpass')
         self.client.force_authenticate(user=self.user)
 
-        self.model = ModelDefinition.objects.create(name='TestModel', app_label='testapp')
+        from projects.models import Project
+
+        project = Project.objects.create(name='APIDesigner Project', slug='api-designer')
+        self.model = ModelDefinition.objects.create(project=project, name='TestModel', app_label='testapp')
         FieldDefinition.objects.create(model=self.model, name='title', field_type='char', required=True)
         FieldDefinition.objects.create(model=self.model, name='count', field_type='int')
 

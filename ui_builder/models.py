@@ -10,6 +10,7 @@ class Page(models.Model):
         ('archived', 'Archived'),
     ]
 
+    project = models.ForeignKey('projects.Project', on_delete=models.CASCADE, related_name='pages', null=True, blank=True)
     name = models.CharField(max_length=255)
     slug = models.SlugField(max_length=255, unique=True)
     description = models.TextField(blank=True)
