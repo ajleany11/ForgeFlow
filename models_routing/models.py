@@ -97,3 +97,63 @@ class RouteDefinition(models.Model):
     def __str__(self):
         methods = ','.join(self.methods) if self.methods else 'UNSPECIFIED'
         return f"{self.model} [{methods}] -> {self.url_pattern}"
+
+    def save(self, *args, **kwargs):
+        previous_path = None
+        previous_methods = []
+        if self.pk:
+            original = RouteDefinition.objects.filter(pk=self.pk).first()
+            if original:
+                previous_path = original.url_pattern
+                previous_methods = [m.strip().upper() for m in (original.methods or []) if m]
+
+        super().save(*args, **kwargs)
+        self.sync_api_endpoints(previous_path=previous_path, previous_methods=previous_methods)
+
+    def delete(self, *args, **kwargs):
+        self.remove_api_endpoints()
+        super().delete(*args, **kwargs)
+
+    def normalize_methods(self, methods):
+        return [m.strip().upper() for m in (methods or []) if isinstance(m, str) and m.strip()]
+
+    def sync_api_endpoints(self, previous_path=None, previous_methods=None):
+        from api_designer.models import ApiEndpoint
+
+        new_methods = set(self.normalize_methods(self.methods))
+        previous_methods = set(previous_methods or [])
+
+        # Remove endpoints tied to the previous route configuration when the URL path changes.
+        if previous_path and previous_path != self.url_pattern:
+            ApiEndpoint.objects.filter(
+                route_definition=self,
+                path=previous_path,
+                method__in=previous_methods,
+            ).delete()
+
+        existing_endpoints = {endpoint.method: endpoint for endpoint in ApiEndpoint.objects.filter(route_definition=self)}
+
+        for method in new_methods:
+            endpoint = existing_endpoints.pop(method, None)
+            if endpoint:
+                endpoint.name = f"{self.model.name} {method}"
+                endpoint.path = self.url_pattern
+                endpoint.description = self.description
+                endpoint.save()
+            else:
+                ApiEndpoint.objects.create(
+                    name=f"{self.model.name} {method}",
+                    path=self.url_pattern,
+                    method=method,
+                    description=self.description,
+                    route_definition=self,
+                )
+
+        # Remove any endpoints that no longer belong to this route.
+        for orphan in existing_endpoints.values():
+            orphan.delete()
+
+    def remove_api_endpoints(self):
+        from api_designer.models import ApiEndpoint
+
+        ApiEndpoint.objects.filter(route_definition=self).delete()
