@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from .models import Workflow, WorkflowEdge, WorkflowNode
+from projects.models import Project
 
 
 class WorkflowNodeSerializer(serializers.ModelSerializer):
@@ -42,6 +43,7 @@ class WorkflowEdgeSerializer(serializers.ModelSerializer):
 
 
 class WorkflowGraphSerializer(serializers.ModelSerializer):
+    project = serializers.PrimaryKeyRelatedField(queryset=Project.objects.all(), required=False, allow_null=True)
     nodes = WorkflowNodeSerializer(many=True)
     edges = WorkflowEdgeSerializer(many=True)
 
@@ -49,6 +51,7 @@ class WorkflowGraphSerializer(serializers.ModelSerializer):
         model = Workflow
         fields = [
             'id',
+            'project',
             'name',
             'description',
             'status',
@@ -100,13 +103,14 @@ class WorkflowGraphSerializer(serializers.ModelSerializer):
 
     def _build_edges(self, workflow, edges_data, node_map):
         for edge_data in edges_data:
-            source_node = node_map[edge_data.pop('source_node_id')]
-            target_node = node_map[edge_data.pop('target_node_id')]
+            data = dict(edge_data)
+            source_node = node_map[data.pop('source_node_id')]
+            target_node = node_map[data.pop('target_node_id')]
             WorkflowEdge.objects.create(
                 workflow=workflow,
                 source_node=source_node,
                 target_node=target_node,
-                **edge_data,
+                **data,
             )
 
     def create(self, validated_data):

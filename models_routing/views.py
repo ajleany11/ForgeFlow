@@ -42,14 +42,16 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
     lookup_field = 'id'
 
     @action(detail=True, methods=['get'], url_path='fields')
-    def list_fields(self, request, pk=None):
+    def list_fields(self, request, id=None):
+        # Use `id` because lookup_field='id' on this viewset
         model = self.get_object()
         fields = model.fields.all()
         serializer = FieldDefinitionSerializer(fields, many=True)
         return Response(serializer.data)
 
     @action(detail=True, methods=['post'], url_path='fields')
-    def create_field(self, request, pk=None):
+    def create_field(self, request, id=None):
+        # Use `id` because lookup_field='id' on this viewset
         model = self.get_object()
         serializer = FieldDefinitionSerializer(data=request.data)
         if serializer.is_valid():

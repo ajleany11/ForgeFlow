@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, transaction
 
 
 class ModelDefinition(models.Model):
@@ -119,6 +119,7 @@ class RouteDefinition(models.Model):
     def normalize_methods(self, methods):
         return [m.strip().upper() for m in (methods or []) if isinstance(m, str) and m.strip()]
 
+    @transaction.atomic
     def sync_api_endpoints(self, previous_path=None, previous_methods=None):
         from api_designer.models import ApiEndpoint
 

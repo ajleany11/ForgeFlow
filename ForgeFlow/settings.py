@@ -25,7 +25,10 @@ SECRET_KEY = 'django-insecure-kg+nq=6243l_xewtmxy%h)7#w4y3h1%-r6qi+v)=sfzbblx_z0
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+]
 
 
 # Application definition
@@ -149,4 +152,5 @@ REST_FRAMEWORK = {
 }
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 AUTH_USER_MODEL = "accounts.User"
