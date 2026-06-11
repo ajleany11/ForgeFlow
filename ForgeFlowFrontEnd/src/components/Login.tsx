@@ -4,7 +4,7 @@ import api from '../api/api';
 import { loginUser, type LoginResponse } from '../api/authApi';
 
 interface LoginProps {
-    onLogin: (token: string) => void;
+    onLogin: (token: string, refreshToken: string) => void;
 }
 
 export const Login: React.FC<LoginProps> = ({ onLogin }) => {
@@ -46,7 +46,7 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
                 setConfirmPassword(''); // Reset input
             } else {
                 const loginResponse: LoginResponse = await loginUser(username, password);
-                onLogin(loginResponse.access);
+                onLogin(loginResponse.access, loginResponse.refresh);
             }
         } catch (err: unknown) {
             const errorMsg = axios.isAxiosError<{ detail?: string }>(err)

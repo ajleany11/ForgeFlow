@@ -226,11 +226,11 @@ export async function getProjects() {
 }
 
 export async function getDashboardSummary() {
-  const response = await api.get<DashboardData>("/dashboard/summary/");
+  const response = await api.get<DashboardData>("/projects/metrics/");
   return response.data;
 }
 
 export async function getProjectDashboard(projectSlug: string) {
-  const response = await api.get<DashboardData>(`/projects/${projectSlug}/dashboard/`);
+  const response = await api.get<DashboardData>(`/projects/metrics/?project=${encodeURIComponent(projectSlug)}`);
   return response.data;
 }

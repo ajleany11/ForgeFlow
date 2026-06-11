@@ -27,3 +27,11 @@ export async function getCurrentUser() {
   const response = await api.get<CurrentUserResponse>("/auth/me/");
   return response.data;
 }
+
+export async function refreshAccessToken(refresh: string) {
+  const response = await api.post<{ access: string }>("/auth/refresh/", {
+    refresh,
+  });
+
+  return response.data.access;
+}

@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import axios from 'axios';
 import { AppShell } from './components/AppShell/AppShell';
 import { Login } from './components/Login';
 import { Dashboard } from './pages/Dashboard';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
 import api from './api/api';
-import { getCurrentUser } from './api/authApi';
+import { getCurrentUser, refreshAccessToken } from './api/authApi';
 import {
   fallbackDashboardData,
   getDashboardSummary,
@@ -49,8 +50,24 @@ const mergeUserIntoDashboard = (data: DashboardData, user: Awaited<ReturnType<ty
   };
 };
 
+const fetchDashboardPayload = async () => {
+  const [user, projects, summary] = await Promise.all([
+    getCurrentUser(),
+    getProjects(),
+    getDashboardSummary(),
+  ]);
+
+  const selectedProjectSlug = projects[0]?.slug || summary.project.slug;
+  const projectDashboard = selectedProjectSlug === summary.project.slug
+    ? summary
+    : await getProjectDashboard(selectedProjectSlug);
+
+  return mergeUserIntoDashboard(projectDashboard, user);
+};
+
 const App: React.FC = () => {
   const [token, setToken] = useState<string | null>(localStorage.getItem('authToken'));
+  const [refreshToken, setRefreshToken] = useState<string | null>(localStorage.getItem('refreshToken'));
   const [dashboardData, setDashboardData] = useState<DashboardData>(fallbackDashboardData);
   const [activePage, setActivePage] = useState(fallbackDashboardData.navigation.activePage);
   const [searchValue, setSearchValue] = useState('');
@@ -70,6 +87,24 @@ const App: React.FC = () => {
     }
   }, [token]);
 
+  useEffect(() => {
+    if (refreshToken) {
+      localStorage.setItem('refreshToken', refreshToken);
+    } else {
+      localStorage.removeItem('refreshToken');
+    }
+  }, [refreshToken]);
+
+  const resetAuth = useCallback(() => {
+    setToken(null);
+    setRefreshToken(null);
+    setDashboardData(fallbackDashboardData);
+    setDashboardError(null);
+    setFeaturePageData(null);
+    setFeaturePageError(null);
+    setActivePage(fallbackDashboardData.navigation.activePage);
+  }, []);
+
   const loadDashboardData = useCallback(async () => {
     if (!token) return;
 
@@ -77,28 +112,47 @@ const App: React.FC = () => {
     setDashboardError(null);
 
     try {
-      const [user, projects, summary] = await Promise.all([
-        getCurrentUser(),
-        getProjects(),
-        getDashboardSummary(),
-      ]);
-
-      const selectedProjectSlug = projects[0]?.slug || summary.project.slug;
-      const projectDashboard = selectedProjectSlug === summary.project.slug
-        ? summary
-        : await getProjectDashboard(selectedProjectSlug);
-      const nextData = mergeUserIntoDashboard(projectDashboard, user);
+      const nextData = await fetchDashboardPayload();
 
       setDashboardData(nextData);
       setActivePage(nextData.navigation.activePage || 'Dashboard');
-    } catch {
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 401 && refreshToken) {
+        try {
+          const nextToken = await refreshAccessToken(refreshToken);
+          api.defaults.headers.common['Authorization'] = `Bearer ${nextToken}`;
+          localStorage.setItem('authToken', nextToken);
+          setToken(nextToken);
+
+          const nextData = await fetchDashboardPayload();
+
+          setDashboardData(nextData);
+          setActivePage(nextData.navigation.activePage || 'Dashboard');
+          return;
+        } catch (refreshError) {
+          console.error('Unable to refresh authentication token:', refreshError);
+          resetAuth();
+          return;
+        }
+      }
+
+      if (axios.isAxiosError(error) && error.response?.status === 401) {
+        resetAuth();
+        return;
+      }
+
+      const detail = axios.isAxiosError(error)
+        ? `${error.response?.status ?? 'Network'} ${error.config?.method?.toUpperCase() ?? 'GET'} ${error.config?.url ?? 'request'}`
+        : 'Unexpected dashboard load error';
+
+      console.error('Unable to load live dashboard data:', error);
       setDashboardData(fallbackDashboardData);
       setActivePage(fallbackDashboardData.navigation.activePage);
-      setDashboardError('Unable to load live dashboard data. Showing development fallback data.');
+      setDashboardError(`Unable to load live dashboard data (${detail}). Showing development fallback data.`);
     } finally {
       setIsDashboardLoading(false);
     }
-  }, [token]);
+  }, [refreshToken, resetAuth, token]);
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -134,16 +188,12 @@ const App: React.FC = () => {
     return () => window.clearTimeout(timeoutId);
   }, [activePage, loadFeaturePageData]);
 
-  const handleLogin = (newToken: string) => setToken(newToken);
-
-  const handleLogout = () => {
-    setToken(null);
-    setDashboardData(fallbackDashboardData);
-    setDashboardError(null);
-    setFeaturePageData(null);
-    setFeaturePageError(null);
-    setActivePage(fallbackDashboardData.navigation.activePage);
+  const handleLogin = (newToken: string, newRefreshToken: string) => {
+    setToken(newToken);
+    setRefreshToken(newRefreshToken);
   };
+
+  const handleLogout = resetAuth;
 
   if (!token) {
     return <Login onLogin={handleLogin} />;
