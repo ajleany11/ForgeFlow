@@ -1,7 +1,11 @@
-from django.urls import path
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
 
-from .views import APIDesignerView
+from .views import APIDesignerViewSet
+
+router = DefaultRouter()
+router.register(r'', APIDesignerViewSet, basename='api-designer')
 
 urlpatterns = [
-    path('', APIDesignerView.as_view(), name='api_designer'),
+    path('', include(router.urls)),
 ]
