@@ -127,7 +127,11 @@ const App: React.FC = () => {
   }, [token]);
 
   useEffect(() => {
-    void loadFeaturePageData(activePage);
+    const timeoutId = window.setTimeout(() => {
+      void loadFeaturePageData(activePage);
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
   }, [activePage, loadFeaturePageData]);
 
   const handleLogin = (newToken: string) => setToken(newToken);
