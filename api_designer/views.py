@@ -1,6 +1,7 @@
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from .serializers import DRFPreviewSerializer
 
@@ -51,3 +52,14 @@ class APIDesignerViewSet(viewsets.ViewSet):
             'viewset': viewset_code,
             'router': router_code,
         }, status=status.HTTP_200_OK)
+
+
+class APIDesignerOverviewView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        return Response({
+            'page': 'API Designer',
+            'status': 'ready',
+            'description': 'Backend endpoint for live API Designer metadata.',
+        })

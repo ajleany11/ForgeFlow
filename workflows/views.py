@@ -12,6 +12,17 @@ class WorkflowViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
 
+class WorkflowsOverviewView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        return Response({
+            'page': 'Workflows',
+            'status': 'ready',
+            'description': 'Backend endpoint for live Workflows metadata.',
+        })
+
+
 class WorkflowValidateView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
