@@ -68,4 +68,102 @@ class Activity(models.Model):
         verbose_name_plural = 'activities'
 
     def __str__(self):
-        return f"{self.user.username} - {self.activity_type} on {self.project.name}"
+        return f"{self.user.username if self.user else 'Unknown'} - {self.activity_type} on {self.project.name}"
+
+
+class Task(models.Model):
+    STATUS_CHOICES = [
+        ('todo', 'To Do'),
+        ('in_progress', 'In Progress'),
+        ('in_review', 'In Review'),
+        ('done', 'Done'),
+    ]
+
+    PRIORITY_CHOICES = [
+        ('high', 'High'),
+        ('medium', 'Medium'),
+        ('low', 'Low'),
+    ]
+
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='tasks')
+    owner = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
+    title = models.CharField(max_length=200)
+    description = models.TextField(blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='todo')
+    priority = models.CharField(max_length=10, choices=PRIORITY_CHOICES, default='medium')
+    due_date = models.DateField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'task'
+        verbose_name_plural = 'tasks'
+
+    def __str__(self):
+        return f"{self.title} ({self.get_status_display()})"
+
+
+class Milestone(models.Model):
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='milestones')
+    title = models.CharField(max_length=200)
+    date = models.DateField()
+    percent = models.PositiveIntegerField(default=0)
+    tone = models.CharField(max_length=20, default='#6a45d8')
+    completed = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ['date']
+        verbose_name = 'milestone'
+        verbose_name_plural = 'milestones'
+
+    def __str__(self):
+        return self.title
+
+
+class Sprint(models.Model):
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='sprints')
+    name = models.CharField(max_length=200)
+    start_date = models.DateField()
+    end_date = models.DateField()
+    progress = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['-start_date']
+        verbose_name = 'sprint'
+        verbose_name_plural = 'sprints'
+
+    def __str__(self):
+        return self.name
+
+
+class TimelineEvent(models.Model):
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='timeline_rows')
+    label = models.CharField(max_length=200)
+    start = models.PositiveIntegerField(default=0)
+    width = models.PositiveIntegerField(default=0)
+    color = models.CharField(max_length=20, default='#55b95e')
+
+    class Meta:
+        ordering = ['start']
+        verbose_name = 'timeline event'
+        verbose_name_plural = 'timeline events'
+
+    def __str__(self):
+        return self.label
+
+
+class GraphChange(models.Model):
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='graph_changes')
+    title = models.CharField(max_length=200)
+    author_name = models.CharField(max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+    tone = models.CharField(max_length=20, default='#6a45d8')
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'graph change'
+        verbose_name_plural = 'graph changes'
+
+    def __str__(self):
+        return self.title

@@ -1,3 +1,13 @@
 from django.contrib import admin
 
-# Register your models here.
+from .models import Activity, GraphChange, Milestone, Project, ProjectMember, Sprint, Task, TimelineEvent
+
+
+admin.site.register(Project)
+admin.site.register(ProjectMember)
+admin.site.register(Activity)
+admin.site.register(Task)
+admin.site.register(Milestone)
+admin.site.register(Sprint)
+admin.site.register(TimelineEvent)
+admin.site.register(GraphChange)

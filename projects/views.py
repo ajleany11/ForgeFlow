@@ -1,9 +1,89 @@
+from django.shortcuts import get_object_or_404
 from rest_framework import permissions, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Activity, Project, ProjectMember
+from .models import (
+    Activity,
+    GraphChange,
+    Milestone,
+    Project,
+    ProjectMember,
+    Sprint,
+    Task,
+    TimelineEvent,
+)
 from .serializers import ProjectSerializer
+
+COLOR_PALETTE = [
+    '#f5b8a9',
+    '#d9b195',
+    '#f2a78a',
+    '#c99b79',
+    '#6d55d8',
+    '#4cbf7c',
+    '#527fdc',
+    '#8c5cf6',
+]
+
+ACTIVITY_TAGS = {
+    'created': ('Models', 'purple'),
+    'updated': ('Tasks', 'blue'),
+    'deleted': ('Build', 'red'),
+    'commented': ('Comments', 'yellow'),
+    'assigned': ('Tasks', 'blue'),
+    'completed': ('Build', 'green'),
+    'other': ('Activity', 'neutral'),
+}
+
+PRIORITY_COLORS = {
+    'high': 'red',
+    'medium': 'yellow',
+    'low': 'green',
+}
+
+STATUS_TONES = {
+    'todo': 'neutral',
+    'in_progress': 'blue',
+    'in_review': 'yellow',
+    'done': 'green',
+}
+
+
+def get_initials(value: str) -> str:
+    parts = [part for part in value.split() if part]
+    if not parts:
+        return ''
+    return ''.join(part[0] for part in parts)[:2].upper()
+
+
+def get_color_for_value(value: str) -> str:
+    if not value:
+        return COLOR_PALETTE[0]
+    return COLOR_PALETTE[sum(ord(c) for c in value) % len(COLOR_PALETTE)]
+
+
+def format_task_card(task: Task):
+    owner_name = task.owner.get_full_name() if task.owner and task.owner.get_full_name() else (task.owner.username if task.owner else 'Unassigned')
+    return {
+        'title': task.title,
+        'priority': task.priority.title(),
+        'owner': owner_name,
+        'tone': PRIORITY_COLORS.get(task.priority, 'neutral'),
+    }
+
+
+def get_initials(value: str) -> str:
+    parts = [part for part in value.split() if part]
+    if not parts:
+        return ''
+    return ''.join(part[0] for part in parts)[:2].upper()
+
+
+def get_color_for_value(value: str) -> str:
+    if not value:
+        return COLOR_PALETTE[0]
+    return COLOR_PALETTE[sum(ord(c) for c in value) % len(COLOR_PALETTE)]
 
 
 class ProjectViewSet(viewsets.ModelViewSet):
@@ -18,26 +98,152 @@ class ProjectViewSet(viewsets.ModelViewSet):
 class DashboardMetricsView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
-    def get(self, request):
-        total_projects = Project.objects.count()
-        total_members = ProjectMember.objects.count()
-        total_activities = Activity.objects.count()
-        created_projects = Project.objects.filter(created_by=request.user).count()
-        joined_projects = Project.objects.filter(members__user=request.user).distinct().count()
-        recent_activities = Activity.objects.order_by('-created_at')[:5].values(
-            'id',
-            'project__name',
-            'user__username',
-            'activity_type',
-            'description',
-            'created_at',
-        )
+    def get_dashboard_project(self, request):
+        project_slug = request.query_params.get('project')
+        if project_slug:
+            return get_object_or_404(Project, slug=project_slug)
 
-        return Response({
-            'total_projects': total_projects,
-            'total_members': total_members,
-            'total_activities': total_activities,
-            'created_projects': created_projects,
-            'joined_projects': joined_projects,
-            'recent_activities': list(recent_activities),
-        })
+        return Project.objects.filter(created_by=request.user).first() or Project.objects.first()
+
+    def get(self, request):
+        project = self.get_dashboard_project(request)
+        if project is None:
+            return Response({'detail': 'No project available for dashboard.'}, status=404)
+
+        members = project.members.select_related('user')
+        tasks = project.tasks.select_related('owner').all()
+        milestones = project.milestones.order_by('date')
+        sprint = project.sprints.order_by('-start_date').first()
+        graph_changes = project.graph_changes.order_by('-created_at')[:4]
+        timeline_rows = project.timeline_rows.order_by('start')
+        project_activities = project.activities.select_related('user').order_by('-created_at')[:8]
+
+        status_counts = {
+            'todo': tasks.filter(status='todo').count(),
+            'in_progress': tasks.filter(status='in_progress').count(),
+            'in_review': tasks.filter(status='in_review').count(),
+            'done': tasks.filter(status='done').count(),
+        }
+
+        total_tasks = tasks.count()
+        open_tasks = total_tasks - status_counts['done']
+
+        kanban_columns = [
+            {
+                'title': 'To Do',
+                'count': status_counts['todo'],
+                'tone': STATUS_TONES['todo'],
+                'cards': [format_task_card(task) for task in tasks.filter(status='todo')[:2]],
+            },
+            {
+                'title': 'In Progress',
+                'count': status_counts['in_progress'],
+                'tone': STATUS_TONES['in_progress'],
+                'cards': [format_task_card(task) for task in tasks.filter(status='in_progress')[:2]],
+            },
+            {
+                'title': 'In Review',
+                'count': status_counts['in_review'],
+                'tone': STATUS_TONES['in_review'],
+                'cards': [format_task_card(task) for task in tasks.filter(status='in_review')[:2]],
+            },
+            {
+                'title': 'Done',
+                'count': status_counts['done'],
+                'tone': STATUS_TONES['done'],
+                'cards': [format_task_card(task) for task in tasks.filter(status='done')[:2]],
+            },
+        ]
+
+        recent_activity_list = [
+            {
+                'avatar': (activity.user.get_full_name() or activity.user.username)[:2].upper() if activity.user else '??',
+                'color': get_color_for_value(activity.user.get_full_name() or activity.user.username if activity.user else ''),
+                'name': activity.user.get_full_name() if activity.user and activity.user.get_full_name() else (activity.user.username if activity.user else 'Unknown'),
+                'action': activity.description,
+                'time': activity.created_at.strftime('%b %d, %Y'),
+                'tag': ACTIVITY_TAGS.get(activity.activity_type, ('Activity', 'neutral'))[0],
+                'tagTone': ACTIVITY_TAGS.get(activity.activity_type, ('Activity', 'neutral'))[1],
+            }
+            for activity in project_activities
+        ]
+
+        team_members = [
+            {
+                'initials': (member.user.get_full_name() or member.user.username)[:2].upper(),
+                'color': get_color_for_value(member.user.get_full_name() or member.user.username),
+            }
+            for member in members
+        ]
+
+        dashboard_data = {
+            'project': {
+                'name': project.name,
+                'slug': project.slug,
+                'progress': project.settings.get('progress', 62),
+                'estimatedCompletion': project.settings.get('estimatedCompletion', 'Aug 28, 2024'),
+            },
+            'user': {
+                'id': request.user.id,
+                'username': request.user.username,
+                'firstName': request.user.first_name,
+                'lastName': request.user.last_name,
+                'email': request.user.email,
+                'role': getattr(request.user, 'role', 'Project Owner'),
+                'displayName': request.user.get_full_name() or request.user.username,
+                'initials': (request.user.get_full_name() or request.user.username)[:2].upper(),
+            },
+            'stats': {
+                'openTasks': open_tasks,
+                'totalTasks': total_tasks,
+                'highTasks': tasks.filter(priority='high').count(),
+                'mediumTasks': tasks.filter(priority='medium').count(),
+                'lowTasks': tasks.filter(priority='low').count(),
+                'completedMilestones': milestones.filter(completed=True).count(),
+                'totalMilestones': milestones.count(),
+                'activeTeamMembers': members.count(),
+                'buildStatus': 'Passed' if status_counts['done'] >= status_counts['in_review'] else 'Running',
+                'lastBuildLabel': project.settings.get('lastBuildLabel', '2 hours ago'),
+            },
+            'activities': recent_activity_list,
+            'milestones': [
+                {
+                    'title': milestone.title,
+                    'date': milestone.date.strftime('%b %d, %Y'),
+                    'percent': milestone.percent,
+                    'tone': milestone.tone,
+                }
+                for milestone in milestones
+            ],
+            'kanbanColumns': kanban_columns,
+            'graphChanges': [
+                {
+                    'title': change.title,
+                    'author': change.author_name,
+                    'time': change.created_at.strftime('%b %d, %Y'),
+                    'tone': change.tone,
+                }
+                for change in graph_changes
+            ],
+            'timelineRows': [
+                {
+                    'label': row.label,
+                    'start': row.start,
+                    'width': row.width,
+                    'color': row.color,
+                }
+                for row in timeline_rows
+            ],
+            'teamMembers': team_members,
+            'sprint': {
+                'name': sprint.name if sprint else 'Sprint 1',
+                'dateRange': f"{sprint.start_date.strftime('%b %d')} - {sprint.end_date.strftime('%b %d, %Y')}" if sprint else 'Jul 1 - Jul 14, 2024',
+                'progress': sprint.progress if sprint else 0,
+            },
+            'navigation': {
+                'activePage': 'Dashboard',
+                'notificationCount': len(recent_activity_list),
+            },
+        }
+
+        return Response(dashboard_data)
