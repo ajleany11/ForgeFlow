@@ -1,3 +1,4 @@
+from django.db import models
 from django.shortcuts import get_object_or_404
 from django.contrib.auth import get_user_model
 from rest_framework import permissions, viewsets, status
@@ -87,9 +88,14 @@ def format_task_card(task: Task):
 
 
 class ProjectViewSet(viewsets.ModelViewSet):
-    queryset = Project.objects.all()
     serializer_class = ProjectSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        return Project.objects.filter(
+            models.Q(created_by=user) | models.Q(members__user=user)
+        ).distinct()
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
@@ -841,15 +847,48 @@ class DashboardMetricsView(APIView):
 
     def get_dashboard_project(self, request):
         project_slug = request.query_params.get('project')
-        if project_slug:
-            return get_object_or_404(Project, slug=project_slug)
+        user = request.user
+        user_projects = Project.objects.filter(
+            models.Q(created_by=user) | models.Q(members__user=user)
+        ).distinct()
 
-        return Project.objects.filter(created_by=request.user).first() or Project.objects.first()
+        if project_slug:
+            return get_object_or_404(user_projects, slug=project_slug)
+
+        return user_projects.first()
 
     def get(self, request):
         project = self.get_dashboard_project(request)
         if project is None:
-            return Response({'detail': 'No project available for dashboard.'}, status=404)
+            return Response({
+                'project': {
+                    'name': '',
+                    'slug': '',
+                    'progress': 0,
+                    'estimatedCompletion': 'N/A',
+                    'weeklyProgressChange': 0,
+                },
+                'user': {
+                    'id': request.user.id,
+                    'username': request.user.username,
+                    'firstName': request.user.first_name,
+                    'lastName': request.user.last_name,
+                    'email': request.user.email,
+                    'role': getattr(request.user, 'role', 'Project Owner'),
+                    'displayName': request.user.get_full_name() or request.user.username,
+                    'initials': (request.user.get_full_name() or request.user.username)[:2].upper(),
+                },
+                'stats': {
+                    'openTasks': 0, 'totalTasks': 0, 'highTasks': 0,
+                    'mediumTasks': 0, 'lowTasks': 0, 'completedMilestones': 0,
+                    'totalMilestones': 0, 'activeTeamMembers': 0,
+                    'buildStatus': 'Running', 'lastBuildLabel': 'N/A',
+                },
+                'activities': [], 'milestones': [], 'kanbanColumns': [],
+                'graphChanges': [], 'timelineRows': [], 'teamMembers': [],
+                'sprint': {'name': 'No Sprint', 'dateRange': '', 'progress': 0},
+                'navigation': {'activePage': 'Dashboard', 'notificationCount': 0},
+            })
 
         members = project.members.select_related('user')
         tasks = project.tasks.select_related('owner').all()

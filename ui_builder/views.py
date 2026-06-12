@@ -1,3 +1,4 @@
+from django.db import models as db_models
 from rest_framework import permissions, viewsets
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -7,21 +8,37 @@ from .serializers import ComponentBindingSerializer, PageComponentSerializer, Pa
 
 
 class PageViewSet(viewsets.ModelViewSet):
-    queryset = Page.objects.all()
     serializer_class = PageSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def get_queryset(self):
+        user = self.request.user
+        return Page.objects.filter(
+            db_models.Q(project__created_by=user) | db_models.Q(project__members__user=user)
+        ).distinct()
+
 
 class PageComponentViewSet(viewsets.ModelViewSet):
-    queryset = PageComponent.objects.all()
     serializer_class = PageComponentSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def get_queryset(self):
+        user = self.request.user
+        return PageComponent.objects.filter(
+            db_models.Q(page__project__created_by=user) | db_models.Q(page__project__members__user=user)
+        ).distinct()
+
 
 class ComponentBindingViewSet(viewsets.ModelViewSet):
-    queryset = ComponentBinding.objects.all()
     serializer_class = ComponentBindingSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        return ComponentBinding.objects.filter(
+            db_models.Q(component__page__project__created_by=user) |
+            db_models.Q(component__page__project__members__user=user)
+        ).distinct()
 
 
 class UIBuilderOverviewView(APIView):

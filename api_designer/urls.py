@@ -7,6 +7,7 @@ router = DefaultRouter()
 router.register(r'', APIDesignerViewSet, basename='api-designer')
 
 urlpatterns = [
+    path('', APIDesignerOverviewView.as_view(), name='api_designer_overview'),
     path('metadata/', APIDesignerOverviewView.as_view(), name='api_designer_metadata'),
     path('', include(router.urls)),
 ]
