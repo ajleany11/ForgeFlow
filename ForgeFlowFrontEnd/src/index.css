@@ -1098,6 +1098,45 @@ a {
   line-height: 1.4;
 }
 
+.ff-settings-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 1.4fr) repeat(2, minmax(240px, 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+
+.ff-settings-panel-wide {
+  min-height: 320px;
+}
+
+.ff-settings-list {
+  display: grid;
+  gap: 10px;
+}
+
+.ff-settings-list article {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 7px;
+  background: #fbfcff;
+}
+
+.ff-settings-list span {
+  color: var(--ff-muted);
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.ff-settings-list strong {
+  overflow-wrap: anywhere;
+  color: var(--ff-text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 @media (max-width: 1500px) {
   .ff-sidebar {
     width: 232px;
@@ -1128,6 +1167,10 @@ a {
   }
 
   .ff-feature-grid {
+    grid-template-columns: repeat(2, minmax(260px, 1fr));
+  }
+
+  .ff-settings-grid {
     grid-template-columns: repeat(2, minmax(260px, 1fr));
   }
 
@@ -1195,7 +1238,8 @@ a {
   }
 
   .ff-feature-metrics,
-  .ff-feature-grid {
+  .ff-feature-grid,
+  .ff-settings-grid {
     grid-template-columns: repeat(2, minmax(220px, 1fr));
   }
 
@@ -1265,7 +1309,8 @@ a {
   .ff-stats-grid,
   .ff-feature-strip,
   .ff-feature-metrics,
-  .ff-feature-grid {
+  .ff-feature-grid,
+  .ff-settings-grid {
     grid-template-columns: 1fr;
   }
 

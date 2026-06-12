@@ -12,6 +12,7 @@ import {
   getProjectDashboard,
   getProjects,
   type DashboardData,
+  type ProjectSummary,
 } from './api/dashboardApi';
 import { getFeaturePageData, type FeaturePageData } from './api/featurePagesApi';
 import "./App.css";
@@ -70,18 +71,23 @@ const fetchDashboardPayload = async () => {
     getDashboardSummary(),
   ]);
 
-  const selectedProjectSlug = projects[0]?.slug || summary.project.slug;
+  const selectedProject = projects[0] || null;
+  const selectedProjectSlug = selectedProject?.slug || summary.project.slug;
   const projectDashboard = selectedProjectSlug === summary.project.slug
     ? summary
     : await getProjectDashboard(selectedProjectSlug);
 
-  return mergeUserIntoDashboard(projectDashboard, user);
+  return {
+    dashboard: mergeUserIntoDashboard(projectDashboard, user),
+    project: selectedProject,
+  };
 };
 
 const App: React.FC = () => {
   const [token, setToken] = useState<string | null>(localStorage.getItem('authToken'));
   const [refreshToken, setRefreshToken] = useState<string | null>(localStorage.getItem('refreshToken'));
   const [dashboardData, setDashboardData] = useState<DashboardData>(fallbackDashboardData);
+  const [currentProject, setCurrentProject] = useState<ProjectSummary | null>(null);
   const [activePage, setActivePage] = useState(fallbackDashboardData.navigation.activePage);
   const [searchValue, setSearchValue] = useState('');
   const [isDashboardLoading, setIsDashboardLoading] = useState(false);
@@ -112,6 +118,7 @@ const App: React.FC = () => {
     setToken(null);
     setRefreshToken(null);
     setDashboardData(fallbackDashboardData);
+    setCurrentProject(null);
     setDashboardError(null);
     setFeaturePageData(null);
     setFeaturePageError(null);
@@ -125,9 +132,10 @@ const App: React.FC = () => {
     setDashboardError(null);
 
     try {
-      const nextData = await fetchDashboardPayload();
+      const { dashboard: nextData, project: nextProject } = await fetchDashboardPayload();
 
       setDashboardData(nextData);
+      setCurrentProject(nextProject);
       setActivePage(nextData.navigation.activePage || 'Dashboard');
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 401 && refreshToken) {
@@ -137,9 +145,10 @@ const App: React.FC = () => {
           localStorage.setItem('authToken', nextToken);
           setToken(nextToken);
 
-          const nextData = await fetchDashboardPayload();
+          const { dashboard: nextData, project: nextProject } = await fetchDashboardPayload();
 
           setDashboardData(nextData);
+          setCurrentProject(nextProject);
           setActivePage(nextData.navigation.activePage || 'Dashboard');
           return;
         } catch (refreshError) {
@@ -176,7 +185,7 @@ const App: React.FC = () => {
   }, [loadDashboardData]);
 
   const loadFeaturePageData = useCallback(async (page: string) => {
-    if (!token || page === 'Dashboard' || !featurePages.has(page)) return;
+    if (!token || page === 'Dashboard' || page === 'Project Settings' || !featurePages.has(page)) return;
 
     setIsFeaturePageLoading(true);
     setFeaturePageError(null);
@@ -238,15 +247,17 @@ const App: React.FC = () => {
           page={activePage}
           data={featurePageData}
           dashboardData={dashboardData}
-          isLoading={isFeaturePageLoading}
-          error={featurePageError}
-          onRetry={() => loadFeaturePageData(activePage)}
+          project={currentProject}
+          isLoading={activePage === 'Project Settings' ? isDashboardLoading : isFeaturePageLoading}
+          error={activePage === 'Project Settings' ? dashboardError : featurePageError}
+          onRetry={activePage === 'Project Settings' ? loadDashboardData : () => loadFeaturePageData(activePage)}
         />
       ) : (
         <FeatureLandingPage
           page={activePage}
           data={featurePageData}
           dashboardData={dashboardData}
+          project={currentProject}
           isLoading={false}
           error={null}
           onRetry={() => loadFeaturePageData(activePage)}
