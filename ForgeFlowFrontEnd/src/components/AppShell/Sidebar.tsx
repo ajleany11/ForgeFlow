@@ -1,8 +1,9 @@
-import type { SprintSummary } from '../../api/dashboardApi';
+import React from 'react';
 
 type NavLink = {
   icon: string;
   label: string;
+  active?: boolean;
 };
 
 type NavSection = {
@@ -10,62 +11,56 @@ type NavSection = {
   links: NavLink[];
 };
 
-export type SidebarProps = {
-  activePage: string;
-  sprint: SprintSummary;
-  onNavigate: (page: string) => void;
-};
-
 const sections: NavSection[] = [
   {
     label: '',
-    links: [{ icon: 'Home', label: 'Dashboard' }],
+    links: [{ icon: '⌂', label: 'Dashboard', active: true }],
   },
   {
     label: 'Design',
     links: [
-      { icon: 'Arch', label: 'Architecture' },
-      { icon: 'Data', label: 'Models & Routing' },
-      { icon: 'UI', label: 'UI Builder' },
-      { icon: 'Flow', label: 'Workflows' },
-      { icon: 'API', label: 'API Designer' },
+      { icon: '▦', label: 'Architecture' },
+      { icon: '◎', label: 'Models & Routing' },
+      { icon: '▤', label: 'UI Builder' },
+      { icon: '◇', label: 'Workflows' },
+      { icon: '⌁', label: 'API Designer' },
     ],
   },
   {
     label: 'Collaboration',
     links: [
-      { icon: 'Task', label: 'Tasks' },
-      { icon: 'Board', label: 'Kanban Board' },
-      { icon: 'Time', label: 'Timeline' },
-      { icon: 'Mil', label: 'Milestones' },
-      { icon: 'Chat', label: 'Discussions' },
-      { icon: 'Team', label: 'Team' },
+      { icon: '☷', label: 'Tasks' },
+      { icon: '▥', label: 'Kanban Board' },
+      { icon: '◫', label: 'Timeline' },
+      { icon: '✧', label: 'Milestones' },
+      { icon: '◌', label: 'Discussions' },
+      { icon: '♙', label: 'Team' },
     ],
   },
   {
     label: 'Development',
     links: [
-      { icon: 'Code', label: 'Code Generation' },
-      { icon: 'File', label: 'Files' },
-      { icon: 'Git', label: 'Git Integration' },
-      { icon: 'Ship', label: 'Deployments' },
+      { icon: '</>', label: 'Code Generation' },
+      { icon: '□', label: 'Files' },
+      { icon: '⌘', label: 'Git Integration' },
+      { icon: '◉', label: 'Deployments' },
     ],
   },
   {
     label: 'Settings',
     links: [
-      { icon: 'Set', label: 'Project Settings' },
-      { icon: 'Env', label: 'Environments' },
-      { icon: 'Perm', label: 'Permissions' },
+      { icon: '⚙', label: 'Project Settings' },
+      { icon: '♧', label: 'Environments' },
+      { icon: '▣', label: 'Permissions' },
     ],
   },
 ];
 
-export const Sidebar = ({ activePage, sprint, onNavigate }: SidebarProps) => {
+export const Sidebar: React.FC = () => {
   return (
     <aside className="ff-sidebar">
       <div className="ff-brand">
-        <span className="ff-brand-mark">F</span>
+        <span className="ff-brand-mark">◇</span>
         <strong>ForgeFlow</strong>
       </div>
 
@@ -74,12 +69,7 @@ export const Sidebar = ({ activePage, sprint, onNavigate }: SidebarProps) => {
           <div className="ff-nav-section" key={section.label || 'primary'}>
             {section.label && <span className="ff-nav-label">{section.label}</span>}
             {section.links.map((link) => (
-              <a
-                className={activePage === link.label ? 'active' : ''}
-                href={`#${link.label.toLowerCase().replaceAll(' ', '-')}`}
-                key={link.label}
-                onClick={() => onNavigate(link.label)}
-              >
+              <a className={link.active ? 'active' : ''} href={`#${link.label.toLowerCase().replaceAll(' ', '-')}`} key={link.label}>
                 <span>{link.icon}</span>
                 {link.label}
               </a>
@@ -90,10 +80,10 @@ export const Sidebar = ({ activePage, sprint, onNavigate }: SidebarProps) => {
 
       <div className="ff-sprint-card">
         <span>Current Sprint</span>
-        <strong>{sprint.name}</strong>
-        <div className="ff-sprint-progress"><span style={{ width: `${sprint.progress}%` }} /></div>
-        <p>{sprint.dateRange}</p>
-        <button type="button">View Sprint v</button>
+        <strong>Sprint 2</strong>
+        <div className="ff-sprint-progress"><span /></div>
+        <p>Jul 1 - Jul 14, 2024</p>
+        <button type="button">View Sprint ⌄</button>
       </div>
     </aside>
   );

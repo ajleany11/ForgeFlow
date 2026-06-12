@@ -1,13 +1,111 @@
 import React from 'react';
-import type { DashboardData } from '../api/dashboardApi';
 
 type DashboardProps = {
-  data: DashboardData;
-  isLoading: boolean;
-  error: string | null;
-  onRetry: () => void;
   onLogout: () => void;
 };
+
+type Activity = {
+  avatar: string;
+  color: string;
+  name: string;
+  action: string;
+  time: string;
+  tag: string;
+  tagTone: string;
+};
+
+type Milestone = {
+  title: string;
+  date: string;
+  percent: number;
+  tone: string;
+};
+
+type KanbanCard = {
+  title: string;
+  priority: string;
+  owner: string;
+  tone: string;
+};
+
+type KanbanColumn = {
+  title: string;
+  count: number;
+  tone: string;
+  cards: KanbanCard[];
+};
+
+const activities: Activity[] = [
+  { avatar: 'SH', color: '#f5b8a9', name: 'Sarah', action: 'updated the Order model', time: '2 minutes ago', tag: 'Models', tagTone: 'purple' },
+  { avatar: 'MK', color: '#d9b195', name: 'Mark', action: 'created Dashboard page', time: '25 minutes ago', tag: 'UI Builder', tagTone: 'green' },
+  { avatar: 'JL', color: '#f2a78a', name: 'You', action: 'connected Order -> Payment', time: '45 minutes ago', tag: 'Models', tagTone: 'purple' },
+  { avatar: 'LR', color: '#c99b79', name: 'Lisa', action: 'completed task: Setup CI Pipeline', time: '1 hour ago', tag: 'Tasks', tagTone: 'blue' },
+  { avatar: 'CI', color: '#6d55d8', name: 'Build #1024', action: 'completed successfully', time: '2 hours ago', tag: 'Build', tagTone: 'green' },
+];
+
+const milestones: Milestone[] = [
+  { title: 'API Integration', date: 'Jul 20, 2024', percent: 60, tone: '#6a45d8' },
+  { title: 'User Management', date: 'Jul 28, 2024', percent: 30, tone: '#6a45d8' },
+  { title: 'Frontend Complete', date: 'Aug 12, 2024', percent: 15, tone: '#527fdc' },
+  { title: 'Testing Complete', date: 'Aug 20, 2024', percent: 0, tone: '#8c5cf6' },
+  { title: 'Deployment', date: 'Aug 28, 2024', percent: 0, tone: '#4cbf7c' },
+];
+
+const kanbanColumns: KanbanColumn[] = [
+  {
+    title: 'To Do',
+    count: 24,
+    tone: 'neutral',
+    cards: [
+      { title: 'Implement export functionality', priority: 'Medium', owner: 'Lisa', tone: 'yellow' },
+      { title: 'Add data validation for forms', priority: 'Low', owner: 'Mark', tone: 'green' },
+    ],
+  },
+  {
+    title: 'In Progress',
+    count: 18,
+    tone: 'blue',
+    cards: [
+      { title: 'Build Order API endpoints', priority: 'High', owner: 'Jeremy', tone: 'red' },
+      { title: 'Create Dashboard UI', priority: 'Medium', owner: 'Sarah', tone: 'yellow' },
+    ],
+  },
+  {
+    title: 'In Review',
+    count: 14,
+    tone: 'yellow',
+    cards: [
+      { title: 'User authentication flow', priority: 'High', owner: 'Mark', tone: 'red' },
+      { title: 'Payment integration', priority: 'Medium', owner: 'Lisa', tone: 'yellow' },
+    ],
+  },
+  {
+    title: 'Done',
+    count: 12,
+    tone: 'green',
+    cards: [
+      { title: 'Setup project repository', priority: 'Low', owner: 'Jeremy', tone: 'green' },
+      { title: 'Configure database connection', priority: 'Low', owner: 'Sarah', tone: 'green' },
+    ],
+  },
+];
+
+const graphChanges = [
+  { title: 'Order model updated', author: 'Sarah', time: '2 minutes ago', tone: '#6a45d8' },
+  { title: 'Payment entity added', author: 'Jeremy', time: '1 hour ago', tone: '#2cad5f' },
+  { title: 'User -> Role relationship added', author: 'Mark', time: '3 hours ago', tone: '#6a45d8' },
+  { title: 'Order -> Payment connection added', author: 'Lisa', time: '5 hours ago', tone: '#2cad5f' },
+];
+
+const timelineRows = [
+  { label: 'Requirements', start: 23, width: 18, color: '#55b95e' },
+  { label: 'Database Design', start: 33, width: 19, color: '#56bb62' },
+  { label: 'Backend Development', start: 42, width: 34, color: '#6d4bd6' },
+  { label: 'API Integration', start: 63, width: 25, color: '#3578d8' },
+  { label: 'Frontend Development', start: 49, width: 39, color: '#f6b73d' },
+  { label: 'Testing', start: 78, width: 22, color: '#24b8bf' },
+  { label: 'Deployment', start: 89, width: 11, color: '#aeb5c5' },
+];
 
 const Avatar: React.FC<{ label: string; color: string; small?: boolean }> = ({ label, color, small }) => (
   <span className={small ? 'ff-avatar ff-avatar-small' : 'ff-avatar'} style={{ background: color }}>
@@ -35,39 +133,13 @@ const StatCard: React.FC<{
   </section>
 );
 
-const EmptyState: React.FC<{ message: string }> = ({ message }) => (
-  <div className="ff-empty-state">{message}</div>
-);
-
-export const Dashboard: React.FC<DashboardProps> = ({ data, isLoading, error, onRetry, onLogout }) => {
-  const { project, stats } = data;
-  const displayName = data.user.displayName || data.user.firstName || data.user.username;
-  const moreTeamMembers = Math.max(stats.activeTeamMembers - data.teamMembers.length, 0);
-  const columnCount = (title: string) => data.kanbanColumns.find((column) => column.title === title)?.count || 0;
-  const todoTasks = columnCount('To Do') || stats.openTasks;
-  const inProgressTasks = columnCount('In Progress');
-  const inReviewTasks = columnCount('In Review');
-  const doneTasks = columnCount('Done');
-  const totalTasks = stats.totalTasks || todoTasks + inProgressTasks + inReviewTasks + doneTasks;
-  const todoEnd = totalTasks ? (todoTasks / totalTasks) * 100 : 0;
-  const progressEnd = totalTasks ? todoEnd + (inProgressTasks / totalTasks) * 100 : 0;
-  const reviewEnd = totalTasks ? progressEnd + (inReviewTasks / totalTasks) * 100 : 0;
-  const donutBackground = `conic-gradient(#aeb5c5 0 ${todoEnd}%, #6a45d8 ${todoEnd}% ${progressEnd}%, #f7b538 ${progressEnd}% ${reviewEnd}%, #45b965 ${reviewEnd}% 100%)`;
-
+export const Dashboard: React.FC<DashboardProps> = ({ onLogout }) => {
   return (
     <div className="ff-dashboard">
-      {isLoading && <div className="ff-state-banner">Loading dashboard data...</div>}
-      {error && (
-        <div className="ff-state-banner error">
-          <span>{error}</span>
-          <button type="button" onClick={onRetry}>Retry</button>
-        </div>
-      )}
-
       <div className="ff-dashboard-top">
         <div>
-          <h1>Good morning, {displayName}!</h1>
-          <p>Here's what's happening with {project.name || 'your project'} today.</p>
+          <h1>Good morning, Jeremy!</h1>
+          <p>Here's what's happening with your project today.</p>
         </div>
         <div className="ff-dashboard-actions">
           <button className="ff-button ff-button-secondary" type="button">Project Settings</button>
@@ -79,44 +151,35 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, isLoading, error, on
       <div className="ff-stats-grid">
         <StatCard
           title="Project Progress"
-          value={`${project.progress}%`}
+          value="62%"
           detail={<span className="ff-chip green">+8% this week</span>}
-          footer={<><div className="ff-progress"><span style={{ width: `${project.progress}%` }} /></div><p className="ff-card-note">Estimated completion: {project.estimatedCompletion}</p></>}
+          footer={<><div className="ff-progress"><span style={{ width: '62%' }} /></div><p className="ff-card-note">Estimated completion: Aug 28, 2024</p></>}
         />
         <StatCard
           title="Open Tasks"
-          value={`${stats.openTasks}`}
-          detail={`of ${stats.totalTasks}`}
-          footer={<div className="ff-task-legend"><span className="red-dot" />{stats.highTasks} High <span className="yellow-dot" />{stats.mediumTasks} Medium <span className="green-dot" />{stats.lowTasks} Low</div>}
+          value="24"
+          detail="of 68"
+          footer={<div className="ff-task-legend"><span className="red-dot" />8 High <span className="yellow-dot" />10 Medium <span className="green-dot" />6 Low</div>}
         />
         <StatCard
           title="Milestones"
-          value={`${stats.completedMilestones} / ${stats.totalMilestones}`}
+          value="3 / 7"
           detail="completed"
           accent={<div className="ff-ring" />}
-          footer={<p className="ff-card-note">Next: {data.milestones[0]?.title || 'No milestones'} <span>{data.milestones[0]?.date || ''}</span></p>}
+          footer={<p className="ff-card-note">Next: API Integration <span>Jul 20, 2024</span></p>}
         />
         <StatCard
           title="Team Members"
-          value={`${stats.activeTeamMembers}`}
+          value="6"
           detail="active"
-          footer={
-            data.teamMembers.length > 0 ? (
-              <div className="ff-avatar-stack">
-                {data.teamMembers.map((member) => <Avatar key={`${member.initials}-${member.color}`} label={member.initials} color={member.color} small />)}
-                {moreTeamMembers > 0 && <span className="ff-avatar ff-avatar-small ff-avatar-more">+{moreTeamMembers}</span>}
-              </div>
-            ) : (
-              <p className="ff-card-note">No team members yet</p>
-            )
-          }
+          footer={<div className="ff-avatar-stack"><Avatar label="SH" color="#f5b8a9" small /><Avatar label="MK" color="#d9b195" small /><Avatar label="JL" color="#f2a78a" small /><Avatar label="LR" color="#c99b79" small /><span className="ff-avatar ff-avatar-small ff-avatar-more">+2</span></div>}
         />
         <StatCard
           title="Build Status"
-          value={stats.buildStatus}
+          value="Passed"
           detail=""
-          accent={<div className="ff-build-icon">{stats.buildStatus === 'Passed' ? 'OK' : stats.buildStatus === 'Running' ? '...' : '!'}</div>}
-          footer={<p className="ff-card-note">Last build: {stats.lastBuildLabel}</p>}
+          accent={<div className="ff-build-icon">✓</div>}
+          footer={<p className="ff-card-note">Last build: 2 hours ago</p>}
         />
       </div>
 
@@ -127,8 +190,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, isLoading, error, on
             <button type="button" className="ff-mini-button">All Activity</button>
           </div>
           <div className="ff-activity-list">
-            {data.activities.length > 0 ? data.activities.map((activity) => (
-              <div className="ff-activity-item" key={`${activity.name}-${activity.time}-${activity.action}`}>
+            {activities.map((activity) => (
+              <div className="ff-activity-item" key={`${activity.name}-${activity.time}`}>
                 <Avatar label={activity.avatar} color={activity.color} />
                 <div>
                   <strong>{activity.name}</strong> {activity.action}
@@ -136,7 +199,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, isLoading, error, on
                 </div>
                 <span className={`ff-tag ${activity.tagTone}`}>{activity.tag}</span>
               </div>
-            )) : <EmptyState message="No activity yet." />}
+            ))}
           </div>
           <a className="ff-link" href="#activity">View all activity {'->'}</a>
         </section>
@@ -148,14 +211,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, isLoading, error, on
           </div>
           <div className="ff-timeline">
             <div className="ff-timeline-head"><span /><span>Jun 24</span><span>Jul 1</span><span>Jul 8</span><span>Jul 15</span><span>Jul 22</span><span>Jul 29</span><span>Aug 5</span></div>
-            {data.timelineRows.length > 0 ? data.timelineRows.map((row) => (
+            {timelineRows.map((row) => (
               <div className="ff-timeline-row" key={row.label}>
                 <span>{row.label}</span>
                 <div className="ff-timeline-track">
                   <span className="ff-timeline-bar" style={{ left: `${row.start}%`, width: `${row.width}%`, background: row.color }} />
                 </div>
               </div>
-            )) : <EmptyState message="No timeline items yet." />}
+            ))}
           </div>
           <a className="ff-link" href="#timeline">View full timeline {'->'}</a>
         </section>
@@ -163,9 +226,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, isLoading, error, on
         <section className="ff-card ff-milestone-card">
           <h2>Upcoming Milestones</h2>
           <div className="ff-milestone-list">
-            {data.milestones.length > 0 ? data.milestones.map((milestone) => (
+            {milestones.map((milestone) => (
               <div className="ff-milestone-item" key={milestone.title}>
-                <span className="ff-milestone-icon" style={{ color: milestone.tone }}>M</span>
+                <span className="ff-milestone-icon" style={{ color: milestone.tone }}>◆</span>
                 <div>
                   <strong>{milestone.title}</strong>
                   <p>{milestone.date}</p>
@@ -173,7 +236,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, isLoading, error, on
                 <span>{milestone.percent}%</span>
                 <div className="ff-progress slim"><span style={{ width: `${milestone.percent}%`, background: milestone.tone }} /></div>
               </div>
-            )) : <EmptyState message="No milestones yet." />}
+            ))}
           </div>
           <a className="ff-link" href="#milestones">View all milestones {'->'}</a>
         </section>
@@ -181,12 +244,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, isLoading, error, on
         <section className="ff-card ff-task-card">
           <h2>Task Overview</h2>
           <div className="ff-task-overview">
-            <div className="ff-donut" style={{ background: donutBackground }}><strong>{totalTasks}</strong><span>Total</span></div>
+            <div className="ff-donut"><strong>68</strong><span>Total</span></div>
             <div className="ff-task-breakdown">
-              <span><i className="square todo" />{todoTasks} To Do</span>
-              <span><i className="square progress" />{inProgressTasks} In Progress</span>
-              <span><i className="square review" />{inReviewTasks} In Review</span>
-              <span><i className="square done" />{doneTasks} Done</span>
+              <span><i className="square todo" />24 To Do</span>
+              <span><i className="square progress" />18 In Progress</span>
+              <span><i className="square review" />14 In Review</span>
+              <span><i className="square done" />12 Done</span>
             </div>
           </div>
           <a className="ff-link" href="#tasks">View all tasks {'->'}</a>
@@ -195,17 +258,17 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, isLoading, error, on
         <section className="ff-card ff-kanban-card">
           <h2>Kanban Snapshot</h2>
           <div className="ff-kanban">
-            {data.kanbanColumns.length > 0 ? data.kanbanColumns.map((column) => (
+            {kanbanColumns.map((column) => (
               <div className={`ff-kanban-column ${column.tone}`} key={column.title}>
                 <div className="ff-kanban-head"><strong>{column.title}</strong><span>{column.count}</span></div>
-                {column.cards.length > 0 ? column.cards.map((card) => (
+                {column.cards.map((card) => (
                   <article className="ff-kanban-item" key={card.title}>
                     <strong>{card.title}</strong>
                     <div><span className={`ff-priority ${card.tone}`}>{card.priority}</span><span>{card.owner}</span></div>
                   </article>
-                )) : <EmptyState message="No cards." />}
+                ))}
               </div>
-            )) : <EmptyState message="No kanban columns yet." />}
+            ))}
           </div>
           <a className="ff-link" href="#kanban">View full board {'->'}</a>
         </section>
@@ -213,16 +276,16 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, isLoading, error, on
         <section className="ff-card ff-graph-card">
           <h2>Recent Graph Changes</h2>
           <div className="ff-graph-list">
-            {data.graphChanges.length > 0 ? data.graphChanges.map((change) => (
-              <div className="ff-graph-item" key={`${change.title}-${change.time}`}>
-                <span className="ff-graph-icon" style={{ color: change.tone }}>G</span>
+            {graphChanges.map((change) => (
+              <div className="ff-graph-item" key={change.title}>
+                <span className="ff-graph-icon" style={{ color: change.tone }}>⌘</span>
                 <div>
                   <strong>{change.title}</strong>
                   <p>{change.time}</p>
                 </div>
                 <span>by {change.author}</span>
               </div>
-            )) : <EmptyState message="No graph changes yet." />}
+            ))}
           </div>
           <a className="ff-link" href="#designer">View Designer {'->'}</a>
         </section>

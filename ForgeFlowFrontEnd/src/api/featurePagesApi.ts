@@ -47,9 +47,9 @@ export type FeaturePageData = {
 const metadataEndpoints: Record<string, string> = {
   Architecture: "/architecture/",
   "Models & Routing": "/models-routing/",
-  "UI Builder": "/ui-builder/metadata/",
-  Workflows: "/workflows/metadata/",
-  "API Designer": "/api-designer/metadata/",
+  "UI Builder": "/ui-builder/",
+  Workflows: "/workflows/",
+  "API Designer": "/api-designer/",
 };
 
 export async function getFeaturePageData(page: string): Promise<FeaturePageData> {
