@@ -13,7 +13,6 @@ class FieldDefinitionSerializer(serializers.ModelSerializer):
         model = FieldDefinition
         fields = [
             'id',
-            'project',
             'model',
             'name',
             'field_type',

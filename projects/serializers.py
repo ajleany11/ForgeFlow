@@ -1,6 +1,8 @@
 from rest_framework import serializers
+from django.contrib.auth import get_user_model
+from .models import Project, ProjectMember
 
-from .models import Project
+User = get_user_model()
 
 
 class ProjectSerializer(serializers.ModelSerializer):
@@ -27,3 +29,43 @@ class ProjectSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
+
+
+class ProjectMemberSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source='user.username', read_only=True)
+    email = serializers.CharField(source='user.email', read_only=True)
+    full_name = serializers.CharField(source='user.get_full_name', read_only=True)
+    initials = serializers.SerializerMethodField()
+    color = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = ProjectMember
+        fields = [
+            'id',
+            'user',
+            'username',
+            'email',
+            'full_name',
+            'initials',
+            'color',
+            'project',
+            'role',
+            'joined_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'joined_at', 'updated_at']
+    
+    def get_initials(self, obj):
+        full_name = obj.user.get_full_name()
+        if full_name:
+            parts = full_name.split()
+            if len(parts) >= 2:
+                return (parts[0][0] + parts[1][0]).upper()
+            return full_name[:2].upper()
+        return obj.user.username[:2].upper()
+    
+    def get_color(self, obj):
+        # Import the color palette function from views
+        from .views import get_color_for_value
+        value = obj.user.get_full_name() or obj.user.username
+        return get_color_for_value(value)

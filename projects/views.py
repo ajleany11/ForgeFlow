@@ -1,5 +1,7 @@
 from django.shortcuts import get_object_or_404
-from rest_framework import permissions, viewsets
+from django.contrib.auth import get_user_model
+from rest_framework import permissions, viewsets, status
+from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -13,7 +15,9 @@ from .models import (
     Task,
     TimelineEvent,
 )
-from .serializers import ProjectSerializer
+from .serializers import ProjectSerializer, ProjectMemberSerializer
+
+User = get_user_model()
 
 COLOR_PALETTE = [
     '#f5b8a9',
@@ -73,19 +77,6 @@ def format_task_card(task: Task):
     }
 
 
-def get_initials(value: str) -> str:
-    parts = [part for part in value.split() if part]
-    if not parts:
-        return ''
-    return ''.join(part[0] for part in parts)[:2].upper()
-
-
-def get_color_for_value(value: str) -> str:
-    if not value:
-        return COLOR_PALETTE[0]
-    return COLOR_PALETTE[sum(ord(c) for c in value) % len(COLOR_PALETTE)]
-
-
 class ProjectViewSet(viewsets.ModelViewSet):
     queryset = Project.objects.all()
     serializer_class = ProjectSerializer
@@ -93,6 +84,134 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
+
+    @action(detail=True, methods=['get'], url_path='members')
+    def list_members(self, request, pk=None):
+        """List all members of a project"""
+        project = self.get_object()
+        members = project.members.select_related('user').all()
+        serializer = ProjectMemberSerializer(members, many=True)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['post'], url_path='members')
+    def add_member(self, request, pk=None):
+        """Add a member to the project"""
+        project = self.get_object()
+        
+        user_id = request.data.get('user_id')
+        role = request.data.get('role', 'developer')
+        
+        if not user_id:
+            return Response(
+                {'error': 'user_id is required'}, 
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        valid_roles = ['owner', 'developer', 'reviewer']
+        if role not in valid_roles:
+            return Response(
+                {'error': f'role must be one of: {valid_roles}'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            user = User.objects.get(id=user_id)
+        except User.DoesNotExist:
+            return Response(
+                {'error': f'User with id {user_id} does not exist'}, 
+                status=status.HTTP_404_NOT_FOUND
+            )
+        
+        # Check if member already exists
+        member, created = ProjectMember.objects.get_or_create(
+            user=user,
+            project=project,
+            defaults={'role': role}
+        )
+        
+        if not created:
+            # Update role if member already exists
+            member.role = role
+            member.save()
+            message = 'Member role updated'
+            status_code = status.HTTP_200_OK
+        else:
+            message = 'Member added successfully'
+            status_code = status.HTTP_201_CREATED
+        
+        serializer = ProjectMemberSerializer(member)
+        return Response({
+            'message': message,
+            'member': serializer.data
+        }, status=status_code)
+
+    @action(detail=True, methods=['get'], url_path='members/(?P<member_id>[^/.]+)')
+    def get_member(self, request, pk=None, member_id=None):
+        """Get a specific member by their project member ID"""
+        project = self.get_object()
+        
+        try:
+            member = ProjectMember.objects.get(project=project, id=member_id)
+            serializer = ProjectMemberSerializer(member)
+            return Response(serializer.data)
+        except ProjectMember.DoesNotExist:
+            return Response(
+                {'error': 'Member not found in this project'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+    @action(detail=True, methods=['patch'], url_path='members/(?P<member_id>[^/.]+)')
+    def update_member_role(self, request, pk=None, member_id=None):
+        """Update a member's role using the member ID"""
+        project = self.get_object()
+        new_role = request.data.get('role')
+        
+        if not new_role:
+            return Response(
+                {'error': 'role is required'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        valid_roles = ['owner', 'developer', 'reviewer']
+        if new_role not in valid_roles:
+            return Response(
+                {'error': f'role must be one of: {valid_roles}'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        
+        try:
+            member = ProjectMember.objects.get(project=project, id=member_id)
+            member.role = new_role
+            member.save()
+            
+            serializer = ProjectMemberSerializer(member)
+            return Response({
+                'message': 'Member role updated',
+                'member': serializer.data
+            })
+        except ProjectMember.DoesNotExist:
+            return Response(
+                {'error': 'Member not found in this project'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+    @action(detail=True, methods=['delete'], url_path='members/(?P<member_id>[^/.]+)')
+    def remove_member(self, request, pk=None, member_id=None):
+        """Remove a member using the member ID"""
+        project = self.get_object()
+        
+        try:
+            member = ProjectMember.objects.get(project=project, id=member_id)
+            member.delete()
+            return Response(
+                {'message': 'Member removed successfully'},
+                status=status.HTTP_204_NO_CONTENT
+            )
+        except ProjectMember.DoesNotExist:
+            return Response(
+                {'error': 'Member not found in this project'},
+                status=status.HTTP_404_NOT_FOUND
+            )
 
 
 class DashboardMetricsView(APIView):
@@ -170,8 +289,15 @@ class DashboardMetricsView(APIView):
 
         team_members = [
             {
+                'id': member.id,
+                'user_id': member.user.id,
+                'username': member.user.username,
+                'email': member.user.email,
+                'full_name': member.user.get_full_name(),
                 'initials': (member.user.get_full_name() or member.user.username)[:2].upper(),
                 'color': get_color_for_value(member.user.get_full_name() or member.user.username),
+                'role': member.role,
+                'joined_at': member.joined_at,
             }
             for member in members
         ]
