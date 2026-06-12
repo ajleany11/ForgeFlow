@@ -1,6 +1,15 @@
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
-from .models import Project, ProjectMember, Task
+from .models import (
+    Project,
+    ProjectMember,
+    Task,
+    Milestone,
+    Sprint,
+    TimelineEvent,
+    GraphChange,
+    Activity,
+)
 
 User = get_user_model()
 
@@ -95,3 +104,80 @@ class TaskSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
+
+
+class MilestoneSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Milestone
+        fields = [
+            'id',
+            'project',
+            'title',
+            'date',
+            'percent',
+            'tone',
+            'completed',
+        ]
+        read_only_fields = ['id']
+
+
+class SprintSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Sprint
+        fields = [
+            'id',
+            'project',
+            'name',
+            'start_date',
+            'end_date',
+            'progress',
+        ]
+        read_only_fields = ['id']
+
+
+class TimelineEventSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TimelineEvent
+        fields = [
+            'id',
+            'project',
+            'label',
+            'start',
+            'width',
+            'color',
+        ]
+        read_only_fields = ['id']
+
+
+class GraphChangeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = GraphChange
+        fields = [
+            'id',
+            'project',
+            'title',
+            'author_name',
+            'created_at',
+            'tone',
+        ]
+        read_only_fields = ['id', 'created_at']
+
+
+class ActivitySerializer(serializers.ModelSerializer):
+    user_name = serializers.CharField(source='user.username', read_only=True)
+    user_full_name = serializers.CharField(source='user.get_full_name', read_only=True)
+    
+    class Meta:
+        model = Activity
+        fields = [
+            'id',
+            'project',
+            'user',
+            'user_name',
+            'user_full_name',
+            'activity_type',
+            'description',
+            'metadata',
+            'created_at',
+        ]
+        read_only_fields = ['id', 'created_at']
