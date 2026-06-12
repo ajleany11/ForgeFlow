@@ -34,6 +34,7 @@ class ModelDefinitionSerializer(serializers.ModelSerializer):
             'name',
             'app_label',
             'description',
+            'project',
             'fields',
             'created_at',
             'updated_at',

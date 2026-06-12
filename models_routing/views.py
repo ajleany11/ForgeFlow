@@ -1,3 +1,4 @@
+from django.db import models as db_models
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -36,20 +37,27 @@ RESERVED_WORDS = {
 
 
 class ModelDefinitionViewSet(viewsets.ModelViewSet):
-    queryset = ModelDefinition.objects.all()
     serializer_class = ModelDefinitionSerializer
     permission_classes = [permissions.IsAuthenticated]
     lookup_field = 'id'
 
+    def get_queryset(self):
+        user = self.request.user
+        return ModelDefinition.objects.filter(
+            db_models.Q(project__created_by=user) | db_models.Q(project__members__user=user)
+        ).distinct()
+
     @action(detail=True, methods=['get'], url_path='fields')
-    def list_fields(self, request, pk=None):
+    def list_fields(self, request, id=None):
+        # Use `id` because lookup_field='id' on this viewset
         model = self.get_object()
         fields = model.fields.all()
         serializer = FieldDefinitionSerializer(fields, many=True)
         return Response(serializer.data)
 
     @action(detail=True, methods=['post'], url_path='fields')
-    def create_field(self, request, pk=None):
+    def create_field(self, request, id=None):
+        # Use `id` because lookup_field='id' on this viewset
         model = self.get_object()
         serializer = FieldDefinitionSerializer(data=request.data)
         if serializer.is_valid():
@@ -63,10 +71,14 @@ class FieldDefinitionViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        user = self.request.user
         model_id = self.kwargs.get('model_id')
+        base = FieldDefinition.objects.filter(
+            db_models.Q(model__project__created_by=user) | db_models.Q(model__project__members__user=user)
+        ).distinct()
         if model_id:
-            return FieldDefinition.objects.filter(model_id=model_id)
-        return FieldDefinition.objects.all()
+            return base.filter(model_id=model_id)
+        return base
 
     def perform_create(self, serializer):
         model_id = self.kwargs.get('model_id')
@@ -78,15 +90,36 @@ class FieldDefinitionViewSet(viewsets.ModelViewSet):
 
 
 class RelationshipDefinitionViewSet(viewsets.ModelViewSet):
-    queryset = RelationshipDefinition.objects.all()
     serializer_class = RelationshipDefinitionSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def get_queryset(self):
+        user = self.request.user
+        return RelationshipDefinition.objects.filter(
+            db_models.Q(from_model__project__created_by=user) | db_models.Q(from_model__project__members__user=user)
+        ).distinct()
+
 
 class RouteDefinitionViewSet(viewsets.ModelViewSet):
-    queryset = RouteDefinition.objects.all()
     serializer_class = RouteDefinitionSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        return RouteDefinition.objects.filter(
+            db_models.Q(project__created_by=user) | db_models.Q(project__members__user=user)
+        ).distinct()
+
+
+class ModelsRoutingOverviewView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        return Response({
+            'page': 'Models & Routing',
+            'status': 'ready',
+            'description': 'Backend endpoint for live model definitions, relationships, and route metadata.',
+        })
 
 
 class ModelsRoutingOverviewView(APIView):

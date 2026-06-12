@@ -26,8 +26,26 @@ def validate_ir(ir: Dict[str, Any]) -> List[Dict[str, str]]:
         slugs[slug] = p.get('id')
 
     # Routes: methods present and valid
+    VALID_METHODS = {'GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD'}
     for r in ir.get('routes', []):
-        if not r.get('methods'):
+        methods = r.get('methods') or []
+        if not methods:
             errors.append({'level': 'error', 'message': f"Route {r.get('url_pattern')} has no methods"})
+            continue
+        for m in methods:
+            if not isinstance(m, str) or m.strip().upper() not in VALID_METHODS:
+                errors.append({'level': 'error', 'message': f"Route {r.get('url_pattern')} has invalid method '{m}'"})
+
+    # Workflows: ensure each workflow has nodes and contains start/end
+    for w in ir.get('workflows', []):
+        nodes = w.get('nodes', [])
+        if not nodes:
+            errors.append({'level': 'error', 'message': f"Workflow '{w.get('name')}' has no nodes"})
+            continue
+        node_types = [n.get('node_type') for n in nodes]
+        if 'start' not in node_types:
+            errors.append({'level': 'error', 'message': f"Workflow '{w.get('name')}' has no start node"})
+        if 'end' not in node_types:
+            errors.append({'level': 'error', 'message': f"Workflow '{w.get('name')}' has no end node"})
 
     return errors

@@ -59,8 +59,17 @@ def build_ir_for_project(project_id: int) -> Dict[str, Any]:
             'id': w.id,
             'name': w.name,
             'status': w.status,
+            'nodes': [
+                {
+                    'id': node.id,
+                    'node_id': node.node_id,
+                    'node_type': node.node_type,
+                    'label': node.label,
+                }
+                for node in w.nodes.all()
+            ],
         }
-        for w in Workflow.objects.filter(project=project)
+        for w in Workflow.objects.filter(project=project).prefetch_related('nodes')
     ]
 
     endpoints = [

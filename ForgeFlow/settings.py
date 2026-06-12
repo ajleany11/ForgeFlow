@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
 from pathlib import Path
+from datetime import timedelta
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -25,7 +26,10 @@ SECRET_KEY = 'django-insecure-kg+nq=6243l_xewtmxy%h)7#w4y3h1%-r6qi+v)=sfzbblx_z0
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+]
 
 
 # Application definition
@@ -148,5 +152,33 @@ REST_FRAMEWORK = {
     ),
 }
 
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(hours=1),      # Access token expires in 1 hour
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),      # Refresh token expires in 1 day
+    'ROTATE_REFRESH_TOKENS': False,                   # Don't issue new refresh token on refresh
+    'BLACKLIST_AFTER_ROTATION': True,                 # Blacklist old refresh tokens
+    'UPDATE_LAST_LOGIN': False,                       # Don't update last login on token refresh
+    
+    'ALGORITHM': 'HS256',                             # JWT signing algorithm
+    'SIGNING_KEY': SECRET_KEY,                        # Key used for signing tokens
+    'VERIFYING_KEY': None,                            # Key used for verifying tokens
+    'AUDIENCE': None,                                 # Token audience
+    'ISSUER': None,                                   # Token issuer
+    
+    'AUTH_HEADER_TYPES': ('Bearer',),                 # Authorization header type
+    'AUTH_HEADER_NAME': 'HTTP_AUTHORIZATION',         # Header name
+    'USER_ID_FIELD': 'id',                            # User ID field name
+    'USER_ID_CLAIM': 'user_id',                       # Claim name for user ID
+    'USER_AUTHENTICATION_RULE': 'rest_framework_simplejwt.authentication.default_user_authentication_rule',
+    
+    'AUTH_TOKEN_CLASSES': ('rest_framework_simplejwt.tokens.AccessToken',),
+    'TOKEN_TYPE_CLAIM': 'token_type',                 # Claim name for token type
+    'TOKEN_USER_CLASS': 'rest_framework_simplejwt.models.TokenUser',
+    
+    'JTI_CLAIM': 'jti',                               # JWT ID claim
+}
+
+
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 AUTH_USER_MODEL = "accounts.User"
