@@ -18,6 +18,7 @@ export type ProjectSummary = {
   description?: string;
   progress?: number;
   estimatedCompletion?: string;
+  weeklyProgressChange?: number;
 };
 
 export type Activity = {
@@ -80,6 +81,7 @@ export type DashboardData = {
   project: ProjectSummary & {
     progress: number;
     estimatedCompletion: string;
+    weeklyProgressChange:number;
   };
   user: UserSummary;
   stats: {
@@ -113,6 +115,7 @@ export const fallbackDashboardData: DashboardData = {
     slug: "asset-management-system",
     progress: 62,
     estimatedCompletion: "Aug 28, 2024",
+    weeklyProgressChange: 8,
   },
   user: {
     id: 0,

@@ -8,7 +8,7 @@ let apiBaseURL = defaultApiBaseUrl;
 if (typeof rawApiBaseUrl === "string" && rawApiBaseUrl.length > 0) {
   try {
     apiBaseURL = new URL(rawApiBaseUrl).toString();
-  } catch (error) {
+  } catch {
     console.warn(
       `Invalid VITE_API_BASE_URL value "${rawApiBaseUrl}". Falling back to ${defaultApiBaseUrl}`
     );

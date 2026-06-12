@@ -80,7 +80,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, isLoading, error, on
         <StatCard
           title="Project Progress"
           value={`${project.progress}%`}
-          detail={<span className="ff-chip green">+8% this week</span>}
+          detail={<span className="ff-chip green">{project.weeklyProgressChange > 0 ? '+' : ''}{project.weeklyProgressChange}% this week</span>}
           footer={<><div className="ff-progress"><span style={{ width: `${project.progress}%` }} /></div><p className="ff-card-note">Estimated completion: {project.estimatedCompletion}</p></>}
         />
         <StatCard

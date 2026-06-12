@@ -127,6 +127,10 @@ class DashboardMetricsView(APIView):
 
         total_tasks = tasks.count()
         open_tasks = total_tasks - status_counts['done']
+        milestone_count = milestones.count()
+        project_progress = round((status_counts['done'] / total_tasks) * 100) if total_tasks else 0
+        if total_tasks == 0 and milestone_count:
+            project_progress = round(sum(milestone.percent for milestone in milestones) / milestone_count)
 
         kanban_columns = [
             {
@@ -180,8 +184,11 @@ class DashboardMetricsView(APIView):
             'project': {
                 'name': project.name,
                 'slug': project.slug,
-                'progress': project.settings.get('progress', 62),
-                'estimatedCompletion': project.settings.get('estimatedCompletion', 'Aug 28, 2024'),
+                'progress': project_progress,
+                'estimatedCompletion': project.settings.get(
+                    'estimatedCompletion',
+                    milestones.last().date.strftime('%b %d, %Y') if milestone_count else 'Not scheduled',
+                ),
             },
             'user': {
                 'id': request.user.id,
