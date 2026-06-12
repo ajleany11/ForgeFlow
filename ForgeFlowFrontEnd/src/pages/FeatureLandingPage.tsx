@@ -219,3 +219,5 @@ export const FeatureLandingPage: React.FC<FeatureLandingPageProps> = ({
     </div>
   );
 };
+
+export default FeatureLandingPage;

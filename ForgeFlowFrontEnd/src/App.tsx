@@ -22,6 +22,19 @@ const featurePages = new Set([
   'UI Builder',
   'Workflows',
   'API Designer',
+  'Tasks',
+  'Kanban Board',
+  'Timeline',
+  'Milestones',
+  'Discussions',
+  'Team',
+  'Code Generation',
+  'Files',
+  'Git Integration',
+  'Deployments',
+  'Project Settings',
+  'Environments',
+  'Permissions',
 ]);
 
 const mergeUserIntoDashboard = (data: DashboardData, user: Awaited<ReturnType<typeof getCurrentUser>>): DashboardData => {
