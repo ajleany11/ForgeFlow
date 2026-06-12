@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
-from .models import Project, ProjectMember
+from .models import Project, ProjectMember, Task
 
 User = get_user_model()
 
@@ -65,7 +65,33 @@ class ProjectMemberSerializer(serializers.ModelSerializer):
         return obj.user.username[:2].upper()
     
     def get_color(self, obj):
-        # Import the color palette function from views
         from .views import get_color_for_value
         value = obj.user.get_full_name() or obj.user.username
         return get_color_for_value(value)
+
+
+class TaskSerializer(serializers.ModelSerializer):
+    owner_name = serializers.CharField(source='owner.username', read_only=True)
+    owner_full_name = serializers.CharField(source='owner.get_full_name', read_only=True)
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+    priority_display = serializers.CharField(source='get_priority_display', read_only=True)
+    
+    class Meta:
+        model = Task
+        fields = [
+            'id',
+            'project',
+            'owner',
+            'owner_name',
+            'owner_full_name',
+            'title',
+            'description',
+            'status',
+            'status_display',
+            'priority',
+            'priority_display',
+            'due_date',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'created_at', 'updated_at']

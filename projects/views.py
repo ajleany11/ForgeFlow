@@ -15,7 +15,7 @@ from .models import (
     Task,
     TimelineEvent,
 )
-from .serializers import ProjectSerializer, ProjectMemberSerializer
+from .serializers import ProjectSerializer, ProjectMemberSerializer, TaskSerializer
 
 User = get_user_model()
 
@@ -85,6 +85,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
 
+    # Member endpoints
     @action(detail=True, methods=['get'], url_path='members')
     def list_members(self, request, pk=None):
         """List all members of a project"""
@@ -122,7 +123,6 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_404_NOT_FOUND
             )
         
-        # Check if member already exists
         member, created = ProjectMember.objects.get_or_create(
             user=user,
             project=project,
@@ -130,7 +130,6 @@ class ProjectViewSet(viewsets.ModelViewSet):
         )
         
         if not created:
-            # Update role if member already exists
             member.role = role
             member.save()
             message = 'Member role updated'
@@ -210,6 +209,159 @@ class ProjectViewSet(viewsets.ModelViewSet):
         except ProjectMember.DoesNotExist:
             return Response(
                 {'error': 'Member not found in this project'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+    # Task endpoints
+    @action(detail=True, methods=['get'], url_path='tasks')
+    def list_tasks(self, request, pk=None):
+        """List all tasks for a project"""
+        project = self.get_object()
+        tasks = project.tasks.select_related('owner').all()
+        serializer = TaskSerializer(tasks, many=True)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['post'], url_path='tasks')
+    def create_task(self, request, pk=None):
+        """Create a new task for the project"""
+        project = self.get_object()
+        
+        # Copy request data and add project
+        data = request.data.copy()
+        data['project'] = project.id
+        
+        serializer = TaskSerializer(data=data)
+        if serializer.is_valid():
+            task = serializer.save()
+            
+            # Create activity record
+            Activity.objects.create(
+                project=project,
+                user=request.user,
+                activity_type='created',
+                description=f'Created task: {task.title}',
+                metadata={'task_id': task.id, 'task_title': task.title}
+            )
+            
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['get'], url_path='tasks/(?P<task_id>[^/.]+)')
+    def get_task(self, request, pk=None, task_id=None):
+        """Get a specific task by ID"""
+        project = self.get_object()
+        
+        try:
+            task = Task.objects.get(project=project, id=task_id)
+            serializer = TaskSerializer(task)
+            return Response(serializer.data)
+        except Task.DoesNotExist:
+            return Response(
+                {'error': 'Task not found in this project'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+    @action(detail=True, methods=['put'], url_path='tasks/(?P<task_id>[^/.]+)')
+    def update_task(self, request, pk=None, task_id=None):
+        """Fully update a task"""
+        project = self.get_object()
+        
+        try:
+            task = Task.objects.get(project=project, id=task_id)
+            
+            # Copy request data
+            data = request.data.copy()
+            data['project'] = project.id
+            
+            serializer = TaskSerializer(task, data=data)
+            if serializer.is_valid():
+                updated_task = serializer.save()
+                
+                # Create activity record
+                Activity.objects.create(
+                    project=project,
+                    user=request.user,
+                    activity_type='updated',
+                    description=f'Updated task: {updated_task.title}',
+                    metadata={'task_id': updated_task.id, 'task_title': updated_task.title}
+                )
+                
+                return Response(serializer.data)
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        except Task.DoesNotExist:
+            return Response(
+                {'error': 'Task not found in this project'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+    @action(detail=True, methods=['patch'], url_path='tasks/(?P<task_id>[^/.]+)')
+    def partial_update_task(self, request, pk=None, task_id=None):
+        """Partially update a task (update specific fields)"""
+        project = self.get_object()
+        
+        try:
+            task = Task.objects.get(project=project, id=task_id)
+            
+            # Copy request data
+            data = request.data.copy()
+            data['project'] = project.id
+            
+            serializer = TaskSerializer(task, data=data, partial=True)
+            if serializer.is_valid():
+                updated_task = serializer.save()
+                
+                # Create activity record for status changes
+                if 'status' in request.data:
+                    Activity.objects.create(
+                        project=project,
+                        user=request.user,
+                        activity_type='updated',
+                        description=f'Task "{updated_task.title}" status changed to {updated_task.get_status_display()}',
+                        metadata={'task_id': updated_task.id, 'new_status': updated_task.status}
+                    )
+                else:
+                    Activity.objects.create(
+                        project=project,
+                        user=request.user,
+                        activity_type='updated',
+                        description=f'Updated task: {updated_task.title}',
+                        metadata={'task_id': updated_task.id}
+                    )
+                
+                return Response(serializer.data)
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        except Task.DoesNotExist:
+            return Response(
+                {'error': 'Task not found in this project'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+    @action(detail=True, methods=['delete'], url_path='tasks/(?P<task_id>[^/.]+)')
+    def delete_task(self, request, pk=None, task_id=None):
+        """Delete a task"""
+        project = self.get_object()
+        
+        try:
+            task = Task.objects.get(project=project, id=task_id)
+            task_title = task.title
+            task.delete()
+            
+            # Create activity record
+            Activity.objects.create(
+                project=project,
+                user=request.user,
+                activity_type='deleted',
+                description=f'Deleted task: {task_title}',
+                metadata={'task_title': task_title}
+            )
+            
+            return Response(
+                {'message': 'Task deleted successfully'},
+                status=status.HTTP_204_NO_CONTENT
+            )
+        except Task.DoesNotExist:
+            return Response(
+                {'error': 'Task not found in this project'},
                 status=status.HTTP_404_NOT_FOUND
             )
 
