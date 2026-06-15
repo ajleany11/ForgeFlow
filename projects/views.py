@@ -375,6 +375,63 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_404_NOT_FOUND
             )
 
+    # ==================== KANBAN ENDPOINTS ====================
+
+    @action(detail=True, methods=['get'], url_path='kanban')
+    def kanban_board(self, request, pk=None):
+        """Full kanban board — all tasks grouped by status column."""
+        project = self.get_object()
+        tasks = project.tasks.select_related('owner').all()
+        columns = []
+        for status_key, label in Task.STATUS_CHOICES:
+            col_tasks = tasks.filter(status=status_key)
+            columns.append({
+                'id': status_key,
+                'title': label,
+                'tone': STATUS_TONES[status_key],
+                'count': col_tasks.count(),
+                'tasks': TaskSerializer(col_tasks, many=True).data,
+            })
+        return Response({'columns': columns})
+
+    @action(detail=True, methods=['post'], url_path='kanban/move')
+    def kanban_move(self, request, pk=None):
+        """Move a task to a different status column.
+
+        Body: { "task_id": <int>, "status": "<status_key>" }
+        """
+        project = self.get_object()
+        task_id = request.data.get('task_id')
+        new_status = request.data.get('status')
+
+        valid_statuses = [s for s, _ in Task.STATUS_CHOICES]
+        if not task_id:
+            return Response({'error': 'task_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        if new_status not in valid_statuses:
+            return Response(
+                {'error': f'status must be one of: {valid_statuses}'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            task = Task.objects.get(project=project, id=task_id)
+        except Task.DoesNotExist:
+            return Response({'error': 'Task not found in this project.'}, status=status.HTTP_404_NOT_FOUND)
+
+        old_status = task.status
+        task.status = new_status
+        task.save(update_fields=['status', 'updated_at'])
+
+        Activity.objects.create(
+            project=project,
+            user=request.user,
+            activity_type='updated',
+            description=f'Moved task "{task.title}" from {old_status} to {new_status}',
+            metadata={'task_id': task.id, 'old_status': old_status, 'new_status': new_status},
+        )
+
+        return Response(TaskSerializer(task).data)
+
     # ==================== MILESTONE ENDPOINTS ====================
 
     @action(detail=True, methods=['get'], url_path='milestones')
@@ -389,14 +446,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
     def create_milestone(self, request, pk=None):
         """Create a new milestone for the project"""
         project = self.get_object()
-        
-        data = request.data.copy()
-        data['project'] = project.id
-        
-        serializer = MilestoneSerializer(data=data)
+        serializer = MilestoneSerializer(data=request.data)
         if serializer.is_valid():
-            milestone = serializer.save()
-            
+            milestone = serializer.save(project=project)
             Activity.objects.create(
                 project=project,
                 user=request.user,
@@ -404,7 +456,6 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 description=f'Created milestone: {milestone.title}',
                 metadata={'milestone_id': milestone.id, 'milestone_title': milestone.title}
             )
-            
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -427,17 +478,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
     def update_milestone(self, request, pk=None, milestone_id=None):
         """Fully update a milestone"""
         project = self.get_object()
-        
         try:
             milestone = Milestone.objects.get(project=project, id=milestone_id)
-            
-            data = request.data.copy()
-            data['project'] = project.id
-            
-            serializer = MilestoneSerializer(milestone, data=data)
+            serializer = MilestoneSerializer(milestone, data=request.data)
             if serializer.is_valid():
                 updated_milestone = serializer.save()
-                
                 Activity.objects.create(
                     project=project,
                     user=request.user,
@@ -445,30 +490,20 @@ class ProjectViewSet(viewsets.ModelViewSet):
                     description=f'Updated milestone: {updated_milestone.title}',
                     metadata={'milestone_id': updated_milestone.id, 'milestone_title': updated_milestone.title}
                 )
-                
                 return Response(serializer.data)
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         except Milestone.DoesNotExist:
-            return Response(
-                {'error': 'Milestone not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({'error': 'Milestone not found in this project'}, status=status.HTTP_404_NOT_FOUND)
 
     @action(detail=True, methods=['patch'], url_path='milestones/(?P<milestone_id>[^/.]+)')
     def partial_update_milestone(self, request, pk=None, milestone_id=None):
         """Partially update a milestone"""
         project = self.get_object()
-        
         try:
             milestone = Milestone.objects.get(project=project, id=milestone_id)
-            
-            data = request.data.copy()
-            data['project'] = project.id
-            
-            serializer = MilestoneSerializer(milestone, data=data, partial=True)
+            serializer = MilestoneSerializer(milestone, data=request.data, partial=True)
             if serializer.is_valid():
                 updated_milestone = serializer.save()
-                
                 if 'completed' in request.data:
                     status_text = 'completed' if updated_milestone.completed else 'marked as incomplete'
                     Activity.objects.create(
@@ -486,14 +521,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
                         description=f'Updated milestone: {updated_milestone.title}',
                         metadata={'milestone_id': updated_milestone.id}
                     )
-                
                 return Response(serializer.data)
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         except Milestone.DoesNotExist:
-            return Response(
-                {'error': 'Milestone not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({'error': 'Milestone not found in this project'}, status=status.HTTP_404_NOT_FOUND)
 
     @action(detail=True, methods=['delete'], url_path='milestones/(?P<milestone_id>[^/.]+)')
     def delete_milestone(self, request, pk=None, milestone_id=None):
@@ -704,43 +735,29 @@ class ProjectViewSet(viewsets.ModelViewSet):
     def update_timeline_event(self, request, pk=None, event_id=None):
         """Fully update a timeline event"""
         project = self.get_object()
-        
         try:
             event = TimelineEvent.objects.get(project=project, id=event_id)
-            
-            data = request.data.copy()
-            data['project'] = project.id
-            
-            serializer = TimelineEventSerializer(event, data=data)
+            serializer = TimelineEventSerializer(event, data=request.data)
             if serializer.is_valid():
+                serializer.save()
                 return Response(serializer.data)
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         except TimelineEvent.DoesNotExist:
-            return Response(
-                {'error': 'Timeline event not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({'error': 'Timeline event not found in this project'}, status=status.HTTP_404_NOT_FOUND)
 
     @action(detail=True, methods=['patch'], url_path='timeline/(?P<event_id>[^/.]+)')
     def partial_update_timeline_event(self, request, pk=None, event_id=None):
         """Partially update a timeline event"""
         project = self.get_object()
-        
         try:
             event = TimelineEvent.objects.get(project=project, id=event_id)
-            
-            data = request.data.copy()
-            data['project'] = project.id
-            
-            serializer = TimelineEventSerializer(event, data=data, partial=True)
+            serializer = TimelineEventSerializer(event, data=request.data, partial=True)
             if serializer.is_valid():
+                serializer.save()
                 return Response(serializer.data)
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         except TimelineEvent.DoesNotExist:
-            return Response(
-                {'error': 'Timeline event not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({'error': 'Timeline event not found in this project'}, status=status.HTTP_404_NOT_FOUND)
 
     @action(detail=True, methods=['delete'], url_path='timeline/(?P<event_id>[^/.]+)')
     def delete_timeline_event(self, request, pk=None, event_id=None):

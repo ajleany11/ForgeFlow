@@ -118,7 +118,12 @@ class MilestoneSerializer(serializers.ModelSerializer):
             'tone',
             'completed',
         ]
-        read_only_fields = ['id']
+        read_only_fields = ['id', 'project']
+
+    def validate_percent(self, value):
+        if not (0 <= value <= 100):
+            raise serializers.ValidationError("percent must be between 0 and 100.")
+        return value
 
 
 class SprintSerializer(serializers.ModelSerializer):
