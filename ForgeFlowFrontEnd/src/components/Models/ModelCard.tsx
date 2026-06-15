@@ -2,6 +2,8 @@ import type { ModelDefinition } from '../../api/featurePagesApi';
 
 type ModelCardProps = {
   model: ModelDefinition;
+  isSelected: boolean;
+  onManageFields: (model: ModelDefinition, trigger: HTMLButtonElement) => void;
 };
 
 const formatUpdatedAt = (value?: string) => {
@@ -28,13 +30,16 @@ const getFieldTypeSummary = (model: ModelDefinition) => {
     .map(([fieldType, count]) => `${fieldType} ${count}`);
 };
 
-export function ModelCard({ model }: ModelCardProps) {
+export function ModelCard({ model, isSelected, onManageFields }: ModelCardProps) {
   const requiredCount = model.fields.filter((field) => field.required).length;
   const uniqueCount = model.fields.filter((field) => field.unique).length;
   const fieldTypeSummary = getFieldTypeSummary(model);
 
   return (
-    <article className="ff-model-card" data-testid={`model-card-${model.id}`}>
+    <article
+      className={`ff-model-card${isSelected ? ' selected' : ''}`}
+      data-testid={`model-card-${model.id}`}
+    >
       <header className="ff-model-card-header">
         <div>
           <span className="ff-model-app-label">{model.app_label}</span>
@@ -68,7 +73,18 @@ export function ModelCard({ model }: ModelCardProps) {
         )) : <span>No fields defined</span>}
       </div>
 
-      <footer className="ff-model-card-footer">{formatUpdatedAt(model.updated_at)}</footer>
+      <footer className="ff-model-card-footer">
+        <span>{formatUpdatedAt(model.updated_at)}</span>
+        <button
+          className="ff-button ff-model-manage-button"
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={isSelected}
+          onClick={(event) => onManageFields(model, event.currentTarget)}
+        >
+          Manage fields
+        </button>
+      </footer>
     </article>
   );
 }

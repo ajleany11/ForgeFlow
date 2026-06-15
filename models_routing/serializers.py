@@ -1,4 +1,5 @@
 from rest_framework import serializers
+import re
 
 from .models import (
     FieldDefinition,
@@ -7,8 +8,27 @@ from .models import (
     RouteDefinition,
 )
 
+RESERVED_FIELD_NAMES = {
+    'id',
+    'name',
+    'created_at',
+    'updated_at',
+    'class',
+    'def',
+    'import',
+    'from',
+    'return',
+    'if',
+    'for',
+    'while',
+    'pass',
+    'object',
+}
+
 
 class FieldDefinitionSerializer(serializers.ModelSerializer):
+    model = serializers.PrimaryKeyRelatedField(read_only=True)
+
     class Meta:
         model = FieldDefinition
         fields = [
@@ -22,6 +42,35 @@ class FieldDefinitionSerializer(serializers.ModelSerializer):
             'help_text',
             'order',
         ]
+
+    def validate_name(self, value):
+        normalized_name = value.strip()
+        if not normalized_name:
+            raise serializers.ValidationError('Field name is required.')
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', normalized_name):
+            raise serializers.ValidationError(
+                'Field name must start with a letter or underscore and contain only letters, numbers, and underscores.'
+            )
+        if normalized_name.lower() in RESERVED_FIELD_NAMES:
+            raise serializers.ValidationError(f'Field name "{normalized_name}" is reserved.')
+
+        model = self.context.get('model') or getattr(self.instance, 'model', None)
+        if model:
+            duplicate_fields = FieldDefinition.objects.filter(
+                model=model,
+                name__iexact=normalized_name,
+            )
+            if self.instance:
+                duplicate_fields = duplicate_fields.exclude(pk=self.instance.pk)
+            if duplicate_fields.exists():
+                raise serializers.ValidationError('A field with this name already exists on the model.')
+
+        return normalized_name
+
+    def validate_order(self, value):
+        if value < 0:
+            raise serializers.ValidationError('Order must be zero or greater.')
+        return value
 
 
 class ModelDefinitionSerializer(serializers.ModelSerializer):

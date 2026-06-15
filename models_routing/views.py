@@ -1,4 +1,5 @@
 from django.db import models as db_models
+from django.shortcuts import get_object_or_404
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -47,19 +48,20 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
             db_models.Q(project__created_by=user) | db_models.Q(project__members__user=user)
         ).distinct()
 
-    @action(detail=True, methods=['get'], url_path='fields')
-    def list_fields(self, request, id=None):
-        # Use `id` because lookup_field='id' on this viewset
+    @action(detail=True, methods=['get', 'post'], url_path='fields')
+    def fields(self, request, id=None):
         model = self.get_object()
-        fields = model.fields.all()
-        serializer = FieldDefinitionSerializer(fields, many=True)
-        return Response(serializer.data)
+        if request.method == 'GET':
+            serializer = FieldDefinitionSerializer(model.fields.all(), many=True)
+            return Response(serializer.data)
 
-    @action(detail=True, methods=['post'], url_path='fields')
-    def create_field(self, request, id=None):
-        # Use `id` because lookup_field='id' on this viewset
-        model = self.get_object()
-        serializer = FieldDefinitionSerializer(data=request.data)
+        serializer = FieldDefinitionSerializer(
+            data=request.data,
+            context={
+                **self.get_serializer_context(),
+                'model': model,
+            },
+        )
         if serializer.is_valid():
             serializer.save(model=model)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -80,13 +82,22 @@ class FieldDefinitionViewSet(viewsets.ModelViewSet):
             return base.filter(model_id=model_id)
         return base
 
-    def perform_create(self, serializer):
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
         model_id = self.kwargs.get('model_id')
         if model_id:
-            model = ModelDefinition.objects.get(id=model_id)
-            serializer.save(model=model)
-        else:
-            serializer.save()
+            context['model'] = get_object_or_404(
+                ModelDefinition.objects.filter(
+                    db_models.Q(project__created_by=self.request.user)
+                    | db_models.Q(project__members__user=self.request.user)
+                ).distinct(),
+                id=model_id,
+            )
+        return context
+
+    def perform_create(self, serializer):
+        model = serializer.context.get('model')
+        serializer.save(model=model)
 
 
 class RelationshipDefinitionViewSet(viewsets.ModelViewSet):

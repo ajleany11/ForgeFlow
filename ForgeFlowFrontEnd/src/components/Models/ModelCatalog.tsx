@@ -1,11 +1,13 @@
+import { useCallback, useRef, useState } from 'react';
 import type { ModelDefinition } from '../../api/featurePagesApi';
+import { FieldEditorDrawer } from './FieldEditorDrawer';
 import { ModelCard } from './ModelCard';
 
 type ModelCatalogProps = {
   models: ModelDefinition[];
   isLoading: boolean;
   error: string | null;
-  onRetry: () => void;
+  onRetry: () => void | Promise<void>;
 };
 
 const sortModels = (models: ModelDefinition[]) => [...models].sort((left, right) => {
@@ -17,6 +19,13 @@ const sortModels = (models: ModelDefinition[]) => [...models].sort((left, right)
 
 export function ModelCatalog({ models, isLoading, error, onRetry }: ModelCatalogProps) {
   const sortedModels = sortModels(models);
+  const [selectedModel, setSelectedModel] = useState<ModelDefinition | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const closeEditor = useCallback(() => {
+    setSelectedModel(null);
+    window.requestAnimationFrame(() => triggerRef.current?.focus());
+  }, []);
 
   return (
     <section className="ff-model-catalog" aria-labelledby="model-catalog-title">
@@ -61,8 +70,26 @@ export function ModelCatalog({ models, isLoading, error, onRetry }: ModelCatalog
 
       {!isLoading && !error && sortedModels.length > 0 && (
         <div className="ff-model-grid">
-          {sortedModels.map((model) => <ModelCard key={model.id} model={model} />)}
+          {sortedModels.map((model) => (
+            <ModelCard
+              key={model.id}
+              model={model}
+              isSelected={selectedModel?.id === model.id}
+              onManageFields={(nextModel, trigger) => {
+                triggerRef.current = trigger;
+                setSelectedModel(nextModel);
+              }}
+            />
+          ))}
         </div>
+      )}
+
+      {selectedModel && (
+        <FieldEditorDrawer
+          model={selectedModel}
+          onClose={closeEditor}
+          onModelsChanged={onRetry}
+        />
       )}
     </section>
   );
