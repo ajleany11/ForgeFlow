@@ -1,4 +1,4 @@
-from django.db import models as db_models
+from django.db import models as db_models, transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
@@ -13,6 +13,7 @@ from .models import (
     RouteDefinition,
 )
 from .serializers import (
+    VALID_FIELD_TYPES,
     FieldDefinitionSerializer,
     ModelDefinitionSerializer,
     RelationshipDefinitionSerializer,
@@ -61,67 +62,74 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
                 raise PermissionDenied('You do not have access to this project.')
         serializer.save()
 
-    @action(detail=True, methods=['get'], url_path='fields')
-    def list_fields(self, request, id=None):
+    @action(detail=True, methods=['get', 'post'], url_path='fields')
+    def fields(self, request, id=None):
         model = self.get_object()
-        serializer = FieldDefinitionSerializer(model.fields.all(), many=True)
-        return Response(serializer.data)
-
-    @action(detail=True, methods=['post'], url_path='fields')
-    def create_field(self, request, id=None):
-        model = self.get_object()
+        if request.method == 'GET':
+            serializer = FieldDefinitionSerializer(
+                model.fields.select_related('model').order_by('order', 'name'), many=True
+            )
+            return Response(serializer.data)
         serializer = FieldDefinitionSerializer(data=request.data)
         if serializer.is_valid():
             serializer.save(model=model)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=True, methods=['get'], url_path='fields/(?P<field_id>[^/.]+)')
-    def get_field(self, request, id=None, field_id=None):
+    @action(detail=True, methods=['get', 'put', 'patch', 'delete'], url_path='fields/(?P<field_id>[^/.]+)')
+    def field_detail(self, request, id=None, field_id=None):
         model = self.get_object()
-        field = get_object_or_404(FieldDefinition, model=model, id=field_id)
-        return Response(FieldDefinitionSerializer(field).data)
-
-    @action(detail=True, methods=['put'], url_path='fields/(?P<field_id>[^/.]+)')
-    def update_field(self, request, id=None, field_id=None):
-        model = self.get_object()
-        field = get_object_or_404(FieldDefinition, model=model, id=field_id)
-        serializer = FieldDefinitionSerializer(field, data=request.data)
+        field = get_object_or_404(FieldDefinition.objects.select_related('model'), model=model, id=field_id)
+        if request.method == 'GET':
+            return Response(FieldDefinitionSerializer(field).data)
+        if request.method == 'DELETE':
+            field.delete()
+            return Response({'message': 'Field deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+        partial = request.method == 'PATCH'
+        serializer = FieldDefinitionSerializer(field, data=request.data, partial=partial)
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=True, methods=['patch'], url_path='fields/(?P<field_id>[^/.]+)')
-    def partial_update_field(self, request, id=None, field_id=None):
+    @action(detail=True, methods=['post'], url_path='reorder-fields')
+    def reorder_fields(self, request, id=None):
         model = self.get_object()
-        field = get_object_or_404(FieldDefinition, model=model, id=field_id)
-        serializer = FieldDefinitionSerializer(field, data=request.data, partial=True)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        field_ids = request.data.get('order', [])
 
-    @action(detail=True, methods=['delete'], url_path='fields/(?P<field_id>[^/.]+)')
-    def delete_field(self, request, id=None, field_id=None):
-        model = self.get_object()
-        field = get_object_or_404(FieldDefinition, model=model, id=field_id)
-        field.delete()
-        return Response({'message': 'Field deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+        if not isinstance(field_ids, list) or not field_ids:
+            return Response(
+                {'error': '"order" must be a non-empty list of field IDs.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-    # ==================== RELATIONSHIP ENDPOINTS ====================
+        model_field_ids = set(model.fields.values_list('id', flat=True))
+        invalid = [fid for fid in field_ids if fid not in model_field_ids]
+        if invalid:
+            return Response(
+                {'error': f'Field IDs not found on this model: {invalid}'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
-    @action(detail=True, methods=['get'], url_path='relationships')
-    def list_relationships(self, request, id=None):
-        model = self.get_object()
-        serializer = RelationshipDefinitionSerializer(
-            model.outgoing_relationships.select_related('to_model').all(), many=True
+        with transaction.atomic():
+            for order_idx, field_id in enumerate(field_ids):
+                FieldDefinition.objects.filter(id=field_id, model=model).update(order=order_idx)
+
+        serializer = FieldDefinitionSerializer(
+            model.fields.select_related('model').order_by('order', 'name'), many=True
         )
         return Response(serializer.data)
 
-    @action(detail=True, methods=['post'], url_path='relationships')
-    def create_relationship(self, request, id=None):
+    # ==================== RELATIONSHIP ENDPOINTS ====================
+
+    @action(detail=True, methods=['get', 'post'], url_path='relationships')
+    def relationships(self, request, id=None):
         model = self.get_object()
+        if request.method == 'GET':
+            serializer = RelationshipDefinitionSerializer(
+                model.outgoing_relationships.select_related('to_model').all(), many=True
+            )
+            return Response(serializer.data)
         data = request.data.copy()
         data['from_model'] = model.id
         serializer = RelationshipDefinitionSerializer(data=data)
@@ -130,54 +138,34 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=True, methods=['get'], url_path='relationships/(?P<rel_id>[^/.]+)')
-    def get_relationship(self, request, id=None, rel_id=None):
+    @action(detail=True, methods=['get', 'put', 'patch', 'delete'], url_path='relationships/(?P<rel_id>[^/.]+)')
+    def relationship_detail(self, request, id=None, rel_id=None):
         model = self.get_object()
         rel = get_object_or_404(RelationshipDefinition, from_model=model, id=rel_id)
-        return Response(RelationshipDefinitionSerializer(rel).data)
-
-    @action(detail=True, methods=['put'], url_path='relationships/(?P<rel_id>[^/.]+)')
-    def update_relationship(self, request, id=None, rel_id=None):
-        model = self.get_object()
-        rel = get_object_or_404(RelationshipDefinition, from_model=model, id=rel_id)
+        if request.method == 'GET':
+            return Response(RelationshipDefinitionSerializer(rel).data)
+        if request.method == 'DELETE':
+            rel.delete()
+            return Response({'message': 'Relationship deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
         data = request.data.copy()
         data['from_model'] = model.id
-        serializer = RelationshipDefinitionSerializer(rel, data=data)
+        partial = request.method == 'PATCH'
+        serializer = RelationshipDefinitionSerializer(rel, data=data, partial=partial)
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-    @action(detail=True, methods=['patch'], url_path='relationships/(?P<rel_id>[^/.]+)')
-    def partial_update_relationship(self, request, id=None, rel_id=None):
-        model = self.get_object()
-        rel = get_object_or_404(RelationshipDefinition, from_model=model, id=rel_id)
-        serializer = RelationshipDefinitionSerializer(rel, data=request.data, partial=True)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-    @action(detail=True, methods=['delete'], url_path='relationships/(?P<rel_id>[^/.]+)')
-    def delete_relationship(self, request, id=None, rel_id=None):
-        model = self.get_object()
-        rel = get_object_or_404(RelationshipDefinition, from_model=model, id=rel_id)
-        rel.delete()
-        return Response({'message': 'Relationship deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
 
     # ==================== ROUTE ENDPOINTS ====================
 
-    @action(detail=True, methods=['get'], url_path='routes')
-    def list_routes(self, request, id=None):
+    @action(detail=True, methods=['get', 'post'], url_path='routes')
+    def routes(self, request, id=None):
         model = self.get_object()
-        serializer = RouteDefinitionSerializer(
-            model.routes.select_related('project').all(), many=True
-        )
-        return Response(serializer.data)
-
-    @action(detail=True, methods=['post'], url_path='routes')
-    def create_route(self, request, id=None):
-        model = self.get_object()
+        if request.method == 'GET':
+            serializer = RouteDefinitionSerializer(
+                model.routes.select_related('project').all(), many=True
+            )
+            return Response(serializer.data)
         data = request.data.copy()
         data['model'] = model.id
         serializer = RouteDefinitionSerializer(data=data)
@@ -186,69 +174,61 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=True, methods=['get'], url_path='routes/(?P<route_id>[^/.]+)')
-    def get_route(self, request, id=None, route_id=None):
+    @action(detail=True, methods=['get', 'put', 'patch', 'delete'], url_path='routes/(?P<route_id>[^/.]+)')
+    def route_detail(self, request, id=None, route_id=None):
         model = self.get_object()
         route = get_object_or_404(RouteDefinition, model=model, id=route_id)
-        return Response(RouteDefinitionSerializer(route).data)
-
-    @action(detail=True, methods=['put'], url_path='routes/(?P<route_id>[^/.]+)')
-    def update_route(self, request, id=None, route_id=None):
-        model = self.get_object()
-        route = get_object_or_404(RouteDefinition, model=model, id=route_id)
+        if request.method == 'GET':
+            return Response(RouteDefinitionSerializer(route).data)
+        if request.method == 'DELETE':
+            route.delete()
+            return Response({'message': 'Route deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
         data = request.data.copy()
         data['model'] = model.id
-        serializer = RouteDefinitionSerializer(route, data=data)
+        partial = request.method == 'PATCH'
+        serializer = RouteDefinitionSerializer(route, data=data, partial=partial)
         if serializer.is_valid():
             serializer.save(project=model.project)
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-    @action(detail=True, methods=['patch'], url_path='routes/(?P<route_id>[^/.]+)')
-    def partial_update_route(self, request, id=None, route_id=None):
-        model = self.get_object()
-        route = get_object_or_404(RouteDefinition, model=model, id=route_id)
-        serializer = RouteDefinitionSerializer(route, data=request.data, partial=True)
-        if serializer.is_valid():
-            serializer.save(project=model.project)
-            return Response(serializer.data)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
-    @action(detail=True, methods=['delete'], url_path='routes/(?P<route_id>[^/.]+)')
-    def delete_route(self, request, id=None, route_id=None):
-        model = self.get_object()
-        route = get_object_or_404(RouteDefinition, model=model, id=route_id)
-        route.delete()
-        return Response({'message': 'Route deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
 
 
 class FieldDefinitionViewSet(viewsets.ModelViewSet):
     serializer_class = FieldDefinitionSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def _get_scoped_model(self, model_id):
+        user = self.request.user
+        return get_object_or_404(
+            ModelDefinition.objects.filter(
+                db_models.Q(project__created_by=user) | db_models.Q(project__members__user=user)
+            ),
+            id=model_id,
+        )
+
     def get_queryset(self):
         user = self.request.user
         model_id = self.kwargs.get('model_id')
-        base = FieldDefinition.objects.filter(
+        base = FieldDefinition.objects.select_related('model').filter(
             db_models.Q(model__project__created_by=user) | db_models.Q(model__project__members__user=user)
         ).distinct()
         if model_id:
-            return base.filter(model_id=model_id)
+            return base.filter(model_id=model_id).order_by('order', 'name')
         return base
 
     def perform_create(self, serializer):
         model_id = self.kwargs.get('model_id')
         if model_id:
-            user = self.request.user
-            model = get_object_or_404(
-                ModelDefinition.objects.filter(
-                    db_models.Q(project__created_by=user) | db_models.Q(project__members__user=user)
-                ),
-                id=model_id,
-            )
+            model = self._get_scoped_model(model_id)
             serializer.save(model=model)
         else:
             serializer.save()
+
+    def perform_update(self, serializer):
+        model_id = self.kwargs.get('model_id')
+        if model_id:
+            self._get_scoped_model(model_id)
+        serializer.save()
 
 
 class RelationshipDefinitionViewSet(viewsets.ModelViewSet):
@@ -359,6 +339,36 @@ class ModelsRoutingOverviewView(APIView):
             'status': 'ready',
             'description': 'Backend endpoint for live model definitions, relationships, and route metadata.',
         })
+
+
+class FieldTypesView(APIView):
+    """GET /api/models-routing/field-types/ — returns available field type choices."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    FIELD_TYPE_META = {
+        'char':     {'display': 'CharField',     'description': 'Short text up to 200 characters'},
+        'text':     {'display': 'TextField',     'description': 'Long text, unlimited length'},
+        'int':      {'display': 'IntegerField',  'description': 'Whole number'},
+        'float':    {'display': 'FloatField',    'description': 'Decimal number'},
+        'bool':     {'display': 'BooleanField',  'description': 'True or False'},
+        'date':     {'display': 'DateField',     'description': 'Date only (YYYY-MM-DD)'},
+        'datetime': {'display': 'DateTimeField', 'description': 'Date and time'},
+        'json':     {'display': 'JSONField',     'description': 'Arbitrary JSON data'},
+        'email':    {'display': 'EmailField',    'description': 'Validated email address'},
+        'slug':     {'display': 'SlugField',     'description': 'URL-safe identifier'},
+        'url':      {'display': 'URLField',      'description': 'Validated URL'},
+    }
+
+    def get(self, request):
+        field_types = [
+            {
+                'value': value,
+                'display': meta['display'],
+                'description': meta['description'],
+            }
+            for value, meta in self.FIELD_TYPE_META.items()
+        ]
+        return Response({'field_types': field_types})
 
 
 class ValidationView(APIView):
