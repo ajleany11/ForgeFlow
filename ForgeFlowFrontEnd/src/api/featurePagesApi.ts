@@ -6,23 +6,25 @@ export type FeatureMetadata = {
   description: string;
 };
 
+export type FieldDefinition = {
+  id: number;
+  model: number;
+  name: string;
+  field_type: string;
+  required: boolean;
+  unique: boolean;
+  default: string;
+  help_text: string;
+  order: number;
+};
+
 export type ModelDefinition = {
   id: number;
   name: string;
   app_label: string;
   description: string;
   project: number;
-  fields: Array<{
-    id: number;
-    model: number;
-    name: string;
-    field_type: string;
-    required: boolean;
-    unique: boolean;
-    default: string;
-    help_text: string;
-    order: number;
-  }>;
+  fields: FieldDefinition[];
   created_at?: string;
   updated_at?: string;
 };

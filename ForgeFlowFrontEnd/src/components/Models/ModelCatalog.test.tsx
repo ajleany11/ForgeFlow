@@ -1,7 +1,19 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getModelFields } from '../../api/fieldsApi';
 import type { ModelDefinition } from '../../api/featurePagesApi';
 import { ModelCatalog } from './ModelCatalog';
+
+vi.mock('../../api/fieldsApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../api/fieldsApi')>();
+  return {
+    ...actual,
+    getModelFields: vi.fn(),
+    createModelField: vi.fn(),
+    updateModelField: vi.fn(),
+    deleteModelField: vi.fn(),
+  };
+});
 
 const buildModel = (overrides: Partial<ModelDefinition> = {}): ModelDefinition => ({
   id: 1,
@@ -39,6 +51,11 @@ const buildModel = (overrides: Partial<ModelDefinition> = {}): ModelDefinition =
 });
 
 describe('ModelCatalog', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getModelFields).mockResolvedValue([]);
+  });
+
   it('renders all models sorted by most recently updated', () => {
     const models = [
       buildModel({ id: 1, name: 'Order', updated_at: '2026-06-01T12:00:00Z' }),
@@ -107,5 +124,16 @@ describe('ModelCatalog', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent('Backend unavailable.');
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the field drawer and restores focus when it closes', async () => {
+    render(<ModelCatalog models={[buildModel()]} isLoading={false} error={null} onRetry={vi.fn()} />);
+    const manageButton = screen.getByRole('button', { name: 'Manage fields' });
+
+    fireEvent.click(manageButton);
+    expect(await screen.findByRole('dialog', { name: 'Order fields' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close field editor' }));
+
+    await waitFor(() => expect(manageButton).toHaveFocus());
   });
 });
