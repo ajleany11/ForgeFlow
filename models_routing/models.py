@@ -97,6 +97,8 @@ class RouteDefinition(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        unique_together = ('model', 'url_pattern')
+        ordering = ['model', 'url_pattern']
         verbose_name = 'route definition'
         verbose_name_plural = 'route definitions'
 
@@ -146,6 +148,7 @@ class RouteDefinition(models.Model):
                 endpoint.name = f"{self.model.name} {method}"
                 endpoint.path = self.url_pattern
                 endpoint.description = self.description
+                endpoint.project = self.project
                 endpoint.save()
             else:
                 ApiEndpoint.objects.create(
@@ -154,6 +157,7 @@ class RouteDefinition(models.Model):
                     method=method,
                     description=self.description,
                     route_definition=self,
+                    project=self.project,
                 )
 
         # Remove any endpoints that no longer belong to this route.

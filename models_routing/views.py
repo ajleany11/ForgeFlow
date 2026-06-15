@@ -165,6 +165,62 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
         rel.delete()
         return Response({'message': 'Relationship deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
 
+    # ==================== ROUTE ENDPOINTS ====================
+
+    @action(detail=True, methods=['get'], url_path='routes')
+    def list_routes(self, request, id=None):
+        model = self.get_object()
+        serializer = RouteDefinitionSerializer(
+            model.routes.select_related('project').all(), many=True
+        )
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['post'], url_path='routes')
+    def create_route(self, request, id=None):
+        model = self.get_object()
+        data = request.data.copy()
+        data['model'] = model.id
+        serializer = RouteDefinitionSerializer(data=data)
+        if serializer.is_valid():
+            serializer.save(project=model.project)
+            return Response(serializer.data, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['get'], url_path='routes/(?P<route_id>[^/.]+)')
+    def get_route(self, request, id=None, route_id=None):
+        model = self.get_object()
+        route = get_object_or_404(RouteDefinition, model=model, id=route_id)
+        return Response(RouteDefinitionSerializer(route).data)
+
+    @action(detail=True, methods=['put'], url_path='routes/(?P<route_id>[^/.]+)')
+    def update_route(self, request, id=None, route_id=None):
+        model = self.get_object()
+        route = get_object_or_404(RouteDefinition, model=model, id=route_id)
+        data = request.data.copy()
+        data['model'] = model.id
+        serializer = RouteDefinitionSerializer(route, data=data)
+        if serializer.is_valid():
+            serializer.save(project=model.project)
+            return Response(serializer.data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['patch'], url_path='routes/(?P<route_id>[^/.]+)')
+    def partial_update_route(self, request, id=None, route_id=None):
+        model = self.get_object()
+        route = get_object_or_404(RouteDefinition, model=model, id=route_id)
+        serializer = RouteDefinitionSerializer(route, data=request.data, partial=True)
+        if serializer.is_valid():
+            serializer.save(project=model.project)
+            return Response(serializer.data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=['delete'], url_path='routes/(?P<route_id>[^/.]+)')
+    def delete_route(self, request, id=None, route_id=None):
+        model = self.get_object()
+        route = get_object_or_404(RouteDefinition, model=model, id=route_id)
+        route.delete()
+        return Response({'message': 'Route deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+
 
 class FieldDefinitionViewSet(viewsets.ModelViewSet):
     serializer_class = FieldDefinitionSerializer
@@ -255,24 +311,43 @@ class RouteDefinitionViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        return RouteDefinition.objects.filter(
+        qs = RouteDefinition.objects.filter(
             db_models.Q(project__created_by=user) | db_models.Q(project__members__user=user)
-        ).distinct()
+        ).select_related('model', 'project').distinct()
+
+        model_id = self.request.query_params.get('model')
+        project_id = self.request.query_params.get('project')
+        method = self.request.query_params.get('method')
+
+        if model_id:
+            qs = qs.filter(model_id=model_id)
+        if project_id:
+            qs = qs.filter(project_id=project_id)
+        if method:
+            qs = qs.filter(methods__contains=[method.upper()])
+
+        return qs
+
+    def _resolve_project(self, model):
+        if not model or not model.project:
+            return None
+        user = self.request.user
+        project = model.project
+        has_access = (
+            project.created_by == user or
+            project.members.filter(user=user).exists()
+        )
+        if not has_access:
+            raise PermissionDenied("You do not have access to this model's project.")
+        return project
 
     def perform_create(self, serializer):
-        model = serializer.validated_data.get('model')
-        if model and model.project:
-            user = self.request.user
-            project = model.project
-            has_access = (
-                project.created_by == user or
-                project.members.filter(user=user).exists()
-            )
-            if not has_access:
-                raise PermissionDenied('You do not have access to this model\'s project.')
-            serializer.save(project=project)
-        else:
-            serializer.save()
+        project = self._resolve_project(serializer.validated_data.get('model'))
+        serializer.save(project=project)
+
+    def perform_update(self, serializer):
+        project = self._resolve_project(serializer.validated_data.get('model'))
+        serializer.save(project=project)
 
 
 class ModelsRoutingOverviewView(APIView):
@@ -376,21 +451,55 @@ class ValidationView(APIView):
                     })
 
         # Validate RouteDefinition
+        valid_http_methods = {'GET', 'POST', 'PUT', 'PATCH', 'DELETE'}
         if 'routes' in request.data and isinstance(request.data['routes'], list):
+            seen_patterns: dict[str, int] = {}
             for idx, route in enumerate(request.data['routes']):
-                url_pattern = route.get('url_pattern', '')
+                url_pattern = route.get('url_pattern', '').strip()
                 methods = route.get('methods', [])
+                model_id = route.get('model')
 
                 if not url_pattern:
                     errors.append({
                         'field': f'routes[{idx}].url_pattern',
                         'message': 'URL pattern is required'
                     })
+                elif not url_pattern.startswith('/'):
+                    errors.append({
+                        'field': f'routes[{idx}].url_pattern',
+                        'message': "URL pattern must start with '/'"
+                    })
+
                 if not methods:
                     errors.append({
                         'field': f'routes[{idx}].methods',
                         'message': 'At least one HTTP method is required'
                     })
+                else:
+                    invalid_methods = [
+                        m for m in methods
+                        if isinstance(m, str) and m.strip().upper() not in valid_http_methods
+                    ]
+                    if invalid_methods:
+                        errors.append({
+                            'field': f'routes[{idx}].methods',
+                            'message': f'Invalid HTTP methods: {invalid_methods}'
+                        })
+
+                if url_pattern and model_id:
+                    route_key = f'{model_id}:{url_pattern}'
+                    if route_key in seen_patterns:
+                        errors.append({
+                            'field': f'routes[{idx}].url_pattern',
+                            'message': f'Duplicate url_pattern "{url_pattern}" for this model (conflicts with routes[{seen_patterns[route_key]}])'
+                        })
+                    else:
+                        seen_patterns[route_key] = idx
+                    if user_models.filter(id=model_id, routes__url_pattern=url_pattern).exists():
+                        errors.append({
+                            'field': f'routes[{idx}].url_pattern',
+                            'message': f'A route with url_pattern "{url_pattern}" already exists for this model'
+                        })
 
         if errors:
             return Response({

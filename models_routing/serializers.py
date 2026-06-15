@@ -73,6 +73,9 @@ class RelationshipDefinitionSerializer(serializers.ModelSerializer):
 
 class RouteDefinitionSerializer(serializers.ModelSerializer):
     model_name = serializers.CharField(source='model.name', read_only=True)
+    model_app_label = serializers.CharField(source='model.app_label', read_only=True)
+    project_name = serializers.CharField(source='project.name', read_only=True, default=None)
+    method_count = serializers.SerializerMethodField()
 
     class Meta:
         model = RouteDefinition
@@ -80,11 +83,30 @@ class RouteDefinitionSerializer(serializers.ModelSerializer):
             'id',
             'model',
             'model_name',
+            'model_app_label',
             'project',
+            'project_name',
             'url_pattern',
             'methods',
+            'method_count',
             'description',
             'created_at',
             'updated_at',
         ]
         read_only_fields = ['id', 'project', 'created_at', 'updated_at']
+
+    def get_method_count(self, obj):
+        return len(obj.methods) if obj.methods else 0
+
+    def validate_methods(self, value):
+        valid = {'GET', 'POST', 'PUT', 'PATCH', 'DELETE'}
+        normalized = [m.strip().upper() for m in value if isinstance(m, str) and m.strip()]
+        invalid = [m for m in normalized if m not in valid]
+        if invalid:
+            raise serializers.ValidationError(f"Invalid HTTP methods: {invalid}. Must be one of {sorted(valid)}.")
+        return list(dict.fromkeys(normalized))
+
+    def validate_url_pattern(self, value):
+        if not value.startswith('/'):
+            raise serializers.ValidationError("URL pattern must start with '/'.")
+        return value
