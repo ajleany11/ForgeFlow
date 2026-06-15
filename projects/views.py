@@ -980,12 +980,19 @@ class DashboardMetricsView(APIView):
             for member in members
         ]
 
+        if total_tasks > 0:
+            calculated_progress = round(status_counts['done'] / total_tasks * 100)
+        else:
+            calculated_progress = 0
+        progress = project.settings.get('progress', calculated_progress)
+
         dashboard_data = {
             'project': {
                 'name': project.name,
                 'slug': project.slug,
-                'progress': project.settings.get('progress', 62),
-                'estimatedCompletion': project.settings.get('estimatedCompletion', 'Aug 28, 2024'),
+                'progress': progress,
+                'estimatedCompletion': project.settings.get('estimatedCompletion', 'N/A'),
+                'weeklyProgressChange': project.settings.get('weeklyProgressChange', 0),
             },
             'user': {
                 'id': request.user.id,
