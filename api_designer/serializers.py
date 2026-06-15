@@ -90,9 +90,6 @@ class DRFPreviewSerializer(serializers.Serializer):
         return self.validated_data.get('viewset_name', 'GeneratedViewSet')
 
     def build_router_prefix(self):
-        if 'router_prefix' not in self.initial_data and self.validated_data.get('route_definition'):
-            return self.validated_data['route_definition'].url_pattern
-
         prefix = self.validated_data.get('router_prefix', 'generated') or 'generated'
         return prefix.strip('/')
 
