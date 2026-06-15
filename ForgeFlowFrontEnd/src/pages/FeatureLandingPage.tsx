@@ -1,6 +1,7 @@
 import React from 'react';
 import type { FeaturePageData, ModelDefinition, RelationshipDefinition, RouteDefinition } from '../api/featurePagesApi';
 import type { DashboardData, ProjectSummary } from '../api/dashboardApi';
+import { ModelCatalog } from '../components/Models/ModelCatalog';
 
 type FeatureLandingPageProps = {
   page: string;
@@ -117,6 +118,17 @@ export const FeatureLandingPage: React.FC<FeatureLandingPageProps> = ({
   const totalFields = models.reduce((sum, model) => sum + model.fields.length, 0);
   const settings = project?.settings || {};
   const settingsEntries = Object.entries(settings).filter(([, value]) => value !== null && value !== undefined);
+
+  if (page === 'Models & Routing') {
+    return (
+      <ModelCatalog
+        models={models}
+        isLoading={isLoading}
+        error={error}
+        onRetry={onRetry}
+      />
+    );
+  }
 
   if (page === 'Project Settings') {
     return (
