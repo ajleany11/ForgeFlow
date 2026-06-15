@@ -6,6 +6,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from models_routing.models import ModelDefinition, RelationshipDefinition
 from projects.models import Project
 
 from .models import CanvasState
@@ -26,6 +27,160 @@ class ArchitectureView(APIView):
             'page': 'Architecture',
             'status': 'ready',
             'description': 'Backend endpoint for architecture page metadata.',
+        })
+
+
+class ERDDataView(APIView):
+    """
+    GET /api/architecture/erd/
+
+    Derives a React Flow-compatible graph from ModelDefinition and
+    RelationshipDefinition records for a given project.
+
+    Query params:
+      project       — project ID (required unless project_slug provided)
+      project_slug  — project slug (alternative to project)
+      canvas        — CanvasState ID; overlays saved node positions onto generated nodes
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    FIELD_TYPE_DISPLAY = {
+        'char': 'CharField',
+        'text': 'TextField',
+        'int': 'IntegerField',
+        'float': 'FloatField',
+        'bool': 'BooleanField',
+        'date': 'DateField',
+        'datetime': 'DateTimeField',
+        'json': 'JSONField',
+        'email': 'EmailField',
+        'slug': 'SlugField',
+        'url': 'URLField',
+    }
+
+    REL_TYPE_DISPLAY = {
+        'fk': 'ForeignKey',
+        'oto': 'OneToOneField',
+        'mtm': 'ManyToManyField',
+    }
+
+    def _resolve_project(self, request):
+        user = request.user
+        user_projects = Project.objects.filter(
+            db_models.Q(created_by=user) | db_models.Q(members__user=user)
+        ).distinct()
+        project_id = request.query_params.get('project')
+        project_slug = request.query_params.get('project_slug')
+        if project_id:
+            return get_object_or_404(user_projects, id=project_id)
+        if project_slug:
+            return get_object_or_404(user_projects, slug=project_slug)
+        return None
+
+    def _grid_position(self, idx, cols=4, col_width=320, row_height=260):
+        return {'x': (idx % cols) * col_width, 'y': (idx // cols) * row_height}
+
+    def get(self, request):
+        project = self._resolve_project(request)
+        if project is None:
+            return Response(
+                {'detail': 'Provide a "project" (id) or "project_slug" query parameter.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Load saved node positions from a canvas if one was specified
+        saved_positions = {}
+        canvas_id = request.query_params.get('canvas')
+        if canvas_id:
+            try:
+                canvas = CanvasState.objects.get(id=canvas_id, project=project)
+                for node in (canvas.nodes or []):
+                    model_id = node.get('data', {}).get('model_id')
+                    if model_id and node.get('position'):
+                        saved_positions[int(model_id)] = node['position']
+            except CanvasState.DoesNotExist:
+                pass
+
+        # Build nodes — one per ModelDefinition
+        model_qs = (
+            ModelDefinition.objects
+            .filter(project=project)
+            .prefetch_related('fields')
+            .order_by('app_label', 'name')
+        )
+
+        nodes = []
+        for idx, model in enumerate(model_qs):
+            position = saved_positions.get(model.id) or self._grid_position(idx)
+            fields = [
+                {
+                    'id': f.id,
+                    'name': f.name,
+                    'field_type': f.field_type,
+                    'field_type_display': self.FIELD_TYPE_DISPLAY.get(f.field_type, f.field_type),
+                    'required': f.required,
+                    'unique': f.unique,
+                    'default': f.default,
+                    'help_text': f.help_text,
+                    'order': f.order,
+                }
+                for f in model.fields.order_by('order', 'name')
+            ]
+            nodes.append({
+                'id': f'model-{model.id}',
+                'type': 'modelNode',
+                'position': position,
+                'data': {
+                    'model_id': model.id,
+                    'name': model.name,
+                    'app_label': model.app_label,
+                    'description': model.description,
+                    'fields': fields,
+                    'field_count': len(fields),
+                },
+            })
+
+        # Build edges — one per RelationshipDefinition
+        rel_qs = (
+            RelationshipDefinition.objects
+            .filter(from_model__project=project)
+            .select_related('from_model', 'to_model')
+        )
+
+        edges = []
+        for rel in rel_qs:
+            rel_display = self.REL_TYPE_DISPLAY.get(rel.relationship_type, rel.relationship_type)
+            edges.append({
+                'id': f'rel-{rel.id}',
+                'source': f'model-{rel.from_model_id}',
+                'target': f'model-{rel.to_model_id}',
+                'type': 'smoothstep',
+                'animated': rel.relationship_type == 'mtm',
+                'label': rel_display,
+                'data': {
+                    'relationship_id': rel.id,
+                    'relationship_type': rel.relationship_type,
+                    'relationship_type_display': rel_display,
+                    'field_name': rel.field_name,
+                    'required': rel.required,
+                    'help_text': rel.help_text,
+                },
+            })
+
+        return Response({
+            'project': {
+                'id': project.id,
+                'name': project.name,
+                'slug': project.slug,
+            },
+            'nodes': nodes,
+            'edges': edges,
+            'metadata': {
+                'model_count': len(nodes),
+                'relationship_count': len(edges),
+                'canvas_positions_applied': bool(saved_positions),
+            },
         })
 
 

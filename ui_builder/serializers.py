@@ -51,6 +51,7 @@ class PageSerializer(serializers.ModelSerializer):
         model = Page
         fields = [
             'id',
+            'project',
             'name',
             'slug',
             'description',
