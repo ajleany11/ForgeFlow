@@ -22,6 +22,7 @@ class FieldDefinitionSerializer(serializers.ModelSerializer):
             'help_text',
             'order',
         ]
+        read_only_fields = ['id', 'model']
 
 
 class ModelDefinitionSerializer(serializers.ModelSerializer):
@@ -44,7 +45,10 @@ class ModelDefinitionSerializer(serializers.ModelSerializer):
 
 class RelationshipDefinitionSerializer(serializers.ModelSerializer):
     from_model_name = serializers.CharField(source='from_model.name', read_only=True)
+    from_model_app_label = serializers.CharField(source='from_model.app_label', read_only=True)
     to_model_name = serializers.CharField(source='to_model.name', read_only=True)
+    to_model_app_label = serializers.CharField(source='to_model.app_label', read_only=True)
+    relationship_type_display = serializers.CharField(source='get_relationship_type_display', read_only=True)
 
     class Meta:
         model = RelationshipDefinition
@@ -52,13 +56,19 @@ class RelationshipDefinitionSerializer(serializers.ModelSerializer):
             'id',
             'from_model',
             'from_model_name',
+            'from_model_app_label',
             'to_model',
             'to_model_name',
+            'to_model_app_label',
             'relationship_type',
+            'relationship_type_display',
             'field_name',
             'required',
             'help_text',
+            'created_at',
+            'updated_at',
         ]
+        read_only_fields = ['id', 'created_at', 'updated_at']
 
 
 class RouteDefinitionSerializer(serializers.ModelSerializer):
@@ -70,10 +80,11 @@ class RouteDefinitionSerializer(serializers.ModelSerializer):
             'id',
             'model',
             'model_name',
+            'project',
             'url_pattern',
             'methods',
             'description',
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['created_at', 'updated_at']
+        read_only_fields = ['id', 'project', 'created_at', 'updated_at']

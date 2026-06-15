@@ -66,10 +66,14 @@ class RelationshipDefinition(models.Model):
     field_name = models.CharField(max_length=200, blank=True)
     required = models.BooleanField(default=False)
     help_text = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        unique_together = ('from_model', 'to_model', 'relationship_type')
         verbose_name = 'relationship definition'
         verbose_name_plural = 'relationship definitions'
+        ordering = ['from_model', 'relationship_type']
 
     def __str__(self):
         return f"{self.from_model} -> {self.to_model} ({self.relationship_type})"
