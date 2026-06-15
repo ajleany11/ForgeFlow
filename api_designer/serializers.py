@@ -2,6 +2,8 @@ from rest_framework import serializers
 
 from models_routing.models import FieldDefinition, ModelDefinition, RouteDefinition
 
+from .models import ApiEndpoint, ApiSchema
+
 FIELD_TYPE_MAPPING = {
     'char': 'CharField',
     'text': 'CharField',
@@ -18,6 +20,86 @@ FIELD_TYPE_MAPPING = {
 
 CHAR_LIKE_FIELDS = {'CharField', 'EmailField', 'SlugField', 'URLField', 'TextField'}
 
+
+# ==================== API SCHEMA ====================
+
+class ApiSchemaSerializer(serializers.ModelSerializer):
+    endpoint_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ApiSchema
+        fields = [
+            'id',
+            'name',
+            'description',
+            'schema',
+            'version',
+            'endpoint_count',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = ['id', 'endpoint_count', 'created_at', 'updated_at']
+
+    def get_endpoint_count(self, obj):
+        return obj.request_endpoints.count() + obj.response_endpoints.count()
+
+
+# ==================== API ENDPOINT ====================
+
+class ApiEndpointSerializer(serializers.ModelSerializer):
+    request_schema_name = serializers.CharField(source='request_schema.name', read_only=True)
+    response_schema_name = serializers.CharField(source='response_schema.name', read_only=True)
+    route_path = serializers.CharField(source='route_definition.url_pattern', read_only=True)
+    project_name = serializers.CharField(source='project.name', read_only=True)
+    method_display = serializers.CharField(source='get_method_display', read_only=True)
+
+    class Meta:
+        model = ApiEndpoint
+        fields = [
+            'id',
+            'name',
+            'path',
+            'method',
+            'method_display',
+            'description',
+            'request_schema',
+            'request_schema_name',
+            'response_schema',
+            'response_schema_name',
+            'route_definition',
+            'route_path',
+            'project',
+            'project_name',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = [
+            'id',
+            'request_schema_name',
+            'response_schema_name',
+            'route_path',
+            'project_name',
+            'method_display',
+            'created_at',
+            'updated_at',
+        ]
+
+    def validate_method(self, value):
+        valid = {'GET', 'POST', 'PUT', 'PATCH', 'DELETE'}
+        normalized = value.strip().upper()
+        if normalized not in valid:
+            raise serializers.ValidationError(
+                f'"{value}" is not a valid HTTP method. Valid choices: {sorted(valid)}'
+            )
+        return normalized
+
+    def validate_path(self, value):
+        if not value.startswith('/'):
+            raise serializers.ValidationError("Path must start with '/'.")
+        return value
+
+
+# ==================== DRF CODE PREVIEW ====================
 
 class FieldPreviewSerializer(serializers.Serializer):
     name = serializers.CharField()

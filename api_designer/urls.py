@@ -1,13 +1,14 @@
 from django.urls import include, path
-from rest_framework.routers import DefaultRouter
+from rest_framework.routers import SimpleRouter
 
-from .views import APIDesignerOverviewView, APIDesignerViewSet
+from .views import APIDesignerOverviewView, APIDesignerViewSet, ApiEndpointViewSet, ApiSchemaViewSet
 
-router = DefaultRouter()
+router = SimpleRouter()
+router.register(r'endpoints', ApiEndpointViewSet, basename='api-endpoint')
+router.register(r'schemas', ApiSchemaViewSet, basename='api-schema')
 router.register(r'', APIDesignerViewSet, basename='api-designer')
 
 urlpatterns = [
     path('', APIDesignerOverviewView.as_view(), name='api_designer_overview'),
-    path('metadata/', APIDesignerOverviewView.as_view(), name='api_designer_metadata'),
     path('', include(router.urls)),
 ]

@@ -1,10 +1,90 @@
+from django.db import models as db_models
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .serializers import DRFPreviewSerializer
+from .models import ApiEndpoint, ApiSchema
+from .serializers import ApiEndpointSerializer, ApiSchemaSerializer, DRFPreviewSerializer
 
+
+def _user_project_filter(user):
+    return (
+        db_models.Q(project__created_by=user) |
+        db_models.Q(project__members__user=user)
+    )
+
+
+def _check_project_access(project, user):
+    if project is None:
+        return
+    has_access = (
+        project.created_by == user or
+        project.members.filter(user=user).exists()
+    )
+    if not has_access:
+        raise PermissionDenied('You do not have access to this project.')
+
+
+# ==================== API SCHEMA ====================
+
+class ApiSchemaViewSet(viewsets.ModelViewSet):
+    serializer_class = ApiSchemaSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        qs = ApiSchema.objects.prefetch_related('request_endpoints', 'response_endpoints').all()
+        name = self.request.query_params.get('name')
+        if name:
+            qs = qs.filter(name__icontains=name)
+        return qs
+
+
+# ==================== API ENDPOINT ====================
+
+class ApiEndpointViewSet(viewsets.ModelViewSet):
+    serializer_class = ApiEndpointSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        user = self.request.user
+        qs = ApiEndpoint.objects.select_related(
+            'request_schema', 'response_schema', 'route_definition', 'project'
+        ).filter(
+            _user_project_filter(user)
+        ).distinct()
+
+        project_id = self.request.query_params.get('project')
+        route_id = self.request.query_params.get('route_definition')
+        method = self.request.query_params.get('method')
+        path = self.request.query_params.get('path')
+
+        if project_id:
+            qs = qs.filter(project_id=project_id)
+        if route_id:
+            qs = qs.filter(route_definition_id=route_id)
+        if method:
+            qs = qs.filter(method=method.upper())
+        if path:
+            qs = qs.filter(path__icontains=path)
+
+        return qs
+
+    def perform_create(self, serializer):
+        project = serializer.validated_data.get('project')
+        _check_project_access(project, self.request.user)
+        serializer.save()
+
+    def perform_update(self, serializer):
+        project = serializer.validated_data.get(
+            'project', serializer.instance.project
+        )
+        _check_project_access(project, self.request.user)
+        serializer.save()
+
+
+# ==================== DRF CODE PREVIEW ====================
 
 class APIDesignerViewSet(viewsets.ViewSet):
     permission_classes = [permissions.IsAuthenticated]
@@ -54,12 +134,24 @@ class APIDesignerViewSet(viewsets.ViewSet):
         }, status=status.HTTP_200_OK)
 
 
+# ==================== OVERVIEW ====================
+
 class APIDesignerOverviewView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
+        user = request.user
+        endpoint_count = ApiEndpoint.objects.filter(
+            _user_project_filter(user)
+        ).distinct().count()
+        schema_count = ApiSchema.objects.count()
+
         return Response({
             'page': 'API Designer',
             'status': 'ready',
-            'description': 'Backend endpoint for live API Designer metadata.',
+            'description': 'Manage API endpoints, schemas, and generate DRF code previews.',
+            'stats': {
+                'endpoints': endpoint_count,
+                'schemas': schema_count,
+            },
         })
