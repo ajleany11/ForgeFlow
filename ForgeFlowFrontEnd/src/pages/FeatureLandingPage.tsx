@@ -1,11 +1,13 @@
 import React from 'react';
 import type { FeaturePageData, ModelDefinition, RelationshipDefinition, RouteDefinition } from '../api/featurePagesApi';
-import type { DashboardData } from '../api/dashboardApi';
+import type { DashboardData, ProjectSummary } from '../api/dashboardApi';
+import { ModelCatalog } from '../components/Models/ModelCatalog';
 
 type FeatureLandingPageProps = {
   page: string;
   data: FeaturePageData | null;
   dashboardData: DashboardData;
+  project: ProjectSummary | null;
   isLoading: boolean;
   error: string | null;
   onRetry: () => void;
@@ -84,10 +86,24 @@ const relationshipLabel = (relationship: RelationshipDefinition) => (
   `${relationship.from_model_name} -> ${relationship.to_model_name}`
 );
 
+const formatDateTime = (value?: string) => {
+  if (!value) return 'Not available';
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return 'Not available';
+
+  return date.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
+
 export const FeatureLandingPage: React.FC<FeatureLandingPageProps> = ({
   page,
   data,
   dashboardData,
+  project,
   isLoading,
   error,
   onRetry,
@@ -100,6 +116,140 @@ export const FeatureLandingPage: React.FC<FeatureLandingPageProps> = ({
   const status = data?.metadata.status || 'connecting';
   const description = data?.metadata.description || copy.summary;
   const totalFields = models.reduce((sum, model) => sum + model.fields.length, 0);
+  const settings = project?.settings || {};
+  const settingsEntries = Object.entries(settings).filter(([, value]) => value !== null && value !== undefined);
+
+  if (page === 'Models & Routing') {
+    return (
+      <ModelCatalog
+        models={models}
+        isLoading={isLoading}
+        error={error}
+        onRetry={onRetry}
+      />
+    );
+  }
+
+  if (page === 'Project Settings') {
+    return (
+      <div className="ff-feature-page">
+        {isLoading && <div className="ff-state-banner">Loading project settings...</div>}
+        {error && (
+          <div className="ff-state-banner error">
+            <span>{error}</span>
+            <button type="button" onClick={onRetry}>Retry</button>
+          </div>
+        )}
+
+        <section className="ff-feature-hero">
+          <div>
+            <span className="ff-feature-kicker">Project control</span>
+            <h1>Project Settings</h1>
+            <p>{project?.description || `Review live configuration, ownership, progress, and delivery health for ${projectName}.`}</p>
+          </div>
+          <div className="ff-feature-actions">
+            <button className="ff-button ff-button-primary" type="button">Edit Project</button>
+            <button className="ff-button ff-button-secondary" type="button" onClick={onRetry}>Refresh</button>
+          </div>
+        </section>
+
+        <div className="ff-feature-strip">
+          <div>
+            <span>Project</span>
+            <strong>{projectName}</strong>
+          </div>
+          <div>
+            <span>Slug</span>
+            <strong>{dashboardData.project.slug}</strong>
+          </div>
+          <div>
+            <span>Owner</span>
+            <strong>{project?.created_by_username || dashboardData.user.displayName || dashboardData.user.username}</strong>
+          </div>
+        </div>
+
+        <div className="ff-feature-metrics">
+          <section className="ff-card ff-feature-metric">
+            <span>Progress</span>
+            <strong>{dashboardData.project.progress}%</strong>
+            <p>{dashboardData.project.estimatedCompletion}</p>
+          </section>
+          <section className="ff-card ff-feature-metric">
+            <span>Open Tasks</span>
+            <strong>{dashboardData.stats.openTasks}</strong>
+            <p>{dashboardData.stats.totalTasks} total tasks</p>
+          </section>
+          <section className="ff-card ff-feature-metric">
+            <span>Team</span>
+            <strong>{dashboardData.stats.activeTeamMembers}</strong>
+            <p>active project members</p>
+          </section>
+          <section className="ff-card ff-feature-metric">
+            <span>Milestones</span>
+            <strong>{dashboardData.stats.completedMilestones}/{dashboardData.stats.totalMilestones}</strong>
+            <p>completed</p>
+          </section>
+        </div>
+
+        <div className="ff-settings-grid">
+          <section className="ff-card ff-feature-panel ff-settings-panel-wide">
+            <div className="ff-section-header">
+              <h2>Configuration</h2>
+              <span>{settingsEntries.length}</span>
+            </div>
+            <div className="ff-settings-list">
+              {settingsEntries.length > 0 ? settingsEntries.map(([key, value]) => (
+                <article key={key}>
+                  <span>{key}</span>
+                  <strong>{typeof value === 'object' ? JSON.stringify(value) : String(value)}</strong>
+                </article>
+              )) : <div className="ff-empty-state">No custom project settings have been saved yet.</div>}
+            </div>
+          </section>
+
+          <section className="ff-card ff-feature-panel">
+            <div className="ff-section-header">
+              <h2>Timeline</h2>
+            </div>
+            <div className="ff-settings-list">
+              <article>
+                <span>Created</span>
+                <strong>{formatDateTime(project?.created_at)}</strong>
+              </article>
+              <article>
+                <span>Updated</span>
+                <strong>{formatDateTime(project?.updated_at)}</strong>
+              </article>
+              <article>
+                <span>Sprint</span>
+                <strong>{dashboardData.sprint.name}</strong>
+              </article>
+            </div>
+          </section>
+
+          <section className="ff-card ff-feature-panel">
+            <div className="ff-section-header">
+              <h2>Delivery Health</h2>
+            </div>
+            <div className="ff-settings-list">
+              <article>
+                <span>Build</span>
+                <strong>{dashboardData.stats.buildStatus}</strong>
+              </article>
+              <article>
+                <span>Last build</span>
+                <strong>{dashboardData.stats.lastBuildLabel}</strong>
+              </article>
+              <article>
+                <span>Notifications</span>
+                <strong>{dashboardData.navigation.notificationCount}</strong>
+              </article>
+            </div>
+          </section>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="ff-feature-page">

@@ -16,6 +16,10 @@ export type ProjectSummary = {
   name: string;
   slug: string;
   description?: string;
+  created_by_username?: string;
+  settings?: Record<string, unknown>;
+  created_at?: string;
+  updated_at?: string;
   progress?: number;
   estimatedCompletion?: string;
   weeklyProgressChange?: number;

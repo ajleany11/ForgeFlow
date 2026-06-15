@@ -1,0 +1,111 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import type { ModelDefinition } from '../../api/featurePagesApi';
+import { ModelCatalog } from './ModelCatalog';
+
+const buildModel = (overrides: Partial<ModelDefinition> = {}): ModelDefinition => ({
+  id: 1,
+  name: 'Order',
+  app_label: 'commerce',
+  description: 'Tracks customer orders.',
+  project: 7,
+  fields: [
+    {
+      id: 11,
+      model: 1,
+      name: 'reference',
+      field_type: 'char',
+      required: true,
+      unique: true,
+      default: '',
+      help_text: '',
+      order: 0,
+    },
+    {
+      id: 12,
+      model: 1,
+      name: 'total',
+      field_type: 'float',
+      required: true,
+      unique: false,
+      default: '',
+      help_text: '',
+      order: 1,
+    },
+  ],
+  created_at: '2026-05-01T12:00:00Z',
+  updated_at: '2026-06-10T12:00:00Z',
+  ...overrides,
+});
+
+describe('ModelCatalog', () => {
+  it('renders all models sorted by most recently updated', () => {
+    const models = [
+      buildModel({ id: 1, name: 'Order', updated_at: '2026-06-01T12:00:00Z' }),
+      buildModel({ id: 2, name: 'Customer', updated_at: '2026-06-12T12:00:00Z' }),
+      buildModel({ id: 3, name: 'Invoice', updated_at: '2026-06-05T12:00:00Z' }),
+    ];
+
+    render(<ModelCatalog models={models} isLoading={false} error={null} onRetry={vi.fn()} />);
+
+    const cards = screen.getAllByTestId(/model-card-/);
+    expect(cards).toHaveLength(3);
+    expect(within(cards[0]).getByRole('heading', { name: 'Customer' })).toBeInTheDocument();
+    expect(within(cards[1]).getByRole('heading', { name: 'Invoice' })).toBeInTheDocument();
+    expect(within(cards[2]).getByRole('heading', { name: 'Order' })).toBeInTheDocument();
+  });
+
+  it('calculates and displays model metadata', () => {
+    render(<ModelCatalog models={[buildModel()]} isLoading={false} error={null} onRetry={vi.fn()} />);
+
+    expect(screen.getByText('2 fields')).toBeInTheDocument();
+    expect(screen.getByText('char 1')).toBeInTheDocument();
+    expect(screen.getByText('float 1')).toBeInTheDocument();
+    expect(screen.getByText('Project ID')).toBeInTheDocument();
+
+    const card = screen.getByTestId('model-card-1');
+    expect(within(card).getByText('Required').nextElementSibling).toHaveTextContent('2');
+    expect(within(card).getByText('Unique').nextElementSibling).toHaveTextContent('1');
+  });
+
+  it('renders long model text without truncating content', () => {
+    const longName = 'ExtremelyLongEnterpriseModelDefinitionNameThatMustRemainReadable';
+    const longDescription = 'A detailed model description that explains a complex domain object without losing any of its content in the catalog.';
+
+    render(
+      <ModelCatalog
+        models={[buildModel({ name: longName, description: longDescription })]}
+        isLoading={false}
+        error={null}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: longName })).toBeInTheDocument();
+    expect(screen.getByText(longDescription)).toBeInTheDocument();
+  });
+
+  it('shows loading skeletons', () => {
+    render(<ModelCatalog models={[]} isLoading error={null} onRetry={vi.fn()} />);
+
+    expect(screen.getByLabelText('Loading models')).toBeInTheDocument();
+    expect(screen.queryByText('No models yet')).not.toBeInTheDocument();
+  });
+
+  it('shows an empty state when no models exist', () => {
+    render(<ModelCatalog models={[]} isLoading={false} error={null} onRetry={vi.fn()} />);
+
+    expect(screen.getByText('No models yet')).toBeInTheDocument();
+    expect(screen.getByText(/Create a model definition/)).toBeInTheDocument();
+  });
+
+  it('shows an error and retries the request', () => {
+    const onRetry = vi.fn();
+
+    render(<ModelCatalog models={[]} isLoading={false} error="Backend unavailable." onRetry={onRetry} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Backend unavailable.');
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});

@@ -11,13 +11,19 @@ export type ModelDefinition = {
   name: string;
   app_label: string;
   description: string;
+  project: number;
   fields: Array<{
     id: number;
+    model: number;
     name: string;
     field_type: string;
     required: boolean;
     unique: boolean;
+    default: string;
+    help_text: string;
+    order: number;
   }>;
+  created_at?: string;
   updated_at?: string;
 };
 
