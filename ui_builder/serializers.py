@@ -11,7 +11,11 @@ VALID_STATUSES = {s[0] for s in Page.STATUS_CHOICES}
 
 class ComponentBindingSerializer(serializers.ModelSerializer):
     binding_type_display = serializers.CharField(source='get_binding_type_display', read_only=True)
-    # component is writable so flat POST /bindings/ works; nested POST injects via save(component=...)
+    component_type = serializers.CharField(source='component.component_type', read_only=True)
+    component_label = serializers.CharField(source='component.label', read_only=True)
+    page_id = serializers.IntegerField(source='component.page_id', read_only=True)
+    page_name = serializers.CharField(source='component.page.name', read_only=True)
+    # component is writable so flat POST /bindings/ works; nested POST injects component id into data
     component = serializers.PrimaryKeyRelatedField(queryset=PageComponent.objects.all())
 
     class Meta:
@@ -19,6 +23,10 @@ class ComponentBindingSerializer(serializers.ModelSerializer):
         fields = [
             'id',
             'component',
+            'component_type',
+            'component_label',
+            'page_id',
+            'page_name',
             'binding_type',
             'binding_type_display',
             'source',
@@ -27,7 +35,16 @@ class ComponentBindingSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['id', 'binding_type_display', 'created_at', 'updated_at']
+        read_only_fields = [
+            'id',
+            'component_type',
+            'component_label',
+            'page_id',
+            'page_name',
+            'binding_type_display',
+            'created_at',
+            'updated_at',
+        ]
 
     def validate_binding_type(self, value):
         if value not in VALID_BINDING_TYPES:
@@ -35,6 +52,23 @@ class ComponentBindingSerializer(serializers.ModelSerializer):
                 f'"{value}" is not valid. Choices: {sorted(VALID_BINDING_TYPES)}'
             )
         return value
+
+    def validate_source(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('source cannot be blank.')
+        return value
+
+    def validate_property_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('property_name cannot be blank.')
+        return value
+
+    def update(self, instance, validated_data):
+        # component is immutable after creation — ignore any attempt to reassign it
+        validated_data.pop('component', None)
+        return super().update(instance, validated_data)
 
 
 # ==================== PAGE COMPONENT ====================

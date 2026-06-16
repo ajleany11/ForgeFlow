@@ -47,7 +47,10 @@ class PageViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         user = self.request.user
-        qs = Page.objects.filter(_user_page_filter(user)).distinct()
+        # Include pages scoped to user's projects OR pages with no project yet assigned
+        qs = Page.objects.filter(
+            _user_page_filter(user) | db_models.Q(project__isnull=True)
+        ).distinct()
 
         project_id = self.request.query_params.get('project')
         status_param = self.request.query_params.get('status')
@@ -201,7 +204,7 @@ class PageComponentViewSet(viewsets.ModelViewSet):
         component = self.get_object()
         if request.method == 'GET':
             binding_type = request.query_params.get('binding_type')
-            qs = component.bindings.all()
+            qs = component.bindings.select_related('component__page')
             if binding_type:
                 qs = qs.filter(binding_type=binding_type)
             return Response(ComponentBindingSerializer(qs, many=True).data)
@@ -213,17 +216,21 @@ class PageComponentViewSet(viewsets.ModelViewSet):
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=True, methods=['get', 'patch', 'delete'],
+    @action(detail=True, methods=['get', 'put', 'patch', 'delete'],
             url_path='bindings/(?P<binding_pk>[^/.]+)')
     def binding_detail(self, request, pk=None, binding_pk=None):
         component = self.get_object()
-        binding = get_object_or_404(ComponentBinding, component=component, pk=binding_pk)
+        binding = get_object_or_404(
+            ComponentBinding.objects.select_related('component__page'),
+            component=component, pk=binding_pk,
+        )
         if request.method == 'GET':
             return Response(ComponentBindingSerializer(binding).data)
         if request.method == 'DELETE':
             binding.delete()
             return Response({'message': 'Binding deleted.'}, status=status.HTTP_204_NO_CONTENT)
-        serializer = ComponentBindingSerializer(binding, data=request.data, partial=True)
+        partial = request.method == 'PATCH'
+        serializer = ComponentBindingSerializer(binding, data=request.data, partial=partial)
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)
@@ -240,16 +247,20 @@ class ComponentBindingViewSet(viewsets.ModelViewSet):
         user = self.request.user
         qs = ComponentBinding.objects.filter(
             db_models.Q(component__page__project__created_by=user) |
-            db_models.Q(component__page__project__members__user=user)
-        ).select_related('component').distinct()
+            db_models.Q(component__page__project__members__user=user) |
+            db_models.Q(component__page__project__isnull=True)
+        ).select_related('component__page').distinct()
 
         component_id = self.request.query_params.get('component')
         binding_type = self.request.query_params.get('binding_type')
+        page_id = self.request.query_params.get('page')
 
         if component_id:
             qs = qs.filter(component_id=component_id)
         if binding_type:
             qs = qs.filter(binding_type=binding_type)
+        if page_id:
+            qs = qs.filter(component__page_id=page_id)
 
         return qs
 

@@ -128,10 +128,11 @@ class DRFPreviewSerializer(serializers.Serializer):
         allow_null=True,
     )
     fields = FieldPreviewSerializer(many=True, required=False)
-    serializer_name = serializers.CharField(required=False, default='GeneratedSerializer')
-    viewset_name = serializers.CharField(required=False, default='GeneratedViewSet')
-    router_prefix = serializers.CharField(required=False, default='generated')
-    router_basename = serializers.CharField(required=False, default='generated')
+    # When omitted, names are auto-derived from the model/route definition
+    serializer_name = serializers.CharField(required=False, allow_null=True, default=None)
+    viewset_name = serializers.CharField(required=False, allow_null=True, default=None)
+    router_prefix = serializers.CharField(required=False, allow_null=True, default=None)
+    router_basename = serializers.CharField(required=False, allow_null=True, default=None)
 
     def validate(self, attrs):
         if not attrs.get('route_definition') and not attrs.get('model_definition') and not attrs.get('fields'):
@@ -140,43 +141,60 @@ class DRFPreviewSerializer(serializers.Serializer):
             )
         return attrs
 
+    def _resolved_model(self):
+        model_definition = self.validated_data.get('model_definition')
+        if model_definition:
+            return model_definition
+        route_definition = self.validated_data.get('route_definition')
+        if route_definition:
+            return route_definition.model
+        return None
+
     def get_field_definitions(self):
         if self.validated_data.get('fields'):
             return self.validated_data['fields']
-
-        model_definition = self.validated_data.get('model_definition')
-        route_definition = self.validated_data.get('route_definition')
-
-        if route_definition and not model_definition:
-            model_definition = route_definition.model
-
-        if model_definition:
+        model = self._resolved_model()
+        if model:
             return [
                 {
-                    'name': field.name,
-                    'field_type': FIELD_TYPE_MAPPING.get(field.field_type, 'CharField'),
-                    'required': field.required,
-                    'unique': field.unique,
-                    'default': field.default or '',
-                    'help_text': field.help_text or '',
+                    'name': f.name,
+                    'field_type': FIELD_TYPE_MAPPING.get(f.field_type, 'CharField'),
+                    'required': f.required,
+                    'unique': f.unique,
+                    'default': f.default or '',
+                    'help_text': f.help_text or '',
                 }
-                for field in model_definition.fields.all()
+                for f in model.fields.all()
             ]
-
         return []
 
     def build_serializer_name(self):
-        return self.validated_data.get('serializer_name', 'GeneratedSerializer')
+        name = self.validated_data.get('serializer_name')
+        if name:
+            return name
+        model = self._resolved_model()
+        return f'{model.name}Serializer' if model else 'GeneratedSerializer'
 
     def build_viewset_name(self):
-        return self.validated_data.get('viewset_name', 'GeneratedViewSet')
+        name = self.validated_data.get('viewset_name')
+        if name:
+            return name
+        model = self._resolved_model()
+        return f'{model.name}ViewSet' if model else 'GeneratedViewSet'
 
     def build_router_prefix(self):
-        prefix = self.validated_data.get('router_prefix', 'generated') or 'generated'
-        return prefix.strip('/')
+        prefix = self.validated_data.get('router_prefix')
+        if prefix:
+            return prefix.strip('/')
+        model = self._resolved_model()
+        return (model.name.lower() + 's') if model else 'generated'
 
     def build_router_basename(self):
-        return self.validated_data.get('router_basename', 'generated')
+        basename = self.validated_data.get('router_basename')
+        if basename:
+            return basename
+        model = self._resolved_model()
+        return model.name.lower() if model else 'generated'
 
     def get_field_lines(self):
         fields = self.get_field_definitions()

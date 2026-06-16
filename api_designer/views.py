@@ -99,18 +99,37 @@ class APIDesignerViewSet(viewsets.ViewSet):
         router_prefix = serializer.build_router_prefix()
         router_basename = serializer.build_router_basename()
 
-        field_lines = serializer.get_field_lines()
+        model = serializer._resolved_model()
 
-        serializer_code = '\n'.join([
-            'from rest_framework import serializers',
-            '',
-            f'class {serializer_name}(serializers.Serializer):',
-            *field_lines,
-        ])
+        if model and not serializer.validated_data.get('fields'):
+            # Generate a ModelSerializer with a Meta class
+            field_names = ['id'] + [f.name for f in model.fields.select_related('model').all()]
+            fields_repr = '[' + ', '.join(f"'{n}'" for n in field_names) + ']'
+            serializer_code = '\n'.join([
+                'from rest_framework import serializers',
+                '',
+                '',
+                f'class {serializer_name}(serializers.ModelSerializer):',
+                '    class Meta:',
+                f'        model = {model.name}  # {model.app_label}.{model.name}',
+                f'        fields = {fields_repr}',
+            ])
+        else:
+            field_lines = serializer.get_field_lines()
+            if not field_lines:
+                field_lines = ['    pass']
+            serializer_code = '\n'.join([
+                'from rest_framework import serializers',
+                '',
+                '',
+                f'class {serializer_name}(serializers.Serializer):',
+                *field_lines,
+            ])
 
         viewset_code = '\n'.join([
             'from rest_framework import viewsets',
             f'from .serializers import {serializer_name}',
+            '',
             '',
             f'class {viewset_name}(viewsets.ModelViewSet):',
             f'    serializer_class = {serializer_name}',
@@ -120,6 +139,7 @@ class APIDesignerViewSet(viewsets.ViewSet):
         router_code = '\n'.join([
             'from rest_framework.routers import DefaultRouter',
             f'from .views import {viewset_name}',
+            '',
             '',
             'router = DefaultRouter()',
             f"router.register(r'{router_prefix}', {viewset_name}, basename='{router_basename}')",
