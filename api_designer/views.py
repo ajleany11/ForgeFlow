@@ -52,13 +52,14 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
         qs = ApiEndpoint.objects.select_related(
             'request_schema', 'response_schema', 'route_definition', 'project'
         ).filter(
-            _user_project_filter(user)
+            _user_project_filter(user) | db_models.Q(project__isnull=True)
         ).distinct()
 
         project_id = self.request.query_params.get('project')
         route_id = self.request.query_params.get('route_definition')
         method = self.request.query_params.get('method')
         path = self.request.query_params.get('path')
+        unlinked = self.request.query_params.get('unlinked')
 
         if project_id:
             qs = qs.filter(project_id=project_id)
@@ -68,19 +69,35 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
             qs = qs.filter(method=method.upper())
         if path:
             qs = qs.filter(path__icontains=path)
+        if unlinked == 'true':
+            qs = qs.filter(route_definition__isnull=True)
 
         return qs
 
+    def _check_route_definition_access(self, route_definition, user):
+        """Ensure the linked route belongs to an accessible project (or has no project)."""
+        if route_definition is None:
+            return
+        project = route_definition.project
+        if project is not None:
+            _check_project_access(project, user)
+
     def perform_create(self, serializer):
+        user = self.request.user
         project = serializer.validated_data.get('project')
-        _check_project_access(project, self.request.user)
+        route_definition = serializer.validated_data.get('route_definition')
+        _check_project_access(project, user)
+        self._check_route_definition_access(route_definition, user)
         serializer.save()
 
     def perform_update(self, serializer):
-        project = serializer.validated_data.get(
-            'project', serializer.instance.project
+        user = self.request.user
+        project = serializer.validated_data.get('project', serializer.instance.project)
+        route_definition = serializer.validated_data.get(
+            'route_definition', serializer.instance.route_definition
         )
-        _check_project_access(project, self.request.user)
+        _check_project_access(project, user)
+        self._check_route_definition_access(route_definition, user)
         serializer.save()
 
     @action(detail=False, methods=['post'], url_path='generate')
@@ -96,6 +113,14 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
                 {'error': '"route_ids" must be a list of route IDs.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if project_id is not None:
+            try:
+                project_id = int(project_id)
+            except (TypeError, ValueError):
+                return Response(
+                    {'error': '"project" must be an integer project ID.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
         routes_qs = RouteDefinition.objects.filter(
             db_models.Q(project__created_by=user) |

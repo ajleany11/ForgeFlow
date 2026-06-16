@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from models_routing.models import FieldDefinition, ModelDefinition, RouteDefinition
+from models_routing.models import ModelDefinition, RouteDefinition
 
 from .models import ApiEndpoint, ApiSchema
 
@@ -84,6 +84,12 @@ class ApiEndpointSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
 
+    def validate_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('name cannot be blank.')
+        return value
+
     def validate_method(self, value):
         valid = {'GET', 'POST', 'PUT', 'PATCH', 'DELETE'}
         normalized = value.strip().upper()
@@ -94,6 +100,7 @@ class ApiEndpointSerializer(serializers.ModelSerializer):
         return normalized
 
     def validate_path(self, value):
+        value = value.strip()
         if not value.startswith('/'):
             raise serializers.ValidationError("Path must start with '/'.")
         return value
