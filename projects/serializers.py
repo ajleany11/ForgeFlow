@@ -84,7 +84,7 @@ class TaskSerializer(serializers.ModelSerializer):
     owner_full_name = serializers.CharField(source='owner.get_full_name', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     priority_display = serializers.CharField(source='get_priority_display', read_only=True)
-    
+
     class Meta:
         model = Task
         fields = [
@@ -103,7 +103,7 @@ class TaskSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'project', 'created_at', 'updated_at']
 
 
 class MilestoneSerializer(serializers.ModelSerializer):
@@ -137,7 +137,7 @@ class SprintSerializer(serializers.ModelSerializer):
             'end_date',
             'progress',
         ]
-        read_only_fields = ['id']
+        read_only_fields = ['id', 'project']
 
 
 class TimelineEventSerializer(serializers.ModelSerializer):
@@ -151,7 +151,7 @@ class TimelineEventSerializer(serializers.ModelSerializer):
             'width',
             'color',
         ]
-        read_only_fields = ['id']
+        read_only_fields = ['id', 'project']
 
 
 class GraphChangeSerializer(serializers.ModelSerializer):
@@ -165,13 +165,13 @@ class GraphChangeSerializer(serializers.ModelSerializer):
             'created_at',
             'tone',
         ]
-        read_only_fields = ['id', 'created_at']
+        read_only_fields = ['id', 'project', 'created_at']
 
 
 class ActivitySerializer(serializers.ModelSerializer):
     user_name = serializers.CharField(source='user.username', read_only=True)
     user_full_name = serializers.CharField(source='user.get_full_name', read_only=True)
-    
+
     class Meta:
         model = Activity
         fields = [
@@ -185,4 +185,4 @@ class ActivitySerializer(serializers.ModelSerializer):
             'metadata',
             'created_at',
         ]
-        read_only_fields = ['id', 'created_at']
+        read_only_fields = ['id', 'project', 'user', 'created_at']

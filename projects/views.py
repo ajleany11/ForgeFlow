@@ -8,7 +8,6 @@ from rest_framework.views import APIView
 
 from .models import (
     Activity,
-    GraphChange,
     Milestone,
     Project,
     ProjectMember,
@@ -137,7 +136,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project = self.get_object()
         try:
             member = ProjectMember.objects.get(project=project, id=member_id)
-        except ProjectMember.DoesNotExist:
+        except (ProjectMember.DoesNotExist, ValueError, TypeError):
             return Response({'error': 'Member not found in this project'}, status=status.HTTP_404_NOT_FOUND)
         if request.method == 'GET':
             return Response(ProjectMemberSerializer(member).data)
@@ -156,17 +155,33 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     # ==================== TASK ENDPOINTS ====================
 
+    def _validate_task_owner(self, owner, project):
+        """Ensure the assigned owner is a member of the project (or the project creator)."""
+        if owner is None:
+            return None
+        is_creator = (project.created_by_id == owner.id)
+        is_member = project.members.filter(user=owner).exists()
+        if not is_creator and not is_member:
+            return Response(
+                {'error': f'User "{owner.username}" is not a member of this project.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return None
+
     @action(detail=True, methods=['get', 'post'], url_path='tasks')
     def tasks(self, request, pk=None):
         project = self.get_object()
         if request.method == 'GET':
             serializer = TaskSerializer(project.tasks.select_related('owner').all(), many=True)
             return Response(serializer.data)
-        data = request.data.copy()
-        data['project'] = project.id
-        serializer = TaskSerializer(data=data)
+        serializer = TaskSerializer(data=request.data)
         if serializer.is_valid():
-            task = serializer.save()
+            owner_error = self._validate_task_owner(
+                serializer.validated_data.get('owner'), project
+            )
+            if owner_error:
+                return owner_error
+            task = serializer.save(project=project)
             Activity.objects.create(
                 project=project, user=request.user, activity_type='created',
                 description=f'Created task: {task.title}',
@@ -180,7 +195,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project = self.get_object()
         try:
             task = Task.objects.get(project=project, id=task_id)
-        except Task.DoesNotExist:
+        except (Task.DoesNotExist, ValueError, TypeError):
             return Response({'error': 'Task not found in this project'}, status=status.HTTP_404_NOT_FOUND)
         if request.method == 'GET':
             return Response(TaskSerializer(task).data)
@@ -192,11 +207,14 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 description=f'Deleted task: {task_title}', metadata={'task_title': task_title},
             )
             return Response({'message': 'Task deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
-        data = request.data.copy()
-        data['project'] = project.id
         partial = request.method == 'PATCH'
-        serializer = TaskSerializer(task, data=data, partial=partial)
+        serializer = TaskSerializer(task, data=request.data, partial=partial)
         if serializer.is_valid():
+            owner_error = self._validate_task_owner(
+                serializer.validated_data.get('owner'), project
+            )
+            if owner_error:
+                return owner_error
             updated_task = serializer.save()
             if partial and 'status' in request.data:
                 Activity.objects.create(
@@ -253,7 +271,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
         try:
             task = Task.objects.get(project=project, id=task_id)
-        except Task.DoesNotExist:
+        except (Task.DoesNotExist, ValueError, TypeError):
             return Response({'error': 'Task not found in this project.'}, status=status.HTTP_404_NOT_FOUND)
 
         old_status = task.status
@@ -293,7 +311,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project = self.get_object()
         try:
             milestone = Milestone.objects.get(project=project, id=milestone_id)
-        except Milestone.DoesNotExist:
+        except (Milestone.DoesNotExist, ValueError, TypeError):
             return Response({'error': 'Milestone not found in this project'}, status=status.HTTP_404_NOT_FOUND)
         if request.method == 'GET':
             return Response(MilestoneSerializer(milestone).data)
@@ -332,11 +350,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project = self.get_object()
         if request.method == 'GET':
             return Response(SprintSerializer(project.sprints.all(), many=True).data)
-        data = request.data.copy()
-        data['project'] = project.id
-        serializer = SprintSerializer(data=data)
+        serializer = SprintSerializer(data=request.data)
         if serializer.is_valid():
-            sprint = serializer.save()
+            sprint = serializer.save(project=project)
             Activity.objects.create(
                 project=project, user=request.user, activity_type='created',
                 description=f'Created sprint: {sprint.name}',
@@ -350,7 +366,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project = self.get_object()
         try:
             sprint = Sprint.objects.get(project=project, id=sprint_id)
-        except Sprint.DoesNotExist:
+        except (Sprint.DoesNotExist, ValueError, TypeError):
             return Response({'error': 'Sprint not found in this project'}, status=status.HTTP_404_NOT_FOUND)
         if request.method == 'GET':
             return Response(SprintSerializer(sprint).data)
@@ -362,10 +378,8 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 description=f'Deleted sprint: {name}', metadata={'sprint_name': name},
             )
             return Response({'message': 'Sprint deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
-        data = request.data.copy()
-        data['project'] = project.id
         partial = request.method == 'PATCH'
-        serializer = SprintSerializer(sprint, data=data, partial=partial)
+        serializer = SprintSerializer(sprint, data=request.data, partial=partial)
         if serializer.is_valid():
             updated = serializer.save()
             Activity.objects.create(
@@ -383,11 +397,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project = self.get_object()
         if request.method == 'GET':
             return Response(TimelineEventSerializer(project.timeline_rows.all(), many=True).data)
-        data = request.data.copy()
-        data['project'] = project.id
-        serializer = TimelineEventSerializer(data=data)
+        serializer = TimelineEventSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save()
+            serializer.save(project=project)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -396,7 +408,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project = self.get_object()
         try:
             event = TimelineEvent.objects.get(project=project, id=event_id)
-        except TimelineEvent.DoesNotExist:
+        except (TimelineEvent.DoesNotExist, ValueError, TypeError):
             return Response({'error': 'Timeline event not found in this project'}, status=status.HTTP_404_NOT_FOUND)
         if request.method == 'GET':
             return Response(TimelineEventSerializer(event).data)
@@ -418,12 +430,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if request.method == 'GET':
             qs = project.activities.select_related('user').order_by('-created_at')
             return Response(ActivitySerializer(qs, many=True).data)
-        data = request.data.copy()
-        data['project'] = project.id
-        data['user'] = request.user.id
-        serializer = ActivitySerializer(data=data)
+        serializer = ActivitySerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save()
+            serializer.save(project=project, user=request.user)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
@@ -432,7 +441,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project = self.get_object()
         try:
             activity = Activity.objects.get(project=project, id=activity_id)
-        except Activity.DoesNotExist:
+        except (Activity.DoesNotExist, ValueError, TypeError):
             return Response({'error': 'Activity not found in this project'}, status=status.HTTP_404_NOT_FOUND)
         if request.method == 'GET':
             return Response(ActivitySerializer(activity).data)
@@ -446,11 +455,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project = self.get_object()
         if request.method == 'GET':
             return Response(GraphChangeSerializer(project.graph_changes.all(), many=True).data)
-        data = request.data.copy()
-        data['project'] = project.id
-        serializer = GraphChangeSerializer(data=data)
+        serializer = GraphChangeSerializer(data=request.data)
         if serializer.is_valid():
-            serializer.save()
+            serializer.save(project=project)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
