@@ -1,7 +1,37 @@
+"""
+projects/views.py
+
+Views for the Projects app — managing projects, team membership, tasks,
+milestones, sprints, timeline events, graph changes, and activities.
+
+Main classes
+------------
+ProjectViewSet      — CRUD for projects with nested sub-resource endpoints for
+                      all of the above.  Most write endpoints emit Activity
+                      records automatically so the dashboard feed stays current.
+DashboardMetricsView — aggregated dashboard data for a single project or the
+                       user's most recently created project.
+
+Module-level helpers
+--------------------
+get_initials(value)      — derive 1-2 character initials from a display name.
+get_color_for_value(value) — deterministic avatar color from the COLOR_PALETTE.
+format_task_card(task)   — compact task dict for the kanban preview cards.
+
+Module-level constants
+----------------------
+COLOR_PALETTE    — ordered list of hex colors; indexed by a simple sum-of-ord hash
+                   so each user gets a consistent color.
+ACTIVITY_TAGS    — maps activity_type codes to (tag_label, tone) tuples for the
+                   dashboard activity feed.
+PRIORITY_COLORS  — maps task priority codes to tone strings for kanban cards.
+STATUS_TONES     — maps task status codes to tone strings for kanban columns.
+"""
+
+from django.contrib.auth import get_user_model
 from django.db import models
 from django.shortcuts import get_object_or_404
-from django.contrib.auth import get_user_model
-from rest_framework import permissions, viewsets, status
+from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -16,18 +46,19 @@ from .models import (
     TimelineEvent,
 )
 from .serializers import (
-    ProjectSerializer,
-    ProjectMemberSerializer,
-    TaskSerializer,
-    MilestoneSerializer,
-    SprintSerializer,
-    TimelineEventSerializer,
-    GraphChangeSerializer,
     ActivitySerializer,
+    GraphChangeSerializer,
+    MilestoneSerializer,
+    ProjectMemberSerializer,
+    ProjectSerializer,
+    SprintSerializer,
+    TaskSerializer,
+    TimelineEventSerializer,
 )
 
 User = get_user_model()
 
+# Hex color palette for deterministic avatar colors.
 COLOR_PALETTE = [
     '#f5b8a9',
     '#d9b195',
@@ -39,6 +70,7 @@ COLOR_PALETTE = [
     '#8c5cf6',
 ]
 
+# Maps Activity.activity_type to the (tag_label, tone) tuple shown in the dashboard feed.
 ACTIVITY_TAGS = {
     'created': ('Models', 'purple'),
     'updated': ('Tasks', 'blue'),
@@ -49,12 +81,14 @@ ACTIVITY_TAGS = {
     'other': ('Activity', 'neutral'),
 }
 
+# Maps Task.priority to the badge tone shown on kanban cards.
 PRIORITY_COLORS = {
     'high': 'red',
     'medium': 'yellow',
     'low': 'green',
 }
 
+# Maps Task.status to the tone string used to colour kanban column headers.
 STATUS_TONES = {
     'todo': 'neutral',
     'in_progress': 'blue',
@@ -64,6 +98,7 @@ STATUS_TONES = {
 
 
 def get_initials(value: str) -> str:
+    """Return up to 2 uppercase initials from a display name string."""
     parts = [part for part in value.split() if part]
     if not parts:
         return ''
@@ -71,13 +106,28 @@ def get_initials(value: str) -> str:
 
 
 def get_color_for_value(value: str) -> str:
+    """
+    Return a deterministic hex color from COLOR_PALETTE for a given string.
+
+    Uses a simple sum-of-char-ordinals hash so the same name always maps to
+    the same color.  Returns the first palette color for empty strings.
+    """
     if not value:
         return COLOR_PALETTE[0]
     return COLOR_PALETTE[sum(ord(c) for c in value) % len(COLOR_PALETTE)]
 
 
 def format_task_card(task: Task):
-    owner_name = task.owner.get_full_name() if task.owner and task.owner.get_full_name() else (task.owner.username if task.owner else 'Unassigned')
+    """
+    Return a compact dict suitable for a kanban preview card.
+
+    Used in the dashboard kanban columns where only 2 cards per column are
+    shown without the full task detail.
+    """
+    owner_name = (
+        task.owner.get_full_name() if task.owner and task.owner.get_full_name()
+        else (task.owner.username if task.owner else 'Unassigned')
+    )
     return {
         'title': task.title,
         'priority': task.priority.title(),
@@ -87,22 +137,90 @@ def format_task_card(task: Task):
 
 
 class ProjectViewSet(viewsets.ModelViewSet):
+    """
+    CRUD ViewSet for Project records.
+
+    Standard endpoints
+    ------------------
+    GET    /api/projects/
+    POST   /api/projects/
+    GET    /api/projects/{id}/
+    PUT    /api/projects/{id}/
+    PATCH  /api/projects/{id}/
+    DELETE /api/projects/{id}/
+
+    Nested sub-resource endpoints
+    -----------------------------
+    Members:
+      GET    /projects/{id}/members/              — list all members
+      POST   /projects/{id}/members/              — add or update a member (upsert by user)
+      GET    /projects/{id}/members/{mid}/        — retrieve a member
+      PATCH  /projects/{id}/members/{mid}/        — update member role
+      DELETE /projects/{id}/members/{mid}/        — remove a member
+
+    Tasks:
+      GET    /projects/{id}/tasks/                — list tasks
+      POST   /projects/{id}/tasks/                — create task (validates owner membership)
+      GET/PUT/PATCH/DELETE /projects/{id}/tasks/{tid}/
+
+    Kanban:
+      GET    /projects/{id}/kanban/               — board view (all statuses)
+      POST   /projects/{id}/kanban/move           — move task to a different status
+
+    Milestones:
+      GET/POST /projects/{id}/milestones/
+      GET/PUT/PATCH/DELETE /projects/{id}/milestones/{mid}/
+
+    Sprints:
+      GET/POST /projects/{id}/sprints/
+      GET/PUT/PATCH/DELETE /projects/{id}/sprints/{sid}/
+
+    Timeline:
+      GET/POST /projects/{id}/timeline/
+      GET/PUT/PATCH/DELETE /projects/{id}/timeline/{eid}/
+
+    Activities:
+      GET/POST /projects/{id}/activities/
+      GET/DELETE /projects/{id}/activities/{aid}/
+
+    Graph changes:
+      GET/POST /projects/{id}/graph-changes/
+
+    Security
+    --------
+    get_queryset() limits to projects where the user is creator or member.
+    perform_create() injects created_by=request.user.
+    All sub-resource lookups catch (DoesNotExist, ValueError, TypeError)
+    to return clean 404s instead of 500s on invalid IDs.
+    Task create/update runs _validate_task_owner() to prevent assigning tasks
+    to non-members.
+    """
+
     serializer_class = ProjectSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        """Return only projects the requesting user created or is a member of."""
         user = self.request.user
         return Project.objects.filter(
             models.Q(created_by=user) | models.Q(members__user=user)
         ).distinct()
 
     def perform_create(self, serializer):
+        """Inject the requesting user as project creator."""
         serializer.save(created_by=self.request.user)
 
     # ==================== MEMBER ENDPOINTS ====================
 
     @action(detail=True, methods=['get', 'post'], url_path='members')
     def members(self, request, pk=None):
+        """
+        GET  — list all project members with computed initials and avatar colors.
+        POST — upsert a member by user_id: creates if not present, updates role
+               if the user is already a member.
+
+        Body (POST): { user_id: <int>, role: "owner"|"developer"|"reviewer" }
+        """
         project = self.get_object()
         if request.method == 'GET':
             serializer = ProjectMemberSerializer(
@@ -133,6 +251,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'patch', 'delete'], url_path='members/(?P<member_id>[^/.]+)')
     def member_detail(self, request, pk=None, member_id=None):
+        """
+        GET    — retrieve a single project member.
+        PATCH  — update member role.  Body: { role: "..." }
+        DELETE — remove the member from the project.
+        """
         project = self.get_object()
         try:
             member = ProjectMember.objects.get(project=project, id=member_id)
@@ -156,7 +279,13 @@ class ProjectViewSet(viewsets.ModelViewSet):
     # ==================== TASK ENDPOINTS ====================
 
     def _validate_task_owner(self, owner, project):
-        """Ensure the assigned owner is a member of the project (or the project creator)."""
+        """
+        Ensure the assigned owner is a member of the project (or the project creator).
+
+        Returns None on success, or a Response with a 400 error if the user
+        is not a project participant.  Callers must check the return value and
+        return early if it is not None.
+        """
         if owner is None:
             return None
         is_creator = (project.created_by_id == owner.id)
@@ -170,6 +299,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'post'], url_path='tasks')
     def tasks(self, request, pk=None):
+        """
+        GET  — list all tasks in this project with owner details.
+        POST — create a task; validates owner membership; emits 'created' Activity.
+        """
         project = self.get_object()
         if request.method == 'GET':
             serializer = TaskSerializer(project.tasks.select_related('owner').all(), many=True)
@@ -192,6 +325,13 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'put', 'patch', 'delete'], url_path='tasks/(?P<task_id>[^/.]+)')
     def task_detail(self, request, pk=None, task_id=None):
+        """
+        GET    — retrieve a single task.
+        PUT    — full update; validates owner membership.
+        PATCH  — partial update; validates owner if provided; emits Activity.
+                 A status change PATCH emits a specific status-change Activity.
+        DELETE — delete the task; emits 'deleted' Activity.
+        """
         project = self.get_object()
         try:
             task = Task.objects.get(project=project, id=task_id)
@@ -235,7 +375,12 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get'], url_path='kanban')
     def kanban_board(self, request, pk=None):
-        """Full kanban board — all tasks grouped by status column."""
+        """
+        GET /projects/{id}/kanban/
+
+        Returns all tasks grouped into kanban columns by status.  Each column
+        includes: id, title, tone (for styling), count, and all task objects.
+        """
         project = self.get_object()
         tasks = project.tasks.select_related('owner').all()
         columns = []
@@ -252,7 +397,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='kanban/move')
     def kanban_move(self, request, pk=None):
-        """Move a task to a different status column.
+        """
+        POST /projects/{id}/kanban/move
+
+        Move a task to a different status column by updating Task.status.
+        Emits an 'updated' Activity recording the old and new status.
 
         Body: { "task_id": <int>, "status": "<status_key>" }
         """
@@ -292,6 +441,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'post'], url_path='milestones')
     def milestones(self, request, pk=None):
+        """
+        GET  — list all milestones for this project ordered by date.
+        POST — create a milestone; emits 'created' Activity.
+        """
         project = self.get_object()
         if request.method == 'GET':
             return Response(MilestoneSerializer(project.milestones.all(), many=True).data)
@@ -308,6 +461,12 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'put', 'patch', 'delete'], url_path='milestones/(?P<milestone_id>[^/.]+)')
     def milestone_detail(self, request, pk=None, milestone_id=None):
+        """
+        GET    — retrieve a single milestone.
+        PUT    — full update.
+        PATCH  — partial update; a 'completed' flag change emits a specific Activity.
+        DELETE — delete the milestone; emits 'deleted' Activity.
+        """
         project = self.get_object()
         try:
             milestone = Milestone.objects.get(project=project, id=milestone_id)
@@ -347,6 +506,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'post'], url_path='sprints')
     def sprints(self, request, pk=None):
+        """
+        GET  — list all sprints for this project.
+        POST — create a sprint; emits 'created' Activity.
+        """
         project = self.get_object()
         if request.method == 'GET':
             return Response(SprintSerializer(project.sprints.all(), many=True).data)
@@ -363,6 +526,12 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'put', 'patch', 'delete'], url_path='sprints/(?P<sprint_id>[^/.]+)')
     def sprint_detail(self, request, pk=None, sprint_id=None):
+        """
+        GET    — retrieve a single sprint.
+        PUT    — full update; emits 'updated' Activity.
+        PATCH  — partial update; emits 'updated' Activity.
+        DELETE — delete the sprint; emits 'deleted' Activity.
+        """
         project = self.get_object()
         try:
             sprint = Sprint.objects.get(project=project, id=sprint_id)
@@ -394,6 +563,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'post'], url_path='timeline')
     def timeline(self, request, pk=None):
+        """
+        GET  — list all timeline rows for this project ordered by start.
+        POST — create a timeline row.
+        """
         project = self.get_object()
         if request.method == 'GET':
             return Response(TimelineEventSerializer(project.timeline_rows.all(), many=True).data)
@@ -405,6 +578,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'put', 'patch', 'delete'], url_path='timeline/(?P<event_id>[^/.]+)')
     def timeline_detail(self, request, pk=None, event_id=None):
+        """GET / PUT / PATCH / DELETE for a single timeline event."""
         project = self.get_object()
         try:
             event = TimelineEvent.objects.get(project=project, id=event_id)
@@ -426,6 +600,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'post'], url_path='activities')
     def activities(self, request, pk=None):
+        """
+        GET  — list activities newest-first; includes user details.
+        POST — create an activity; 'project' and 'user' are injected server-side.
+        """
         project = self.get_object()
         if request.method == 'GET':
             qs = project.activities.select_related('user').order_by('-created_at')
@@ -438,6 +616,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'delete'], url_path='activities/(?P<activity_id>[^/.]+)')
     def activity_detail(self, request, pk=None, activity_id=None):
+        """
+        GET    — retrieve a single activity log entry.
+        DELETE — delete an activity entry (admin/cleanup only; no replacement).
+        """
         project = self.get_object()
         try:
             activity = Activity.objects.get(project=project, id=activity_id)
@@ -452,6 +634,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'post'], url_path='graph-changes')
     def graph_changes(self, request, pk=None):
+        """
+        GET  — list all recorded graph changes for this project.
+        POST — record a new graph change; 'project' is injected server-side.
+        """
         project = self.get_object()
         if request.method == 'GET':
             return Response(GraphChangeSerializer(project.graph_changes.all(), many=True).data)
@@ -463,9 +649,46 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
 
 class DashboardMetricsView(APIView):
+    """
+    GET /api/projects/dashboard/
+
+    Aggregates all data needed to render the project dashboard in a single
+    request, avoiding N+1 round-trips from the frontend.
+
+    Query parameters
+    ----------------
+    project — project slug (optional).  If omitted, uses the user's first
+              accessible project.  Returns an empty dashboard structure when
+              the user has no projects at all.
+
+    Response shape (abbreviated)
+    ----------------------------
+    {
+      project:      { name, slug, progress, estimatedCompletion, weeklyProgressChange },
+      user:         { id, username, firstName, lastName, email, role, displayName, initials },
+      stats:        { openTasks, totalTasks, highTasks, mediumTasks, lowTasks,
+                      completedMilestones, totalMilestones, activeTeamMembers,
+                      buildStatus, lastBuildLabel },
+      activities:   [{ avatar, color, name, action, time, tag, tagTone }],
+      milestones:   [{ title, date, percent, tone }],
+      kanbanColumns:[{ title, count, tone, cards }],
+      graphChanges: [{ title, author, time, tone }],
+      timelineRows: [{ label, start, width, color }],
+      teamMembers:  [{ id, user_id, username, email, full_name, initials, color, role }],
+      sprint:       { name, dateRange, progress },
+      navigation:   { activePage, notificationCount },
+    }
+
+    Progress calculation
+    --------------------
+    progress = project.settings['progress'] if set, otherwise
+               round(done_count / total_tasks * 100).
+    """
+
     permission_classes = [permissions.IsAuthenticated]
 
     def get_dashboard_project(self, request):
+        """Resolve the project from ?project=<slug> or fall back to the user's first project."""
         project_slug = request.query_params.get('project')
         user = request.user
         user_projects = Project.objects.filter(

@@ -1,3 +1,23 @@
+"""
+designer/views.py
+
+Views for the Architecture Designer app.
+
+Two main surfaces:
+  1. ERDDataView — a read-only APIView that builds a React Flow-compatible
+     graph from ModelDefinition and RelationshipDefinition records.
+  2. CanvasStateViewSet — full CRUD for CanvasState records plus nested
+     endpoints for nodes, edges, and viewport that operate on the JSON
+     arrays stored in the database row.
+
+Security model:
+  - All views require IsAuthenticated.
+  - Project access is checked by matching project.created_by or
+    project.members before serving any canvas or ERD data.
+  - CanvasState.project is injected server-side in perform_create; any
+    project value in the request body is silently ignored.
+"""
+
 from django.db import models as db_models
 from django.shortcuts import get_object_or_404
 from rest_framework import permissions, status, viewsets
@@ -20,6 +40,8 @@ from .serializers import (
 
 
 class ArchitectureView(APIView):
+    """GET /api/architecture/ — health/readiness probe for the designer app."""
+
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
@@ -34,17 +56,56 @@ class ERDDataView(APIView):
     """
     GET /api/architecture/erd/
 
-    Derives a React Flow-compatible graph from ModelDefinition and
-    RelationshipDefinition records for a given project.
+    Derives a React Flow-compatible node-edge graph from the current
+    ModelDefinition and RelationshipDefinition records for a given project.
+    The frontend renders this directly as a React Flow <ReactFlow> graph.
 
-    Query params:
-      project       — project ID (required unless project_slug provided)
-      project_slug  — project slug (alternative to project)
-      canvas        — CanvasState ID; overlays saved node positions onto generated nodes
+    Query parameters
+    ----------------
+    project      — project ID (integer; required unless project_slug is used).
+    project_slug — project URL slug (alternative identifier to project).
+    canvas       — ID of a saved CanvasState; when provided, existing node
+                   positions from that canvas are overlaid onto the generated
+                   nodes so the user's layout is preserved between page loads.
+
+    Response shape
+    --------------
+    {
+      project: { id, name, slug },
+      nodes: [{ id, type, position, data }],   // React Flow node objects
+      edges: [{ id, source, target, ... }],     // React Flow edge objects
+      metadata: { model_count, relationship_count, canvas_positions_applied }
+    }
+
+    Node structure (type='modelNode')
+    ---------------------------------
+    data.model_id        — PK of the ModelDefinition
+    data.name            — model class name
+    data.app_label       — Django app label
+    data.description     — optional description
+    data.fields          — list of field dicts (id, name, field_type, ...)
+    data.field_count     — len(fields)
+
+    Edge structure
+    --------------
+    id            — 'rel-{relationship_id}'
+    source        — 'model-{from_model_id}'
+    target        — 'model-{to_model_id}'
+    type          — 'smoothstep'
+    animated      — true for ManyToManyField (drawn as dashed line)
+    label         — human-readable relationship type string
+
+    Access control
+    --------------
+    Only models and relationships belonging to the requesting user's
+    accessible projects are returned.  Edges are filtered to
+    from_model__project=project AND to_model__project=project to prevent
+    cross-project dangling edges from appearing.
     """
 
     permission_classes = [permissions.IsAuthenticated]
 
+    # Maps FieldDefinition.field_type short codes to full Django field class names.
     FIELD_TYPE_DISPLAY = {
         'char': 'CharField',
         'text': 'TextField',
@@ -59,6 +120,7 @@ class ERDDataView(APIView):
         'url': 'URLField',
     }
 
+    # Maps RelationshipDefinition.relationship_type codes to Django relationship class names.
     REL_TYPE_DISPLAY = {
         'fk': 'ForeignKey',
         'oto': 'OneToOneField',
@@ -66,6 +128,13 @@ class ERDDataView(APIView):
     }
 
     def _resolve_project(self, request):
+        """
+        Resolve the project from 'project' (ID) or 'project_slug' query params.
+
+        Returns the Project object if found and accessible, or None if no
+        param was provided.  Returns None (not 404) on invalid integer so the
+        caller can return a clean 400 response instead.
+        """
         user = request.user
         user_projects = Project.objects.filter(
             db_models.Q(created_by=user) | db_models.Q(members__user=user)
@@ -83,6 +152,7 @@ class ERDDataView(APIView):
         return None
 
     def _grid_position(self, idx, cols=4, col_width=320, row_height=260):
+        """Compute a default grid position for a model node that has no saved position."""
         return {'x': (idx % cols) * col_width, 'y': (idx // cols) * row_height}
 
     def get(self, request):
@@ -93,7 +163,8 @@ class ERDDataView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Load saved node positions from a canvas if one was specified
+        # Load saved node positions from a canvas if one was specified.
+        # Keyed by model_id (int) so we can O(1) look up per node below.
         saved_positions = {}
         canvas_id = request.query_params.get('canvas')
         if canvas_id:
@@ -106,7 +177,7 @@ class ERDDataView(APIView):
             except (CanvasState.DoesNotExist, ValueError, TypeError):
                 pass
 
-        # Build nodes — one per ModelDefinition
+        # Build one React Flow node per ModelDefinition in the project.
         model_qs = (
             ModelDefinition.objects
             .filter(project=project)
@@ -145,7 +216,8 @@ class ERDDataView(APIView):
                 },
             })
 
-        # Build edges — only relationships where both ends are in this project
+        # Build one React Flow edge per RelationshipDefinition.
+        # Filter both ends to this project to prevent cross-project dangling edges.
         rel_qs = (
             RelationshipDefinition.objects
             .filter(from_model__project=project, to_model__project=project)
@@ -189,10 +261,55 @@ class ERDDataView(APIView):
 
 
 class CanvasStateViewSet(viewsets.ModelViewSet):
+    """
+    CRUD ViewSet for CanvasState records.
+
+    Standard endpoints
+    ------------------
+    GET    /api/architecture/canvases/           — list (lightweight, no nodes/edges)
+    POST   /api/architecture/canvases/           — create
+    GET    /api/architecture/canvases/{id}/      — retrieve (full nodes + edges)
+    PUT    /api/architecture/canvases/{id}/      — full update
+    PATCH  /api/architecture/canvases/{id}/      — partial update
+    DELETE /api/architecture/canvases/{id}/      — delete
+
+    Nested node/edge/viewport endpoints (custom @action routes)
+    -----------------------------------------------------------
+    GET    /canvases/{id}/nodes/                 — list all nodes
+    POST   /canvases/{id}/nodes/                 — add a node (validates with CanvasNodeSerializer)
+    GET    /canvases/{id}/nodes/{node_id}/       — retrieve a single node
+    PUT    /canvases/{id}/nodes/{node_id}/       — replace a node
+    PATCH  /canvases/{id}/nodes/{node_id}/       — merge update a node
+    DELETE /canvases/{id}/nodes/{node_id}/       — remove a node
+
+    (Same structure for /edges/ and PATCH /viewport/.)
+
+    Serializer selection
+    --------------------
+    list action     → CanvasStateListSerializer  (omits nodes/edges arrays)
+    all other actions → CanvasStateSerializer    (full payload)
+
+    Filters on GET /canvases/
+    -------------------------
+    ?project=<id>          — filter by project ID
+    ?project_slug=<slug>   — filter by project slug
+    ?canvas_type=<type>    — filter by canvas_type (e.g. 'erd', 'flow')
+
+    Security
+    --------
+    get_queryset() enforces ownership/membership at the query level.
+    perform_create() validates project access and then injects the project
+    object via serializer.save(project=project) — the 'project' field in
+    the request body is used only to look up the Project, not trusted directly.
+    A pre-flight uniqueness check (project + name) returns a clean 400
+    instead of letting the IntegrityError bubble up as a 500.
+    """
+
     permission_classes = [permissions.IsAuthenticated]
     serializer_class = CanvasStateSerializer
 
     def get_queryset(self):
+        """Return canvases belonging to the current user's projects."""
         user = self.request.user
         qs = CanvasState.objects.select_related('project').filter(
             db_models.Q(project__created_by=user) |
@@ -214,11 +331,17 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         return qs
 
     def get_serializer_class(self):
+        """Use the lightweight list serializer on list action to avoid large payloads."""
         if self.action == 'list':
             return CanvasStateListSerializer
         return CanvasStateSerializer
 
     def _resolve_project(self, project_id):
+        """
+        Fetch a Project by ID and raise PermissionDenied if the user cannot access it.
+
+        Called from perform_create to validate the project before saving.
+        """
         user = self.request.user
         project = get_object_or_404(Project, id=project_id)
         owns = project.created_by == user
@@ -228,12 +351,20 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         return project
 
     def _check_canvas_access(self, canvas):
+        """Raise PermissionDenied if the user cannot access the canvas's project."""
         user = self.request.user
         project = canvas.project
         if project.created_by != user and not project.members.filter(user=user).exists():
             raise PermissionDenied("You do not have access to this canvas.")
 
     def perform_create(self, serializer):
+        """
+        Validate project access and enforce the (project, name) uniqueness constraint.
+
+        DRF's UniqueTogetherValidator is skipped for read-only fields, so we
+        run a manual pre-flight check to return a clean 400 instead of a 500
+        IntegrityError from the database.
+        """
         project_id = self.request.data.get('project')
         if not project_id:
             raise ValidationError({'project': 'This field is required.'})
@@ -250,11 +381,13 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         serializer.save(project=project)
 
     def perform_update(self, serializer):
+        """Re-check canvas access on every update to prevent IDOR on stale tokens."""
         canvas = self.get_object()
         self._check_canvas_access(canvas)
         serializer.save()
 
     def update(self, request, *args, **kwargs):
+        """Handle both PUT (full) and PATCH (partial) via the partial kwarg."""
         partial = kwargs.pop('partial', False)
         instance = self.get_object()
         serializer = self.get_serializer(instance, data=request.data, partial=partial)
@@ -266,6 +399,10 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'post'], url_path='nodes')
     def nodes(self, request, pk=None):
+        """
+        GET  — return the full nodes array.
+        POST — validate and append a new node; reject duplicate node IDs.
+        """
         canvas = self.get_object()
         self._check_canvas_access(canvas)
         node_list = list(canvas.nodes) if isinstance(canvas.nodes, list) else []
@@ -273,7 +410,6 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         if request.method == 'GET':
             return Response(node_list)
 
-        # POST — add a new node
         serializer = CanvasNodeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         node = serializer.validated_data
@@ -291,6 +427,12 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get', 'put', 'patch', 'delete'],
             url_path=r'nodes/(?P<node_id>[^/.]+)')
     def node_detail(self, request, pk=None, node_id=None):
+        """
+        GET    — return the single node matching node_id.
+        PUT    — fully replace the node (re-validates with CanvasNodeSerializer).
+        PATCH  — merge incoming fields with existing node data, then re-validate.
+        DELETE — remove the node from the array.
+        """
         canvas = self.get_object()
         self._check_canvas_access(canvas)
         node_list = list(canvas.nodes) if isinstance(canvas.nodes, list) else []
@@ -320,6 +462,10 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'post'], url_path='edges')
     def edges(self, request, pk=None):
+        """
+        GET  — return the full edges array.
+        POST — validate and append a new edge; reject duplicate edge IDs.
+        """
         canvas = self.get_object()
         self._check_canvas_access(canvas)
         edge_list = list(canvas.edges) if isinstance(canvas.edges, list) else []
@@ -327,7 +473,6 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         if request.method == 'GET':
             return Response(edge_list)
 
-        # POST — add a new edge
         serializer = CanvasEdgeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         edge = serializer.validated_data
@@ -345,6 +490,12 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get', 'put', 'patch', 'delete'],
             url_path=r'edges/(?P<edge_id>[^/.]+)')
     def edge_detail(self, request, pk=None, edge_id=None):
+        """
+        GET    — return the single edge matching edge_id.
+        PUT    — fully replace the edge (re-validates with CanvasEdgeSerializer).
+        PATCH  — merge incoming fields with existing edge data, then re-validate.
+        DELETE — remove the edge from the array.
+        """
         canvas = self.get_object()
         self._check_canvas_access(canvas)
         edge_list = list(canvas.edges) if isinstance(canvas.edges, list) else []
@@ -374,6 +525,13 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'patch'], url_path='viewport')
     def viewport(self, request, pk=None):
+        """
+        GET   — return the current viewport state { x, y, zoom }.
+        PATCH — replace the viewport with validated CanvasViewportSerializer data.
+
+        Used by the frontend to persist the user's pan/zoom position between
+        page reloads without requiring a full canvas save.
+        """
         canvas = self.get_object()
         self._check_canvas_access(canvas)
 

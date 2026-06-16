@@ -1,20 +1,65 @@
-from rest_framework import serializers
+"""
+projects/serializers.py
+
+Serializers for the Projects app — managing projects, membership, tasks,
+milestones, sprints, timeline events, graph changes, and activities.
+
+Classes
+-------
+ProjectSerializer       — project name, slug, settings; created_by is read-only.
+ProjectMemberSerializer — project membership with computed initials and avatar color.
+TaskSerializer          — task with status/priority display labels; project read-only.
+MilestoneSerializer     — milestone with percent range validation; project read-only.
+SprintSerializer        — sprint with date range; project read-only.
+TimelineEventSerializer — timeline row with label/start/width/color; project read-only.
+GraphChangeSerializer   — a recorded architecture graph change; project read-only.
+ActivitySerializer      — an activity log entry; project and user are read-only.
+
+Note on read-only 'project' and 'user' fields
+----------------------------------------------
+These are marked read_only so DRF's serializer accepts POST/PATCH bodies
+that omit them.  The view injects the correct value via serializer.save(project=...,
+user=...) after validating membership, which is the standard DRF pattern for
+nested/scoped resources.
+"""
+
 from django.contrib.auth import get_user_model
+from rest_framework import serializers
+
 from .models import (
+    Activity,
+    GraphChange,
+    Milestone,
     Project,
     ProjectMember,
-    Task,
-    Milestone,
     Sprint,
+    Task,
     TimelineEvent,
-    GraphChange,
-    Activity,
 )
 
 User = get_user_model()
 
 
 class ProjectSerializer(serializers.ModelSerializer):
+    """
+    Serializes a Project — the top-level container for all ForgeFlow resources.
+
+    Read-only computed fields
+    -------------------------
+    created_by          — PK of the user who created the project; set on create,
+                          never changeable.
+    created_by_username — username of the creator.
+
+    Writable fields
+    ---------------
+    name        — project display name.
+    slug        — URL-safe identifier; used to look up projects in query params
+                  and dashboard routes.
+    description — optional text description.
+    settings    — JSON dict for project-level configuration (progress overrides,
+                  estimated completion date, last build label, etc.).
+    """
+
     created_by = serializers.PrimaryKeyRelatedField(read_only=True)
     created_by_username = serializers.CharField(source='created_by.username', read_only=True)
 
@@ -41,12 +86,33 @@ class ProjectSerializer(serializers.ModelSerializer):
 
 
 class ProjectMemberSerializer(serializers.ModelSerializer):
+    """
+    Serializes a ProjectMember — a user's membership record within a project.
+
+    Read-only computed fields
+    -------------------------
+    username  — member's username.
+    email     — member's email address.
+    full_name — member's full name (first + last via get_full_name()).
+    initials  — 1-2 character initials derived from full_name or username;
+                used for avatar display in the UI.
+    color     — deterministic hex color derived from the member's display name
+                by hashing against COLOR_PALETTE in views.py; ensures
+                consistent avatar colors across sessions.
+
+    Writable fields
+    ---------------
+    user    — FK to User.
+    project — FK to Project.
+    role    — membership role string ('owner', 'developer', 'reviewer').
+    """
+
     username = serializers.CharField(source='user.username', read_only=True)
     email = serializers.CharField(source='user.email', read_only=True)
     full_name = serializers.CharField(source='user.get_full_name', read_only=True)
     initials = serializers.SerializerMethodField()
     color = serializers.SerializerMethodField()
-    
+
     class Meta:
         model = ProjectMember
         fields = [
@@ -63,8 +129,9 @@ class ProjectMemberSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
         read_only_fields = ['id', 'joined_at', 'updated_at']
-    
+
     def get_initials(self, obj):
+        """Derive 1-2 character initials from full_name or fall back to username."""
         full_name = obj.user.get_full_name()
         if full_name:
             parts = full_name.split()
@@ -72,14 +139,39 @@ class ProjectMemberSerializer(serializers.ModelSerializer):
                 return (parts[0][0] + parts[1][0]).upper()
             return full_name[:2].upper()
         return obj.user.username[:2].upper()
-    
+
     def get_color(self, obj):
+        """Return the deterministic avatar color for this member."""
         from .views import get_color_for_value
         value = obj.user.get_full_name() or obj.user.username
         return get_color_for_value(value)
 
 
 class TaskSerializer(serializers.ModelSerializer):
+    """
+    Serializes a Task — a unit of work within a project.
+
+    Read-only computed fields
+    -------------------------
+    owner_name      — username of the assigned owner.
+    owner_full_name — full name of the assigned owner.
+    status_display  — human-readable label for the status choice.
+    priority_display — human-readable label for the priority choice.
+
+    Writable fields
+    ---------------
+    owner       — FK to User (optional; can be unassigned).
+    title       — short task title.
+    description — optional long description.
+    status      — 'todo', 'in_progress', 'in_review', or 'done'.
+    priority    — 'high', 'medium', or 'low'.
+    due_date    — optional date.
+
+    Note: 'project' is read-only; the view injects it via serializer.save(project=project).
+    The view also validates that the assigned 'owner' is a member of the project
+    before saving (see ProjectViewSet._validate_task_owner).
+    """
+
     owner_name = serializers.CharField(source='owner.username', read_only=True)
     owner_full_name = serializers.CharField(source='owner.get_full_name', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
@@ -107,6 +199,20 @@ class TaskSerializer(serializers.ModelSerializer):
 
 
 class MilestoneSerializer(serializers.ModelSerializer):
+    """
+    Serializes a Milestone — a named checkpoint with a completion percentage.
+
+    Writable fields
+    ---------------
+    title     — milestone name.
+    date      — target completion date.
+    percent   — completion percentage (0–100); validated in validate_percent.
+    tone      — UI color tone string (e.g. 'green', 'red', 'yellow').
+    completed — boolean flag indicating whether the milestone has been reached.
+
+    Note: 'project' is read-only; the view injects it via serializer.save(project=project).
+    """
+
     class Meta:
         model = Milestone
         fields = [
@@ -121,12 +227,26 @@ class MilestoneSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'project']
 
     def validate_percent(self, value):
+        """Reject percent values outside the 0–100 range."""
         if not (0 <= value <= 100):
             raise serializers.ValidationError("percent must be between 0 and 100.")
         return value
 
 
 class SprintSerializer(serializers.ModelSerializer):
+    """
+    Serializes a Sprint — a time-boxed iteration within a project.
+
+    Writable fields
+    ---------------
+    name       — sprint name (e.g. 'Sprint 1', 'Q2 Planning').
+    start_date — sprint start date.
+    end_date   — sprint end date.
+    progress   — integer 0–100 representing estimated sprint progress.
+
+    Note: 'project' is read-only; the view injects it via serializer.save(project=project).
+    """
+
     class Meta:
         model = Sprint
         fields = [
@@ -141,6 +261,19 @@ class SprintSerializer(serializers.ModelSerializer):
 
 
 class TimelineEventSerializer(serializers.ModelSerializer):
+    """
+    Serializes a TimelineEvent — a horizontal bar entry in the project timeline.
+
+    Writable fields
+    ---------------
+    label — display label for this event/phase.
+    start — left offset of the bar as a percentage or pixel value.
+    width — width of the bar as a percentage or pixel value.
+    color — CSS color string for the bar background.
+
+    Note: 'project' is read-only; the view injects it via serializer.save(project=project).
+    """
+
     class Meta:
         model = TimelineEvent
         fields = [
@@ -155,6 +288,24 @@ class TimelineEventSerializer(serializers.ModelSerializer):
 
 
 class GraphChangeSerializer(serializers.ModelSerializer):
+    """
+    Serializes a GraphChange — a recorded change to the project's architecture graph.
+
+    Used in the dashboard 'graph changes' feed to show recent activity on the
+    ERD / model graph without exposing the full canvas state.
+
+    Writable fields
+    ---------------
+    title       — short description of the change.
+    author_name — display name of the person who made the change (stored as
+                  a string snapshot, not a FK, so it is preserved if the user
+                  is deleted).
+    tone        — UI color tone string for the change indicator.
+
+    Note: 'project' is read-only; injected via serializer.save(project=project).
+          'created_at' is auto-set by the model and is also read-only.
+    """
+
     class Meta:
         model = GraphChange
         fields = [
@@ -169,6 +320,27 @@ class GraphChangeSerializer(serializers.ModelSerializer):
 
 
 class ActivitySerializer(serializers.ModelSerializer):
+    """
+    Serializes an Activity — an audit log entry recording a user action.
+
+    Read-only computed fields
+    -------------------------
+    user_name      — username of the acting user.
+    user_full_name — full name of the acting user.
+
+    Writable fields
+    ---------------
+    activity_type — short code describing the action category (e.g. 'created',
+                    'updated', 'deleted', 'commented').
+    description   — human-readable description of the action.
+    metadata      — arbitrary JSON dict with context (task_id, old_status, etc.).
+
+    Note: both 'project' and 'user' are read-only; the view injects them via
+    serializer.save(project=project, user=request.user).  This ensures that
+    activities always reference the correct project and the actually authenticated
+    user, regardless of what is submitted in the request body.
+    """
+
     user_name = serializers.CharField(source='user.username', read_only=True)
     user_full_name = serializers.CharField(source='user.get_full_name', read_only=True)
 

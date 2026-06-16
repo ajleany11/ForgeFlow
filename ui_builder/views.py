@@ -1,3 +1,24 @@
+"""
+ui_builder/views.py
+
+Views for the UI Builder app — managing pages, page components, and
+component data bindings.
+
+Three ViewSets + one overview view:
+  PageViewSet            — CRUD for pages, with nested component endpoints.
+  PageComponentViewSet   — CRUD for components, with nested binding endpoints.
+  ComponentBindingViewSet — CRUD for bindings (flat resource).
+  UIBuilderOverviewView  — lightweight stats endpoint.
+
+Security model:
+  - All views require IsAuthenticated.
+  - get_queryset() scopes by project membership (created_by or members).
+  - _check_page_access / _check_component_access raise PermissionDenied on
+    IDOR attempts during create/update.
+  - Pages with no project (project=null) are visible to all authenticated
+    users; this supports draft/unattached pages.
+"""
+
 from django.db import models as db_models, transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import permissions, status, viewsets
@@ -17,6 +38,10 @@ from .serializers import (
 
 
 def _user_page_filter(user):
+    """
+    Return a Q filter matching pages where the user is the project creator
+    or a project member.  Used to scope queryset-level access.
+    """
     return (
         db_models.Q(project__created_by=user) |
         db_models.Q(project__members__user=user)
@@ -24,6 +49,12 @@ def _user_page_filter(user):
 
 
 def _check_page_access(page, user):
+    """
+    Raise PermissionDenied if the user cannot access the given page's project.
+
+    Pages with no project (project=None) are globally accessible to any
+    authenticated user — they are unattached drafts.
+    """
     project = page.project
     if project is None:
         return
@@ -32,22 +63,65 @@ def _check_page_access(page, user):
 
 
 def _check_component_access(component, user):
+    """Raise PermissionDenied if the user cannot access the component's page."""
     _check_page_access(component.page, user)
 
 
 # ==================== PAGE ====================
 
 class PageViewSet(viewsets.ModelViewSet):
+    """
+    CRUD ViewSet for Page records, with nested component endpoints.
+
+    Standard endpoints
+    ------------------
+    GET    /api/ui-builder/pages/
+    POST   /api/ui-builder/pages/
+    GET    /api/ui-builder/pages/{id}/
+    PUT    /api/ui-builder/pages/{id}/
+    PATCH  /api/ui-builder/pages/{id}/
+    DELETE /api/ui-builder/pages/{id}/
+
+    Nested component endpoints (custom @action routes)
+    --------------------------------------------------
+    GET    /pages/{id}/components/               — list components (summary)
+    POST   /pages/{id}/components/               — add a component
+    GET    /pages/{id}/components/{cid}/         — retrieve full component + bindings
+    PUT    /pages/{id}/components/{cid}/         — full update
+    PATCH  /pages/{id}/components/{cid}/         — partial update
+    DELETE /pages/{id}/components/{cid}/         — delete
+    POST   /pages/{id}/reorder-components/       — reorder all components atomically
+
+    Serializer selection
+    --------------------
+    list action     → PageListSerializer     (omits components array)
+    all other actions → PageSerializer       (full payload with nested components)
+
+    Filters on GET /pages/
+    ----------------------
+    ?project=<id>    — filter by project ID
+    ?status=<str>    — filter by status value
+    ?slug=<str>      — filter by exact slug
+    ?name=<str>      — case-insensitive name substring search
+
+    Nested component filters (GET /pages/{id}/components/)
+    -------------------------------------------------------
+    ?component_type=<str> — filter by component type
+    ?parent=<id>          — filter by parent component ID
+    ?root_only=true       — only top-level components (parent=null)
+    """
+
     permission_classes = [permissions.IsAuthenticated]
 
     def get_serializer_class(self):
+        """Use the lightweight list serializer on list action."""
         if self.action == 'list':
             return PageListSerializer
         return PageSerializer
 
     def get_queryset(self):
+        """Return pages accessible to the current user plus unlinked (project=null) pages."""
         user = self.request.user
-        # Include pages scoped to user's projects OR pages with no project yet assigned
         qs = Page.objects.filter(
             _user_page_filter(user) | db_models.Q(project__isnull=True)
         ).distinct()
@@ -69,6 +143,7 @@ class PageViewSet(viewsets.ModelViewSet):
         return qs
 
     def perform_create(self, serializer):
+        """Validate project access before saving a new page."""
         project = serializer.validated_data.get('project')
         if project:
             user = self.request.user
@@ -77,6 +152,7 @@ class PageViewSet(viewsets.ModelViewSet):
         serializer.save()
 
     def perform_update(self, serializer):
+        """Re-validate project access on every update."""
         project = serializer.validated_data.get('project', serializer.instance.project)
         if project:
             user = self.request.user
@@ -88,6 +164,11 @@ class PageViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'post'], url_path='components')
     def components(self, request, pk=None):
+        """
+        GET  — list all components on this page (summary view, no bindings inline).
+               Supports ?component_type, ?parent, and ?root_only filters.
+        POST — create a new component on this page; 'page' is injected automatically.
+        """
         page = self.get_object()
         if request.method == 'GET':
             component_type = request.query_params.get('component_type')
@@ -101,7 +182,7 @@ class PageViewSet(viewsets.ModelViewSet):
                 qs = qs.filter(parent=None)
             serializer = PageComponentSummarySerializer(qs.order_by('order'), many=True)
             return Response(serializer.data)
-        # Inject page into the data so the required page field validates correctly
+        # Inject the page PK so the required 'page' field validates correctly.
         data = request.data.copy()
         data['page'] = page.id
         serializer = PageComponentSerializer(data=data)
@@ -113,6 +194,12 @@ class PageViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get', 'put', 'patch', 'delete'],
             url_path='components/(?P<component_pk>[^/.]+)')
     def component_detail(self, request, pk=None, component_pk=None):
+        """
+        GET    — retrieve a single component with full bindings list.
+        PUT    — fully replace the component.
+        PATCH  — partial update.
+        DELETE — delete the component and all its bindings (cascade).
+        """
         page = self.get_object()
         component = get_object_or_404(
             PageComponent.objects.prefetch_related('bindings', 'children'),
@@ -132,6 +219,19 @@ class PageViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['post'], url_path='reorder-components')
     def reorder_components(self, request, pk=None):
+        """
+        POST /pages/{id}/reorder-components/
+
+        Atomically sets the 'order' field of each component to its position
+        in the submitted list.
+
+        Body: { "order": [<component_pk>, <component_pk>, ...] }
+
+        All provided PKs must belong to this page.  Any PKs from the page
+        not included in the list retain their existing order (they are not
+        zeroed out or removed).  Uses transaction.atomic() so a partial failure
+        does not leave the page in an inconsistent state.
+        """
         page = self.get_object()
         component_ids = request.data.get('order', [])
         if not isinstance(component_ids, list) or not component_ids:
@@ -158,6 +258,41 @@ class PageViewSet(viewsets.ModelViewSet):
 # ==================== PAGE COMPONENT ====================
 
 class PageComponentViewSet(viewsets.ModelViewSet):
+    """
+    CRUD ViewSet for PageComponent records, with nested binding endpoints.
+
+    Standard endpoints
+    ------------------
+    GET    /api/ui-builder/components/
+    POST   /api/ui-builder/components/
+    GET    /api/ui-builder/components/{id}/
+    PUT    /api/ui-builder/components/{id}/
+    PATCH  /api/ui-builder/components/{id}/
+    DELETE /api/ui-builder/components/{id}/
+
+    Nested binding endpoints
+    ------------------------
+    GET    /components/{id}/bindings/           — list bindings (with ?binding_type filter)
+    POST   /components/{id}/bindings/           — add a binding ('component' injected)
+    GET    /components/{id}/bindings/{bid}/     — retrieve a single binding
+    PUT    /components/{id}/bindings/{bid}/     — full update
+    PATCH  /components/{id}/bindings/{bid}/     — partial update
+    DELETE /components/{id}/bindings/{bid}/     — delete
+
+    Serializer selection
+    --------------------
+    list action     → PageComponentSummarySerializer (counts only)
+    all other actions → PageComponentSerializer     (full payload with bindings)
+
+    Filters on GET /components/
+    ---------------------------
+    ?page=<id>             — filter by page ID
+    ?component_type=<str>  — filter by component type
+    ?parent=<id>           — filter by parent component ID
+
+    Results are ordered by 'order' ascending.
+    """
+
     permission_classes = [permissions.IsAuthenticated]
 
     def get_serializer_class(self):
@@ -166,6 +301,7 @@ class PageComponentViewSet(viewsets.ModelViewSet):
         return PageComponentSerializer
 
     def get_queryset(self):
+        """Scope to components on pages in the user's projects."""
         user = self.request.user
         qs = PageComponent.objects.filter(
             db_models.Q(page__project__created_by=user) |
@@ -186,12 +322,14 @@ class PageComponentViewSet(viewsets.ModelViewSet):
         return qs.order_by('order')
 
     def perform_create(self, serializer):
+        """Validate page access before creating a component."""
         page = serializer.validated_data.get('page')
         if page:
             _check_page_access(page, self.request.user)
         serializer.save()
 
     def perform_update(self, serializer):
+        """Re-validate page access on every update."""
         page = serializer.validated_data.get('page', serializer.instance.page)
         if page:
             _check_page_access(page, self.request.user)
@@ -201,6 +339,11 @@ class PageComponentViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=['get', 'post'], url_path='bindings')
     def bindings(self, request, pk=None):
+        """
+        GET  — list all bindings on this component.
+               Supports ?binding_type filter.
+        POST — create a binding; 'component' is injected automatically.
+        """
         component = self.get_object()
         if request.method == 'GET':
             binding_type = request.query_params.get('binding_type')
@@ -219,6 +362,12 @@ class PageComponentViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get', 'put', 'patch', 'delete'],
             url_path='bindings/(?P<binding_pk>[^/.]+)')
     def binding_detail(self, request, pk=None, binding_pk=None):
+        """
+        GET    — retrieve a single binding.
+        PUT    — fully replace (note: 'component' is immutable, see serializer).
+        PATCH  — partial update.
+        DELETE — delete the binding.
+        """
         component = self.get_object()
         binding = get_object_or_404(
             ComponentBinding.objects.select_related('component__page'),
@@ -240,6 +389,27 @@ class PageComponentViewSet(viewsets.ModelViewSet):
 # ==================== COMPONENT BINDING ====================
 
 class ComponentBindingViewSet(viewsets.ModelViewSet):
+    """
+    CRUD ViewSet for ComponentBinding records (flat resource endpoint).
+
+    Provides direct access to bindings without going through a component.
+    Most binding operations should use the nested endpoint on
+    PageComponentViewSet (/components/{id}/bindings/) because the component
+    context is already known.  This flat ViewSet is provided for bulk reads
+    and cross-component queries.
+
+    Filters on GET /bindings/
+    -------------------------
+    ?component=<id>    — filter by component ID
+    ?binding_type=<str> — filter by binding type
+    ?page=<id>         — filter by page ID (via component__page)
+
+    Security
+    --------
+    Includes project__isnull=True so bindings on unlinked pages are visible.
+    perform_create/perform_update validate component access before saving.
+    """
+
     serializer_class = ComponentBindingSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -265,12 +435,14 @@ class ComponentBindingViewSet(viewsets.ModelViewSet):
         return qs
 
     def perform_create(self, serializer):
+        """Validate component (and its page/project) access before creating."""
         component = serializer.validated_data.get('component')
         if component:
             _check_component_access(component, self.request.user)
         serializer.save()
 
     def perform_update(self, serializer):
+        """Re-validate component access on every update."""
         component = serializer.validated_data.get('component', serializer.instance.component)
         if component:
             _check_component_access(component, self.request.user)
@@ -280,6 +452,22 @@ class ComponentBindingViewSet(viewsets.ModelViewSet):
 # ==================== OVERVIEW ====================
 
 class UIBuilderOverviewView(APIView):
+    """
+    GET /api/ui-builder/
+
+    Returns a summary of the UI Builder app scoped to the requesting user's
+    projects.  Used by the frontend navigation/overview page.
+
+    Response
+    --------
+    {
+      page: "UI Builder",
+      status: "ready",
+      description: "...",
+      stats: { pages: N, components: N }
+    }
+    """
+
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
