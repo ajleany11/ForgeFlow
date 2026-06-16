@@ -68,6 +68,12 @@ class CanvasStateSerializer(serializers.ModelSerializer):
     def get_edge_count(self, obj):
         return len(obj.edges) if isinstance(obj.edges, list) else 0
 
+    def validate_name(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('Canvas name cannot be blank.')
+        return value
+
     def validate_nodes(self, value):
         if not isinstance(value, list):
             raise serializers.ValidationError("nodes must be a JSON array.")

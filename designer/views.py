@@ -73,6 +73,10 @@ class ERDDataView(APIView):
         project_id = request.query_params.get('project')
         project_slug = request.query_params.get('project_slug')
         if project_id:
+            try:
+                project_id = int(project_id)
+            except (TypeError, ValueError):
+                return None
             return get_object_or_404(user_projects, id=project_id)
         if project_slug:
             return get_object_or_404(user_projects, slug=project_slug)
@@ -99,7 +103,7 @@ class ERDDataView(APIView):
                     model_id = node.get('data', {}).get('model_id')
                     if model_id and node.get('position'):
                         saved_positions[int(model_id)] = node['position']
-            except CanvasState.DoesNotExist:
+            except (CanvasState.DoesNotExist, ValueError, TypeError):
                 pass
 
         # Build nodes — one per ModelDefinition
@@ -141,10 +145,10 @@ class ERDDataView(APIView):
                 },
             })
 
-        # Build edges — one per RelationshipDefinition
+        # Build edges — only relationships where both ends are in this project
         rel_qs = (
             RelationshipDefinition.objects
-            .filter(from_model__project=project)
+            .filter(from_model__project=project, to_model__project=project)
             .select_related('from_model', 'to_model')
         )
 
@@ -233,7 +237,16 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         project_id = self.request.data.get('project')
         if not project_id:
             raise ValidationError({'project': 'This field is required.'})
+        try:
+            project_id = int(project_id)
+        except (TypeError, ValueError):
+            raise ValidationError({'project': 'Must be a valid integer project ID.'})
         project = self._resolve_project(project_id)
+        name = serializer.validated_data.get('name', 'Untitled Canvas')
+        if CanvasState.objects.filter(project=project, name=name).exists():
+            raise ValidationError(
+                {'name': f'A canvas named "{name}" already exists for this project.'}
+            )
         serializer.save(project=project)
 
     def perform_update(self, serializer):
