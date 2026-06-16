@@ -2,7 +2,7 @@ from django.db import models as db_models, transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -13,7 +13,6 @@ from .models import (
     RouteDefinition,
 )
 from .serializers import (
-    VALID_FIELD_TYPES,
     FieldDefinitionSerializer,
     ModelDefinitionSerializer,
     RelationshipDefinitionSerializer,
@@ -328,6 +327,75 @@ class RouteDefinitionViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         project = self._resolve_project(serializer.validated_data.get('model'))
         serializer.save(project=project)
+
+    @action(detail=True, methods=['get'], url_path='endpoint-status')
+    def endpoint_status(self, request, pk=None):
+        from api_designer.models import ApiEndpoint
+
+        route = self.get_object()
+        existing = {e.method: e for e in ApiEndpoint.objects.filter(route_definition=route)}
+        expected_methods = route.normalize_methods(route.methods)
+
+        method_status = [
+            {
+                'method': method,
+                'synced': method in existing,
+                'endpoint_id': existing[method].id if method in existing else None,
+                'path': existing[method].path if method in existing else route.url_pattern,
+            }
+            for method in expected_methods
+        ]
+
+        # Endpoints whose method is no longer in the route definition
+        orphaned = [
+            {
+                'method': m,
+                'endpoint_id': existing[m].id,
+                'path': existing[m].path,
+                'note': 'Method no longer in route definition',
+            }
+            for m in set(existing.keys()) - set(expected_methods)
+        ]
+
+        synced_count = sum(1 for m in method_status if m['synced'])
+        return Response({
+            'route_id': route.id,
+            'url_pattern': route.url_pattern,
+            'is_synced': synced_count == len(method_status) and not orphaned,
+            'methods': method_status,
+            'orphaned_endpoints': orphaned,
+            'summary': {
+                'expected': len(expected_methods),
+                'synced': synced_count,
+                'missing': len(expected_methods) - synced_count,
+                'orphaned': len(orphaned),
+            },
+        })
+
+    @action(detail=True, methods=['post'], url_path='generate-endpoints')
+    def generate_endpoints(self, request, pk=None):
+        from api_designer.models import ApiEndpoint
+        from api_designer.serializers import ApiEndpointSerializer
+
+        route = self.get_object()
+        before_ids = set(ApiEndpoint.objects.filter(route_definition=route).values_list('id', flat=True))
+
+        route.sync_api_endpoints()
+
+        endpoints_qs = ApiEndpoint.objects.filter(route_definition=route)
+        after_ids = set(endpoints_qs.values_list('id', flat=True))
+
+        return Response({
+            'message': f'Synced endpoints for route "{route.url_pattern}".',
+            'route_id': route.id,
+            'url_pattern': route.url_pattern,
+            'summary': {
+                'created': len(after_ids - before_ids),
+                'updated': len(before_ids & after_ids),
+                'deleted': len(before_ids - after_ids),
+            },
+            'endpoints': ApiEndpointSerializer(endpoints_qs, many=True).data,
+        })
 
 
 class ModelsRoutingOverviewView(APIView):

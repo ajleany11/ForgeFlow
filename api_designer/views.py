@@ -83,6 +83,64 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
         _check_project_access(project, self.request.user)
         serializer.save()
 
+    @action(detail=False, methods=['post'], url_path='generate')
+    def generate(self, request):
+        from models_routing.models import RouteDefinition
+
+        user = request.user
+        project_id = request.data.get('project')
+        route_ids = request.data.get('route_ids')
+
+        if route_ids is not None and not isinstance(route_ids, list):
+            return Response(
+                {'error': '"route_ids" must be a list of route IDs.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        routes_qs = RouteDefinition.objects.filter(
+            db_models.Q(project__created_by=user) |
+            db_models.Q(project__members__user=user)
+        ).select_related('model', 'project').distinct()
+
+        if project_id:
+            routes_qs = routes_qs.filter(project_id=project_id)
+        if route_ids:
+            routes_qs = routes_qs.filter(id__in=route_ids)
+
+        total_created = total_updated = total_deleted = routes_processed = 0
+        errors = []
+
+        for route in routes_qs:
+            try:
+                before_ids = set(
+                    ApiEndpoint.objects.filter(route_definition=route).values_list('id', flat=True)
+                )
+                route.sync_api_endpoints()
+                after_ids = set(
+                    ApiEndpoint.objects.filter(route_definition=route).values_list('id', flat=True)
+                )
+                total_created += len(after_ids - before_ids)
+                total_updated += len(before_ids & after_ids)
+                total_deleted += len(before_ids - after_ids)
+                routes_processed += 1
+            except Exception as exc:
+                errors.append({
+                    'route_id': route.id,
+                    'url_pattern': route.url_pattern,
+                    'error': str(exc),
+                })
+
+        return Response({
+            'message': f'Processed {routes_processed} route(s).',
+            'routes_processed': routes_processed,
+            'summary': {
+                'created': total_created,
+                'updated': total_updated,
+                'deleted': total_deleted,
+            },
+            'errors': errors,
+        })
+
 
 # ==================== DRF CODE PREVIEW ====================
 
