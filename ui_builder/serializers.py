@@ -67,7 +67,9 @@ class ComponentBindingSerializer(serializers.ModelSerializer):
     page_id = serializers.IntegerField(source='component.page_id', read_only=True)
     page_name = serializers.CharField(source='component.page.name', read_only=True)
     # Writable so flat POST /bindings/ works; nested POST injects component id into data.
-    component = serializers.PrimaryKeyRelatedField(queryset=PageComponent.objects.all())
+    component = serializers.PrimaryKeyRelatedField(
+        queryset=PageComponent.objects.none()  # scoped to user in __init__
+    )
 
     class Meta:
         model = ComponentBinding
@@ -96,6 +98,20 @@ class ComponentBindingSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
+
+    def __init__(self, *args, **kwargs):
+        """Scope 'component' queryset to the requesting user's accessible page components."""
+        super().__init__(*args, **kwargs)
+        request = self.context.get('request')
+        if request and hasattr(request, 'user') and request.user.is_authenticated:
+            user = request.user
+            user_q = (
+                Q(page__project__created_by=user) |
+                Q(page__project__members__user=user)
+            )
+            self.fields['component'].queryset = (
+                PageComponent.objects.filter(user_q).distinct()
+            )
 
     def validate_binding_type(self, value):
         """Reject binding_type values that are not in the model's BINDING_TYPE_CHOICES."""
