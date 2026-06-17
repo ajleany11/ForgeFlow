@@ -17,6 +17,11 @@ Named URL patterns
 ------------------
   workflows_overview — GET  /api/workflows/overview/
   workflow_validate  — POST /api/workflows/validate/
+
+Workflow-instance actions (via WorkflowViewSet @action)
+-------------------------------------------------------
+  POST /api/workflows/{id}/validate/  — structural analysis of a saved workflow
+  POST /api/workflows/{id}/simulate/  — BFS execution simulation of a saved workflow
 """
 
 from django.urls import include, path
