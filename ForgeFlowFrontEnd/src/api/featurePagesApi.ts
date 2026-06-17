@@ -31,10 +31,19 @@ export type ModelDefinition = {
 
 export type RelationshipDefinition = {
   id: number;
+  from_model: number;
   from_model_name: string;
+  from_model_app_label: string;
+  to_model: number;
   to_model_name: string;
+  to_model_app_label: string;
   relationship_type: string;
+  relationship_type_display?: string;
   field_name?: string;
+  required: boolean;
+  help_text?: string;
+  created_at?: string;
+  updated_at?: string;
 };
 
 export type RouteDefinition = {
