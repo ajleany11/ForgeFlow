@@ -128,7 +128,10 @@ class ProjectMemberSerializer(serializers.ModelSerializer):
             'joined_at',
             'updated_at',
         ]
-        read_only_fields = ['id', 'joined_at', 'updated_at']
+        # 'project' is read-only: the view always injects it from the URL parameter.
+        # Leaving it writable would allow a PATCH body to reassign the member to
+        # an arbitrary project without an ownership check (IDOR).
+        read_only_fields = ['id', 'project', 'joined_at', 'updated_at']
 
     def get_initials(self, obj):
         """Derive 1-2 character initials from full_name or fall back to username."""

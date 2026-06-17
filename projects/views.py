@@ -97,14 +97,6 @@ STATUS_TONES = {
 }
 
 
-def get_initials(value: str) -> str:
-    """Return up to 2 uppercase initials from a display name string."""
-    parts = [part for part in value.split() if part]
-    if not parts:
-        return ''
-    return ''.join(part[0] for part in parts)[:2].upper()
-
-
 def get_color_for_value(value: str) -> str:
     """
     Return a deterministic hex color from COLOR_PALETTE for a given string.
@@ -207,8 +199,21 @@ class ProjectViewSet(viewsets.ModelViewSet):
         ).distinct()
 
     def perform_create(self, serializer):
-        """Inject the requesting user as project creator."""
-        serializer.save(created_by=self.request.user)
+        """
+        Inject the requesting user as project creator and auto-enroll them as an
+        'owner' ProjectMember.
+
+        This is required because get_queryset() in designer, models_routing, and
+        ui_builder filters by project__members__user — without a membership row
+        the creator would be invisible to those filters and lose access to their
+        own project's resources.
+        """
+        project = serializer.save(created_by=self.request.user)
+        ProjectMember.objects.get_or_create(
+            project=project,
+            user=self.request.user,
+            defaults={'role': 'owner'},
+        )
 
     # ==================== MEMBER ENDPOINTS ====================
 
@@ -688,7 +693,15 @@ class DashboardMetricsView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_dashboard_project(self, request):
-        """Resolve the project from ?project=<slug> or fall back to the user's first project."""
+        """
+        Resolve the project from ?project=<slug> or fall back to the user's own project.
+
+        Explicit slug takes priority.  Without a slug, prefer the most recently
+        created project owned by the requesting user before falling back to any
+        shared project — Project.Meta ordering is alphabetical by name, so
+        user_projects.first() could otherwise return a shared project with an
+        earlier name instead of the user's own.
+        """
         project_slug = request.query_params.get('project')
         user = request.user
         user_projects = Project.objects.filter(
@@ -698,7 +711,8 @@ class DashboardMetricsView(APIView):
         if project_slug:
             return get_object_or_404(user_projects, slug=project_slug)
 
-        return user_projects.first()
+        own = user_projects.filter(created_by=user).order_by('-created_at').first()
+        return own or user_projects.first()
 
     def get(self, request):
         project = self.get_dashboard_project(request)
