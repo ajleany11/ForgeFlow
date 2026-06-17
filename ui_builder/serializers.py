@@ -17,6 +17,7 @@ PageSerializer                 — a full page with nested component list.
 PageListSerializer             — lightweight list serializer that omits components.
 """
 
+from django.db.models import Q
 from rest_framework import serializers
 
 from .models import ComponentBinding, Page, PageComponent
