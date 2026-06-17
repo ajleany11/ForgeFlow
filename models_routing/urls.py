@@ -3,6 +3,7 @@ from rest_framework_nested import routers
 
 from .views import (
     FieldDefinitionViewSet,
+    FieldTypesView,
     ModelDefinitionViewSet,
     ModelsRoutingOverviewView,
     RelationshipDefinitionViewSet,
@@ -21,7 +22,8 @@ models_router.register(r'fields', FieldDefinitionViewSet, basename='model-fields
 
 urlpatterns = [
     path('', ModelsRoutingOverviewView.as_view(), name='models_routing_overview'),
+    path('field-types/', FieldTypesView.as_view(), name='field_types'),
+    path('validate/', ValidationView.as_view(), name='validate'),
     path('', include(router.urls)),
     path('', include(models_router.urls)),
-    path('validate/', ValidationView.as_view(), name='validate'),
 ]

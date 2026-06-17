@@ -66,10 +66,14 @@ class RelationshipDefinition(models.Model):
     field_name = models.CharField(max_length=200, blank=True)
     required = models.BooleanField(default=False)
     help_text = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        unique_together = ('from_model', 'to_model', 'relationship_type')
         verbose_name = 'relationship definition'
         verbose_name_plural = 'relationship definitions'
+        ordering = ['from_model', 'relationship_type']
 
     def __str__(self):
         return f"{self.from_model} -> {self.to_model} ({self.relationship_type})"
@@ -93,6 +97,8 @@ class RouteDefinition(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        unique_together = ('model', 'url_pattern')
+        ordering = ['model', 'url_pattern']
         verbose_name = 'route definition'
         verbose_name_plural = 'route definitions'
 
@@ -113,11 +119,8 @@ class RouteDefinition(models.Model):
         self.sync_api_endpoints(previous_path=previous_path, previous_methods=previous_methods)
 
     def delete(self, *args, **kwargs):
-        route_pk = self.pk
         self.remove_api_endpoints()
-        result = super().delete(*args, **kwargs)
-        self.pk = route_pk
-        return result
+        super().delete(*args, **kwargs)
 
     def normalize_methods(self, methods):
         return [m.strip().upper() for m in (methods or []) if isinstance(m, str) and m.strip()]
@@ -145,6 +148,7 @@ class RouteDefinition(models.Model):
                 endpoint.name = f"{self.model.name} {method}"
                 endpoint.path = self.url_pattern
                 endpoint.description = self.description
+                endpoint.project = self.project
                 endpoint.save()
             else:
                 ApiEndpoint.objects.create(
@@ -153,7 +157,7 @@ class RouteDefinition(models.Model):
                     method=method,
                     description=self.description,
                     route_definition=self,
-                    project=self.project or self.model.project,
+                    project=self.project,
                 )
 
         # Remove any endpoints that no longer belong to this route.

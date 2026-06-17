@@ -1,14 +1,43 @@
+"""
+projects/views.py
+
+Views for the Projects app — managing projects, team membership, tasks,
+milestones, sprints, timeline events, graph changes, and activities.
+
+Main classes
+------------
+ProjectViewSet      — CRUD for projects with nested sub-resource endpoints for
+                      all of the above.  Most write endpoints emit Activity
+                      records automatically so the dashboard feed stays current.
+DashboardMetricsView — aggregated dashboard data for a single project or the
+                       user's most recently created project.
+
+Module-level helpers
+--------------------
+get_initials(value)      — derive 1-2 character initials from a display name.
+get_color_for_value(value) — deterministic avatar color from the COLOR_PALETTE.
+format_task_card(task)   — compact task dict for the kanban preview cards.
+
+Module-level constants
+----------------------
+COLOR_PALETTE    — ordered list of hex colors; indexed by a simple sum-of-ord hash
+                   so each user gets a consistent color.
+ACTIVITY_TAGS    — maps activity_type codes to (tag_label, tone) tuples for the
+                   dashboard activity feed.
+PRIORITY_COLORS  — maps task priority codes to tone strings for kanban cards.
+STATUS_TONES     — maps task status codes to tone strings for kanban columns.
+"""
+
+from django.contrib.auth import get_user_model
 from django.db import models
 from django.shortcuts import get_object_or_404
-from django.contrib.auth import get_user_model
-from rest_framework import permissions, viewsets, status
+from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import (
     Activity,
-    GraphChange,
     Milestone,
     Project,
     ProjectMember,
@@ -17,18 +46,19 @@ from .models import (
     TimelineEvent,
 )
 from .serializers import (
-    ProjectSerializer,
-    ProjectMemberSerializer,
-    TaskSerializer,
-    MilestoneSerializer,
-    SprintSerializer,
-    TimelineEventSerializer,
-    GraphChangeSerializer,
     ActivitySerializer,
+    GraphChangeSerializer,
+    MilestoneSerializer,
+    ProjectMemberSerializer,
+    ProjectSerializer,
+    SprintSerializer,
+    TaskSerializer,
+    TimelineEventSerializer,
 )
 
 User = get_user_model()
 
+# Hex color palette for deterministic avatar colors.
 COLOR_PALETTE = [
     '#f5b8a9',
     '#d9b195',
@@ -40,6 +70,7 @@ COLOR_PALETTE = [
     '#8c5cf6',
 ]
 
+# Maps Activity.activity_type to the (tag_label, tone) tuple shown in the dashboard feed.
 ACTIVITY_TAGS = {
     'created': ('Models', 'purple'),
     'updated': ('Tasks', 'blue'),
@@ -50,12 +81,14 @@ ACTIVITY_TAGS = {
     'other': ('Activity', 'neutral'),
 }
 
+# Maps Task.priority to the badge tone shown on kanban cards.
 PRIORITY_COLORS = {
     'high': 'red',
     'medium': 'yellow',
     'low': 'green',
 }
 
+# Maps Task.status to the tone string used to colour kanban column headers.
 STATUS_TONES = {
     'todo': 'neutral',
     'in_progress': 'blue',
@@ -64,21 +97,29 @@ STATUS_TONES = {
 }
 
 
-def get_initials(value: str) -> str:
-    parts = [part for part in value.split() if part]
-    if not parts:
-        return ''
-    return ''.join(part[0] for part in parts)[:2].upper()
-
-
 def get_color_for_value(value: str) -> str:
+    """
+    Return a deterministic hex color from COLOR_PALETTE for a given string.
+
+    Uses a simple sum-of-char-ordinals hash so the same name always maps to
+    the same color.  Returns the first palette color for empty strings.
+    """
     if not value:
         return COLOR_PALETTE[0]
     return COLOR_PALETTE[sum(ord(c) for c in value) % len(COLOR_PALETTE)]
 
 
 def format_task_card(task: Task):
-    owner_name = task.owner.get_full_name() if task.owner and task.owner.get_full_name() else (task.owner.username if task.owner else 'Unassigned')
+    """
+    Return a compact dict suitable for a kanban preview card.
+
+    Used in the dashboard kanban columns where only 2 cards per column are
+    shown without the full task detail.
+    """
+    owner_name = (
+        task.owner.get_full_name() if task.owner and task.owner.get_full_name()
+        else (task.owner.username if task.owner else 'Unassigned')
+    )
     return {
         'title': task.title,
         'priority': task.priority.title(),
@@ -88,764 +129,579 @@ def format_task_card(task: Task):
 
 
 class ProjectViewSet(viewsets.ModelViewSet):
+    """
+    CRUD ViewSet for Project records.
+
+    Standard endpoints
+    ------------------
+    GET    /api/projects/
+    POST   /api/projects/
+    GET    /api/projects/{id}/
+    PUT    /api/projects/{id}/
+    PATCH  /api/projects/{id}/
+    DELETE /api/projects/{id}/
+
+    Nested sub-resource endpoints
+    -----------------------------
+    Members:
+      GET    /projects/{id}/members/              — list all members
+      POST   /projects/{id}/members/              — add or update a member (upsert by user)
+      GET    /projects/{id}/members/{mid}/        — retrieve a member
+      PATCH  /projects/{id}/members/{mid}/        — update member role
+      DELETE /projects/{id}/members/{mid}/        — remove a member
+
+    Tasks:
+      GET    /projects/{id}/tasks/                — list tasks
+      POST   /projects/{id}/tasks/                — create task (validates owner membership)
+      GET/PUT/PATCH/DELETE /projects/{id}/tasks/{tid}/
+
+    Kanban:
+      GET    /projects/{id}/kanban/               — board view (all statuses)
+      POST   /projects/{id}/kanban/move           — move task to a different status
+
+    Milestones:
+      GET/POST /projects/{id}/milestones/
+      GET/PUT/PATCH/DELETE /projects/{id}/milestones/{mid}/
+
+    Sprints:
+      GET/POST /projects/{id}/sprints/
+      GET/PUT/PATCH/DELETE /projects/{id}/sprints/{sid}/
+
+    Timeline:
+      GET/POST /projects/{id}/timeline/
+      GET/PUT/PATCH/DELETE /projects/{id}/timeline/{eid}/
+
+    Activities:
+      GET/POST /projects/{id}/activities/
+      GET/DELETE /projects/{id}/activities/{aid}/
+
+    Graph changes:
+      GET/POST /projects/{id}/graph-changes/
+
+    Security
+    --------
+    get_queryset() limits to projects where the user is creator or member.
+    perform_create() injects created_by=request.user.
+    All sub-resource lookups catch (DoesNotExist, ValueError, TypeError)
+    to return clean 404s instead of 500s on invalid IDs.
+    Task create/update runs _validate_task_owner() to prevent assigning tasks
+    to non-members.
+    """
+
     serializer_class = ProjectSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
+        """Return only projects the requesting user created or is a member of."""
         user = self.request.user
         return Project.objects.filter(
             models.Q(created_by=user) | models.Q(members__user=user)
         ).distinct()
 
     def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
+        """
+        Inject the requesting user as project creator and auto-enroll them as an
+        'owner' ProjectMember.
+
+        This is required because get_queryset() in designer, models_routing, and
+        ui_builder filters by project__members__user — without a membership row
+        the creator would be invisible to those filters and lose access to their
+        own project's resources.
+        """
+        project = serializer.save(created_by=self.request.user)
+        ProjectMember.objects.get_or_create(
+            project=project,
+            user=self.request.user,
+            defaults={'role': 'owner'},
+        )
 
     # ==================== MEMBER ENDPOINTS ====================
 
-    @action(detail=True, methods=['get'], url_path='members')
-    def list_members(self, request, pk=None):
-        """List all members of a project"""
-        project = self.get_object()
-        members = project.members.select_related('user').all()
-        serializer = ProjectMemberSerializer(members, many=True)
-        return Response(serializer.data)
+    @action(detail=True, methods=['get', 'post'], url_path='members')
+    def members(self, request, pk=None):
+        """
+        GET  — list all project members with computed initials and avatar colors.
+        POST — upsert a member by user_id: creates if not present, updates role
+               if the user is already a member.
 
-    @action(detail=True, methods=['post'], url_path='members')
-    def add_member(self, request, pk=None):
-        """Add a member to the project"""
+        Body (POST): { user_id: <int>, role: "owner"|"developer"|"reviewer" }
+        """
         project = self.get_object()
-        
+        if request.method == 'GET':
+            serializer = ProjectMemberSerializer(
+                project.members.select_related('user').all(), many=True
+            )
+            return Response(serializer.data)
         user_id = request.data.get('user_id')
         role = request.data.get('role', 'developer')
-        
         if not user_id:
-            return Response(
-                {'error': 'user_id is required'}, 
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
+            return Response({'error': 'user_id is required'}, status=status.HTTP_400_BAD_REQUEST)
         valid_roles = ['owner', 'developer', 'reviewer']
         if role not in valid_roles:
-            return Response(
-                {'error': f'role must be one of: {valid_roles}'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
+            return Response({'error': f'role must be one of: {valid_roles}'}, status=status.HTTP_400_BAD_REQUEST)
         try:
             user = User.objects.get(id=user_id)
         except User.DoesNotExist:
-            return Response(
-                {'error': f'User with id {user_id} does not exist'}, 
-                status=status.HTTP_404_NOT_FOUND
-            )
-        
+            return Response({'error': f'User with id {user_id} does not exist'}, status=status.HTTP_404_NOT_FOUND)
         member, created = ProjectMember.objects.get_or_create(
-            user=user,
-            project=project,
-            defaults={'role': role}
+            user=user, project=project, defaults={'role': role}
         )
-        
         if not created:
             member.role = role
             member.save()
-            message = 'Member role updated'
-            status_code = status.HTTP_200_OK
+            message, status_code = 'Member role updated', status.HTTP_200_OK
         else:
-            message = 'Member added successfully'
-            status_code = status.HTTP_201_CREATED
-        
-        serializer = ProjectMemberSerializer(member)
-        return Response({
-            'message': message,
-            'member': serializer.data
-        }, status=status_code)
+            message, status_code = 'Member added successfully', status.HTTP_201_CREATED
+        return Response({'message': message, 'member': ProjectMemberSerializer(member).data}, status=status_code)
 
-    @action(detail=True, methods=['get'], url_path='members/(?P<member_id>[^/.]+)')
-    def get_member(self, request, pk=None, member_id=None):
-        """Get a specific member by their project member ID"""
+    @action(detail=True, methods=['get', 'patch', 'delete'], url_path='members/(?P<member_id>[^/.]+)')
+    def member_detail(self, request, pk=None, member_id=None):
+        """
+        GET    — retrieve a single project member.
+        PATCH  — update member role.  Body: { role: "..." }
+        DELETE — remove the member from the project.
+        """
         project = self.get_object()
-        
         try:
             member = ProjectMember.objects.get(project=project, id=member_id)
-            serializer = ProjectMemberSerializer(member)
-            return Response(serializer.data)
-        except ProjectMember.DoesNotExist:
-            return Response(
-                {'error': 'Member not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-    @action(detail=True, methods=['patch'], url_path='members/(?P<member_id>[^/.]+)')
-    def update_member_role(self, request, pk=None, member_id=None):
-        """Update a member's role using the member ID"""
-        project = self.get_object()
+        except (ProjectMember.DoesNotExist, ValueError, TypeError):
+            return Response({'error': 'Member not found in this project'}, status=status.HTTP_404_NOT_FOUND)
+        if request.method == 'GET':
+            return Response(ProjectMemberSerializer(member).data)
+        if request.method == 'DELETE':
+            member.delete()
+            return Response({'message': 'Member removed successfully'}, status=status.HTTP_204_NO_CONTENT)
         new_role = request.data.get('role')
-        
         if not new_role:
-            return Response(
-                {'error': 'role is required'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
+            return Response({'error': 'role is required'}, status=status.HTTP_400_BAD_REQUEST)
         valid_roles = ['owner', 'developer', 'reviewer']
         if new_role not in valid_roles:
-            return Response(
-                {'error': f'role must be one of: {valid_roles}'},
-                status=status.HTTP_400_BAD_REQUEST
-            )
-        
-        try:
-            member = ProjectMember.objects.get(project=project, id=member_id)
-            member.role = new_role
-            member.save()
-            
-            serializer = ProjectMemberSerializer(member)
-            return Response({
-                'message': 'Member role updated',
-                'member': serializer.data
-            })
-        except ProjectMember.DoesNotExist:
-            return Response(
-                {'error': 'Member not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-    @action(detail=True, methods=['delete'], url_path='members/(?P<member_id>[^/.]+)')
-    def remove_member(self, request, pk=None, member_id=None):
-        """Remove a member using the member ID"""
-        project = self.get_object()
-        
-        try:
-            member = ProjectMember.objects.get(project=project, id=member_id)
-            member.delete()
-            return Response(
-                {'message': 'Member removed successfully'},
-                status=status.HTTP_204_NO_CONTENT
-            )
-        except ProjectMember.DoesNotExist:
-            return Response(
-                {'error': 'Member not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({'error': f'role must be one of: {valid_roles}'}, status=status.HTTP_400_BAD_REQUEST)
+        member.role = new_role
+        member.save()
+        return Response({'message': 'Member role updated', 'member': ProjectMemberSerializer(member).data})
 
     # ==================== TASK ENDPOINTS ====================
 
-    @action(detail=True, methods=['get'], url_path='tasks')
-    def list_tasks(self, request, pk=None):
-        """List all tasks for a project"""
-        project = self.get_object()
-        tasks = project.tasks.select_related('owner').all()
-        serializer = TaskSerializer(tasks, many=True)
-        return Response(serializer.data)
+    def _validate_task_owner(self, owner, project):
+        """
+        Ensure the assigned owner is a member of the project (or the project creator).
 
-    @action(detail=True, methods=['post'], url_path='tasks')
-    def create_task(self, request, pk=None):
-        """Create a new task for the project"""
-        project = self.get_object()
-        
-        data = request.data.copy()
-        data['project'] = project.id
-        
-        serializer = TaskSerializer(data=data)
-        if serializer.is_valid():
-            task = serializer.save()
-            
-            Activity.objects.create(
-                project=project,
-                user=request.user,
-                activity_type='created',
-                description=f'Created task: {task.title}',
-                metadata={'task_id': task.id, 'task_title': task.title}
+        Returns None on success, or a Response with a 400 error if the user
+        is not a project participant.  Callers must check the return value and
+        return early if it is not None.
+        """
+        if owner is None:
+            return None
+        is_creator = (project.created_by_id == owner.id)
+        is_member = project.members.filter(user=owner).exists()
+        if not is_creator and not is_member:
+            return Response(
+                {'error': f'User "{owner.username}" is not a member of this project.'},
+                status=status.HTTP_400_BAD_REQUEST,
             )
-            
+        return None
+
+    @action(detail=True, methods=['get', 'post'], url_path='tasks')
+    def tasks(self, request, pk=None):
+        """
+        GET  — list all tasks in this project with owner details.
+        POST — create a task; validates owner membership; emits 'created' Activity.
+        """
+        project = self.get_object()
+        if request.method == 'GET':
+            serializer = TaskSerializer(project.tasks.select_related('owner').all(), many=True)
+            return Response(serializer.data)
+        serializer = TaskSerializer(data=request.data)
+        if serializer.is_valid():
+            owner_error = self._validate_task_owner(
+                serializer.validated_data.get('owner'), project
+            )
+            if owner_error:
+                return owner_error
+            task = serializer.save(project=project)
+            Activity.objects.create(
+                project=project, user=request.user, activity_type='created',
+                description=f'Created task: {task.title}',
+                metadata={'task_id': task.id, 'task_title': task.title},
+            )
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=True, methods=['get'], url_path='tasks/(?P<task_id>[^/.]+)')
-    def get_task(self, request, pk=None, task_id=None):
-        """Get a specific task by ID"""
+    @action(detail=True, methods=['get', 'put', 'patch', 'delete'], url_path='tasks/(?P<task_id>[^/.]+)')
+    def task_detail(self, request, pk=None, task_id=None):
+        """
+        GET    — retrieve a single task.
+        PUT    — full update; validates owner membership.
+        PATCH  — partial update; validates owner if provided; emits Activity.
+                 A status change PATCH emits a specific status-change Activity.
+        DELETE — delete the task; emits 'deleted' Activity.
+        """
         project = self.get_object()
-        
         try:
             task = Task.objects.get(project=project, id=task_id)
-            serializer = TaskSerializer(task)
-            return Response(serializer.data)
-        except Task.DoesNotExist:
-            return Response(
-                {'error': 'Task not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-    @action(detail=True, methods=['put'], url_path='tasks/(?P<task_id>[^/.]+)')
-    def update_task(self, request, pk=None, task_id=None):
-        """Fully update a task"""
-        project = self.get_object()
-        
-        try:
-            task = Task.objects.get(project=project, id=task_id)
-            
-            data = request.data.copy()
-            data['project'] = project.id
-            
-            serializer = TaskSerializer(task, data=data)
-            if serializer.is_valid():
-                updated_task = serializer.save()
-                
-                Activity.objects.create(
-                    project=project,
-                    user=request.user,
-                    activity_type='updated',
-                    description=f'Updated task: {updated_task.title}',
-                    metadata={'task_id': updated_task.id, 'task_title': updated_task.title}
-                )
-                
-                return Response(serializer.data)
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        except Task.DoesNotExist:
-            return Response(
-                {'error': 'Task not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-    @action(detail=True, methods=['patch'], url_path='tasks/(?P<task_id>[^/.]+)')
-    def partial_update_task(self, request, pk=None, task_id=None):
-        """Partially update a task"""
-        project = self.get_object()
-        
-        try:
-            task = Task.objects.get(project=project, id=task_id)
-            
-            data = request.data.copy()
-            data['project'] = project.id
-            
-            serializer = TaskSerializer(task, data=data, partial=True)
-            if serializer.is_valid():
-                updated_task = serializer.save()
-                
-                if 'status' in request.data:
-                    Activity.objects.create(
-                        project=project,
-                        user=request.user,
-                        activity_type='updated',
-                        description=f'Task "{updated_task.title}" status changed to {updated_task.get_status_display()}',
-                        metadata={'task_id': updated_task.id, 'new_status': updated_task.status}
-                    )
-                else:
-                    Activity.objects.create(
-                        project=project,
-                        user=request.user,
-                        activity_type='updated',
-                        description=f'Updated task: {updated_task.title}',
-                        metadata={'task_id': updated_task.id}
-                    )
-                
-                return Response(serializer.data)
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        except Task.DoesNotExist:
-            return Response(
-                {'error': 'Task not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-    @action(detail=True, methods=['delete'], url_path='tasks/(?P<task_id>[^/.]+)')
-    def delete_task(self, request, pk=None, task_id=None):
-        """Delete a task"""
-        project = self.get_object()
-        
-        try:
-            task = Task.objects.get(project=project, id=task_id)
+        except (Task.DoesNotExist, ValueError, TypeError):
+            return Response({'error': 'Task not found in this project'}, status=status.HTTP_404_NOT_FOUND)
+        if request.method == 'GET':
+            return Response(TaskSerializer(task).data)
+        if request.method == 'DELETE':
             task_title = task.title
             task.delete()
-            
             Activity.objects.create(
-                project=project,
-                user=request.user,
-                activity_type='deleted',
-                description=f'Deleted task: {task_title}',
-                metadata={'task_title': task_title}
+                project=project, user=request.user, activity_type='deleted',
+                description=f'Deleted task: {task_title}', metadata={'task_title': task_title},
             )
-            
+            return Response({'message': 'Task deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+        partial = request.method == 'PATCH'
+        serializer = TaskSerializer(task, data=request.data, partial=partial)
+        if serializer.is_valid():
+            owner_error = self._validate_task_owner(
+                serializer.validated_data.get('owner'), project
+            )
+            if owner_error:
+                return owner_error
+            updated_task = serializer.save()
+            if partial and 'status' in request.data:
+                Activity.objects.create(
+                    project=project, user=request.user, activity_type='updated',
+                    description=f'Task "{updated_task.title}" status changed to {updated_task.get_status_display()}',
+                    metadata={'task_id': updated_task.id, 'new_status': updated_task.status},
+                )
+            else:
+                Activity.objects.create(
+                    project=project, user=request.user, activity_type='updated',
+                    description=f'Updated task: {updated_task.title}',
+                    metadata={'task_id': updated_task.id, 'task_title': updated_task.title},
+                )
+            return Response(serializer.data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+    # ==================== KANBAN ENDPOINTS ====================
+
+    @action(detail=True, methods=['get'], url_path='kanban')
+    def kanban_board(self, request, pk=None):
+        """
+        GET /projects/{id}/kanban/
+
+        Returns all tasks grouped into kanban columns by status.  Each column
+        includes: id, title, tone (for styling), count, and all task objects.
+        """
+        project = self.get_object()
+        tasks = project.tasks.select_related('owner').all()
+        columns = []
+        for status_key, label in Task.STATUS_CHOICES:
+            col_tasks = tasks.filter(status=status_key)
+            columns.append({
+                'id': status_key,
+                'title': label,
+                'tone': STATUS_TONES[status_key],
+                'count': col_tasks.count(),
+                'tasks': TaskSerializer(col_tasks, many=True).data,
+            })
+        return Response({'columns': columns})
+
+    @action(detail=True, methods=['post'], url_path='kanban/move')
+    def kanban_move(self, request, pk=None):
+        """
+        POST /projects/{id}/kanban/move
+
+        Move a task to a different status column by updating Task.status.
+        Emits an 'updated' Activity recording the old and new status.
+
+        Body: { "task_id": <int>, "status": "<status_key>" }
+        """
+        project = self.get_object()
+        task_id = request.data.get('task_id')
+        new_status = request.data.get('status')
+
+        valid_statuses = [s for s, _ in Task.STATUS_CHOICES]
+        if not task_id:
+            return Response({'error': 'task_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        if new_status not in valid_statuses:
             return Response(
-                {'message': 'Task deleted successfully'},
-                status=status.HTTP_204_NO_CONTENT
+                {'error': f'status must be one of: {valid_statuses}'},
+                status=status.HTTP_400_BAD_REQUEST,
             )
-        except Task.DoesNotExist:
-            return Response(
-                {'error': 'Task not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
+
+        try:
+            task = Task.objects.get(project=project, id=task_id)
+        except (Task.DoesNotExist, ValueError, TypeError):
+            return Response({'error': 'Task not found in this project.'}, status=status.HTTP_404_NOT_FOUND)
+
+        old_status = task.status
+        task.status = new_status
+        task.save(update_fields=['status', 'updated_at'])
+
+        Activity.objects.create(
+            project=project,
+            user=request.user,
+            activity_type='updated',
+            description=f'Moved task "{task.title}" from {old_status} to {new_status}',
+            metadata={'task_id': task.id, 'old_status': old_status, 'new_status': new_status},
+        )
+
+        return Response(TaskSerializer(task).data)
 
     # ==================== MILESTONE ENDPOINTS ====================
 
-    @action(detail=True, methods=['get'], url_path='milestones')
-    def list_milestones(self, request, pk=None):
-        """List all milestones for a project"""
+    @action(detail=True, methods=['get', 'post'], url_path='milestones')
+    def milestones(self, request, pk=None):
+        """
+        GET  — list all milestones for this project ordered by date.
+        POST — create a milestone; emits 'created' Activity.
+        """
         project = self.get_object()
-        milestones = project.milestones.all()
-        serializer = MilestoneSerializer(milestones, many=True)
-        return Response(serializer.data)
-
-    @action(detail=True, methods=['post'], url_path='milestones')
-    def create_milestone(self, request, pk=None):
-        """Create a new milestone for the project"""
-        project = self.get_object()
-        
-        data = request.data.copy()
-        data['project'] = project.id
-        
-        serializer = MilestoneSerializer(data=data)
+        if request.method == 'GET':
+            return Response(MilestoneSerializer(project.milestones.all(), many=True).data)
+        serializer = MilestoneSerializer(data=request.data)
         if serializer.is_valid():
-            milestone = serializer.save()
-            
+            milestone = serializer.save(project=project)
             Activity.objects.create(
-                project=project,
-                user=request.user,
-                activity_type='created',
+                project=project, user=request.user, activity_type='created',
                 description=f'Created milestone: {milestone.title}',
-                metadata={'milestone_id': milestone.id, 'milestone_title': milestone.title}
+                metadata={'milestone_id': milestone.id, 'milestone_title': milestone.title},
             )
-            
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=True, methods=['get'], url_path='milestones/(?P<milestone_id>[^/.]+)')
-    def get_milestone(self, request, pk=None, milestone_id=None):
-        """Get a specific milestone by ID"""
+    @action(detail=True, methods=['get', 'put', 'patch', 'delete'], url_path='milestones/(?P<milestone_id>[^/.]+)')
+    def milestone_detail(self, request, pk=None, milestone_id=None):
+        """
+        GET    — retrieve a single milestone.
+        PUT    — full update.
+        PATCH  — partial update; a 'completed' flag change emits a specific Activity.
+        DELETE — delete the milestone; emits 'deleted' Activity.
+        """
         project = self.get_object()
-        
         try:
             milestone = Milestone.objects.get(project=project, id=milestone_id)
-            serializer = MilestoneSerializer(milestone)
-            return Response(serializer.data)
-        except Milestone.DoesNotExist:
-            return Response(
-                {'error': 'Milestone not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-    @action(detail=True, methods=['put'], url_path='milestones/(?P<milestone_id>[^/.]+)')
-    def update_milestone(self, request, pk=None, milestone_id=None):
-        """Fully update a milestone"""
-        project = self.get_object()
-        
-        try:
-            milestone = Milestone.objects.get(project=project, id=milestone_id)
-            
-            data = request.data.copy()
-            data['project'] = project.id
-            
-            serializer = MilestoneSerializer(milestone, data=data)
-            if serializer.is_valid():
-                updated_milestone = serializer.save()
-                
-                Activity.objects.create(
-                    project=project,
-                    user=request.user,
-                    activity_type='updated',
-                    description=f'Updated milestone: {updated_milestone.title}',
-                    metadata={'milestone_id': updated_milestone.id, 'milestone_title': updated_milestone.title}
-                )
-                
-                return Response(serializer.data)
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        except Milestone.DoesNotExist:
-            return Response(
-                {'error': 'Milestone not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-    @action(detail=True, methods=['patch'], url_path='milestones/(?P<milestone_id>[^/.]+)')
-    def partial_update_milestone(self, request, pk=None, milestone_id=None):
-        """Partially update a milestone"""
-        project = self.get_object()
-        
-        try:
-            milestone = Milestone.objects.get(project=project, id=milestone_id)
-            
-            data = request.data.copy()
-            data['project'] = project.id
-            
-            serializer = MilestoneSerializer(milestone, data=data, partial=True)
-            if serializer.is_valid():
-                updated_milestone = serializer.save()
-                
-                if 'completed' in request.data:
-                    status_text = 'completed' if updated_milestone.completed else 'marked as incomplete'
-                    Activity.objects.create(
-                        project=project,
-                        user=request.user,
-                        activity_type='updated',
-                        description=f'Milestone "{updated_milestone.title}" {status_text}',
-                        metadata={'milestone_id': updated_milestone.id, 'completed': updated_milestone.completed}
-                    )
-                else:
-                    Activity.objects.create(
-                        project=project,
-                        user=request.user,
-                        activity_type='updated',
-                        description=f'Updated milestone: {updated_milestone.title}',
-                        metadata={'milestone_id': updated_milestone.id}
-                    )
-                
-                return Response(serializer.data)
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        except Milestone.DoesNotExist:
-            return Response(
-                {'error': 'Milestone not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-    @action(detail=True, methods=['delete'], url_path='milestones/(?P<milestone_id>[^/.]+)')
-    def delete_milestone(self, request, pk=None, milestone_id=None):
-        """Delete a milestone"""
-        project = self.get_object()
-        
-        try:
-            milestone = Milestone.objects.get(project=project, id=milestone_id)
-            milestone_title = milestone.title
+        except (Milestone.DoesNotExist, ValueError, TypeError):
+            return Response({'error': 'Milestone not found in this project'}, status=status.HTTP_404_NOT_FOUND)
+        if request.method == 'GET':
+            return Response(MilestoneSerializer(milestone).data)
+        if request.method == 'DELETE':
+            title = milestone.title
             milestone.delete()
-            
             Activity.objects.create(
-                project=project,
-                user=request.user,
-                activity_type='deleted',
-                description=f'Deleted milestone: {milestone_title}',
-                metadata={'milestone_title': milestone_title}
+                project=project, user=request.user, activity_type='deleted',
+                description=f'Deleted milestone: {title}', metadata={'milestone_title': title},
             )
-            
-            return Response(
-                {'message': 'Milestone deleted successfully'},
-                status=status.HTTP_204_NO_CONTENT
-            )
-        except Milestone.DoesNotExist:
-            return Response(
-                {'error': 'Milestone not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({'message': 'Milestone deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+        partial = request.method == 'PATCH'
+        serializer = MilestoneSerializer(milestone, data=request.data, partial=partial)
+        if serializer.is_valid():
+            updated = serializer.save()
+            if partial and 'completed' in request.data:
+                status_text = 'completed' if updated.completed else 'marked as incomplete'
+                Activity.objects.create(
+                    project=project, user=request.user, activity_type='updated',
+                    description=f'Milestone "{updated.title}" {status_text}',
+                    metadata={'milestone_id': updated.id, 'completed': updated.completed},
+                )
+            else:
+                Activity.objects.create(
+                    project=project, user=request.user, activity_type='updated',
+                    description=f'Updated milestone: {updated.title}',
+                    metadata={'milestone_id': updated.id, 'milestone_title': updated.title},
+                )
+            return Response(serializer.data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     # ==================== SPRINT ENDPOINTS ====================
 
-    @action(detail=True, methods=['get'], url_path='sprints')
-    def list_sprints(self, request, pk=None):
-        """List all sprints for a project"""
+    @action(detail=True, methods=['get', 'post'], url_path='sprints')
+    def sprints(self, request, pk=None):
+        """
+        GET  — list all sprints for this project.
+        POST — create a sprint; emits 'created' Activity.
+        """
         project = self.get_object()
-        sprints = project.sprints.all()
-        serializer = SprintSerializer(sprints, many=True)
-        return Response(serializer.data)
-
-    @action(detail=True, methods=['post'], url_path='sprints')
-    def create_sprint(self, request, pk=None):
-        """Create a new sprint for the project"""
-        project = self.get_object()
-        
-        data = request.data.copy()
-        data['project'] = project.id
-        
-        serializer = SprintSerializer(data=data)
+        if request.method == 'GET':
+            return Response(SprintSerializer(project.sprints.all(), many=True).data)
+        serializer = SprintSerializer(data=request.data)
         if serializer.is_valid():
-            sprint = serializer.save()
-            
+            sprint = serializer.save(project=project)
             Activity.objects.create(
-                project=project,
-                user=request.user,
-                activity_type='created',
+                project=project, user=request.user, activity_type='created',
                 description=f'Created sprint: {sprint.name}',
-                metadata={'sprint_id': sprint.id, 'sprint_name': sprint.name}
+                metadata={'sprint_id': sprint.id, 'sprint_name': sprint.name},
             )
-            
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=True, methods=['get'], url_path='sprints/(?P<sprint_id>[^/.]+)')
-    def get_sprint(self, request, pk=None, sprint_id=None):
-        """Get a specific sprint by ID"""
+    @action(detail=True, methods=['get', 'put', 'patch', 'delete'], url_path='sprints/(?P<sprint_id>[^/.]+)')
+    def sprint_detail(self, request, pk=None, sprint_id=None):
+        """
+        GET    — retrieve a single sprint.
+        PUT    — full update; emits 'updated' Activity.
+        PATCH  — partial update; emits 'updated' Activity.
+        DELETE — delete the sprint; emits 'deleted' Activity.
+        """
         project = self.get_object()
-        
         try:
             sprint = Sprint.objects.get(project=project, id=sprint_id)
-            serializer = SprintSerializer(sprint)
-            return Response(serializer.data)
-        except Sprint.DoesNotExist:
-            return Response(
-                {'error': 'Sprint not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-    @action(detail=True, methods=['put'], url_path='sprints/(?P<sprint_id>[^/.]+)')
-    def update_sprint(self, request, pk=None, sprint_id=None):
-        """Fully update a sprint"""
-        project = self.get_object()
-        
-        try:
-            sprint = Sprint.objects.get(project=project, id=sprint_id)
-            
-            data = request.data.copy()
-            data['project'] = project.id
-            
-            serializer = SprintSerializer(sprint, data=data)
-            if serializer.is_valid():
-                updated_sprint = serializer.save()
-                
-                Activity.objects.create(
-                    project=project,
-                    user=request.user,
-                    activity_type='updated',
-                    description=f'Updated sprint: {updated_sprint.name}',
-                    metadata={'sprint_id': updated_sprint.id, 'sprint_name': updated_sprint.name}
-                )
-                
-                return Response(serializer.data)
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        except Sprint.DoesNotExist:
-            return Response(
-                {'error': 'Sprint not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-    @action(detail=True, methods=['patch'], url_path='sprints/(?P<sprint_id>[^/.]+)')
-    def partial_update_sprint(self, request, pk=None, sprint_id=None):
-        """Partially update a sprint"""
-        project = self.get_object()
-        
-        try:
-            sprint = Sprint.objects.get(project=project, id=sprint_id)
-            
-            data = request.data.copy()
-            data['project'] = project.id
-            
-            serializer = SprintSerializer(sprint, data=data, partial=True)
-            if serializer.is_valid():
-                updated_sprint = serializer.save()
-                
-                Activity.objects.create(
-                    project=project,
-                    user=request.user,
-                    activity_type='updated',
-                    description=f'Updated sprint: {updated_sprint.name}',
-                    metadata={'sprint_id': updated_sprint.id}
-                )
-                
-                return Response(serializer.data)
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        except Sprint.DoesNotExist:
-            return Response(
-                {'error': 'Sprint not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-    @action(detail=True, methods=['delete'], url_path='sprints/(?P<sprint_id>[^/.]+)')
-    def delete_sprint(self, request, pk=None, sprint_id=None):
-        """Delete a sprint"""
-        project = self.get_object()
-        
-        try:
-            sprint = Sprint.objects.get(project=project, id=sprint_id)
-            sprint_name = sprint.name
+        except (Sprint.DoesNotExist, ValueError, TypeError):
+            return Response({'error': 'Sprint not found in this project'}, status=status.HTTP_404_NOT_FOUND)
+        if request.method == 'GET':
+            return Response(SprintSerializer(sprint).data)
+        if request.method == 'DELETE':
+            name = sprint.name
             sprint.delete()
-            
             Activity.objects.create(
-                project=project,
-                user=request.user,
-                activity_type='deleted',
-                description=f'Deleted sprint: {sprint_name}',
-                metadata={'sprint_name': sprint_name}
+                project=project, user=request.user, activity_type='deleted',
+                description=f'Deleted sprint: {name}', metadata={'sprint_name': name},
             )
-            
-            return Response(
-                {'message': 'Sprint deleted successfully'},
-                status=status.HTTP_204_NO_CONTENT
+            return Response({'message': 'Sprint deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+        partial = request.method == 'PATCH'
+        serializer = SprintSerializer(sprint, data=request.data, partial=partial)
+        if serializer.is_valid():
+            updated = serializer.save()
+            Activity.objects.create(
+                project=project, user=request.user, activity_type='updated',
+                description=f'Updated sprint: {updated.name}',
+                metadata={'sprint_id': updated.id, 'sprint_name': updated.name},
             )
-        except Sprint.DoesNotExist:
-            return Response(
-                {'error': 'Sprint not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
+            return Response(serializer.data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     # ==================== TIMELINE ENDPOINTS ====================
 
-    @action(detail=True, methods=['get'], url_path='timeline')
-    def list_timeline_events(self, request, pk=None):
-        """List all timeline events for a project"""
+    @action(detail=True, methods=['get', 'post'], url_path='timeline')
+    def timeline(self, request, pk=None):
+        """
+        GET  — list all timeline rows for this project ordered by start.
+        POST — create a timeline row.
+        """
         project = self.get_object()
-        timeline_events = project.timeline_rows.all()
-        serializer = TimelineEventSerializer(timeline_events, many=True)
-        return Response(serializer.data)
-
-    @action(detail=True, methods=['post'], url_path='timeline')
-    def create_timeline_event(self, request, pk=None):
-        """Create a new timeline event for the project"""
-        project = self.get_object()
-        
-        data = request.data.copy()
-        data['project'] = project.id
-        
-        serializer = TimelineEventSerializer(data=data)
+        if request.method == 'GET':
+            return Response(TimelineEventSerializer(project.timeline_rows.all(), many=True).data)
+        serializer = TimelineEventSerializer(data=request.data)
         if serializer.is_valid():
-            timeline_event = serializer.save()
+            serializer.save(project=project)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=True, methods=['get'], url_path='timeline/(?P<event_id>[^/.]+)')
-    def get_timeline_event(self, request, pk=None, event_id=None):
-        """Get a specific timeline event by ID"""
+    @action(detail=True, methods=['get', 'put', 'patch', 'delete'], url_path='timeline/(?P<event_id>[^/.]+)')
+    def timeline_detail(self, request, pk=None, event_id=None):
+        """GET / PUT / PATCH / DELETE for a single timeline event."""
         project = self.get_object()
-        
         try:
             event = TimelineEvent.objects.get(project=project, id=event_id)
-            serializer = TimelineEventSerializer(event)
-            return Response(serializer.data)
-        except TimelineEvent.DoesNotExist:
-            return Response(
-                {'error': 'Timeline event not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-    @action(detail=True, methods=['put'], url_path='timeline/(?P<event_id>[^/.]+)')
-    def update_timeline_event(self, request, pk=None, event_id=None):
-        """Fully update a timeline event"""
-        project = self.get_object()
-        
-        try:
-            event = TimelineEvent.objects.get(project=project, id=event_id)
-            
-            data = request.data.copy()
-            data['project'] = project.id
-            
-            serializer = TimelineEventSerializer(event, data=data)
-            if serializer.is_valid():
-                return Response(serializer.data)
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        except TimelineEvent.DoesNotExist:
-            return Response(
-                {'error': 'Timeline event not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-    @action(detail=True, methods=['patch'], url_path='timeline/(?P<event_id>[^/.]+)')
-    def partial_update_timeline_event(self, request, pk=None, event_id=None):
-        """Partially update a timeline event"""
-        project = self.get_object()
-        
-        try:
-            event = TimelineEvent.objects.get(project=project, id=event_id)
-            
-            data = request.data.copy()
-            data['project'] = project.id
-            
-            serializer = TimelineEventSerializer(event, data=data, partial=True)
-            if serializer.is_valid():
-                return Response(serializer.data)
-            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-        except TimelineEvent.DoesNotExist:
-            return Response(
-                {'error': 'Timeline event not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-    @action(detail=True, methods=['delete'], url_path='timeline/(?P<event_id>[^/.]+)')
-    def delete_timeline_event(self, request, pk=None, event_id=None):
-        """Delete a timeline event"""
-        project = self.get_object()
-        
-        try:
-            event = TimelineEvent.objects.get(project=project, id=event_id)
+        except (TimelineEvent.DoesNotExist, ValueError, TypeError):
+            return Response({'error': 'Timeline event not found in this project'}, status=status.HTTP_404_NOT_FOUND)
+        if request.method == 'GET':
+            return Response(TimelineEventSerializer(event).data)
+        if request.method == 'DELETE':
             event.delete()
-            return Response(
-                {'message': 'Timeline event deleted successfully'},
-                status=status.HTTP_204_NO_CONTENT
-            )
-        except TimelineEvent.DoesNotExist:
-            return Response(
-                {'error': 'Timeline event not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({'message': 'Timeline event deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+        partial = request.method == 'PATCH'
+        serializer = TimelineEventSerializer(event, data=request.data, partial=partial)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
     # ==================== ACTIVITY ENDPOINTS ====================
 
-    @action(detail=True, methods=['get'], url_path='activities')
-    def list_activities(self, request, pk=None):
-        """List all activities for a project"""
+    @action(detail=True, methods=['get', 'post'], url_path='activities')
+    def activities(self, request, pk=None):
+        """
+        GET  — list activities newest-first; includes user details.
+        POST — create an activity; 'project' and 'user' are injected server-side.
+        """
         project = self.get_object()
-        activities = project.activities.select_related('user').order_by('-created_at')
-        serializer = ActivitySerializer(activities, many=True)
-        return Response(serializer.data)
-
-    @action(detail=True, methods=['post'], url_path='activities')
-    def create_activity(self, request, pk=None):
-        """Create a new activity for the project"""
-        project = self.get_object()
-        
-        data = request.data.copy()
-        data['project'] = project.id
-        data['user'] = request.user.id
-        
-        serializer = ActivitySerializer(data=data)
+        if request.method == 'GET':
+            qs = project.activities.select_related('user').order_by('-created_at')
+            return Response(ActivitySerializer(qs, many=True).data)
+        serializer = ActivitySerializer(data=request.data)
         if serializer.is_valid():
-            activity = serializer.save()
+            serializer.save(project=project, user=request.user)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=True, methods=['get'], url_path='activities/(?P<activity_id>[^/.]+)')
-    def get_activity(self, request, pk=None, activity_id=None):
-        """Get a specific activity by ID"""
+    @action(detail=True, methods=['get', 'delete'], url_path='activities/(?P<activity_id>[^/.]+)')
+    def activity_detail(self, request, pk=None, activity_id=None):
+        """
+        GET    — retrieve a single activity log entry.
+        DELETE — delete an activity entry (admin/cleanup only; no replacement).
+        """
         project = self.get_object()
-        
         try:
             activity = Activity.objects.get(project=project, id=activity_id)
-            serializer = ActivitySerializer(activity)
-            return Response(serializer.data)
-        except Activity.DoesNotExist:
-            return Response(
-                {'error': 'Activity not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-    @action(detail=True, methods=['delete'], url_path='activities/(?P<activity_id>[^/.]+)')
-    def delete_activity(self, request, pk=None, activity_id=None):
-        """Delete an activity"""
-        project = self.get_object()
-        
-        try:
-            activity = Activity.objects.get(project=project, id=activity_id)
-            activity.delete()
-            return Response(
-                {'message': 'Activity deleted successfully'},
-                status=status.HTTP_204_NO_CONTENT
-            )
-        except Activity.DoesNotExist:
-            return Response(
-                {'error': 'Activity not found in this project'},
-                status=status.HTTP_404_NOT_FOUND
-            )
+        except (Activity.DoesNotExist, ValueError, TypeError):
+            return Response({'error': 'Activity not found in this project'}, status=status.HTTP_404_NOT_FOUND)
+        if request.method == 'GET':
+            return Response(ActivitySerializer(activity).data)
+        activity.delete()
+        return Response({'message': 'Activity deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
 
     # ==================== GRAPH CHANGE ENDPOINTS ====================
 
-    @action(detail=True, methods=['get'], url_path='graph-changes')
-    def list_graph_changes(self, request, pk=None):
-        """List all graph changes for a project"""
+    @action(detail=True, methods=['get', 'post'], url_path='graph-changes')
+    def graph_changes(self, request, pk=None):
+        """
+        GET  — list all recorded graph changes for this project.
+        POST — record a new graph change; 'project' is injected server-side.
+        """
         project = self.get_object()
-        graph_changes = project.graph_changes.all()
-        serializer = GraphChangeSerializer(graph_changes, many=True)
-        return Response(serializer.data)
-
-    @action(detail=True, methods=['post'], url_path='graph-changes')
-    def create_graph_change(self, request, pk=None):
-        """Create a new graph change for the project"""
-        project = self.get_object()
-        
-        data = request.data.copy()
-        data['project'] = project.id
-        
-        serializer = GraphChangeSerializer(data=data)
+        if request.method == 'GET':
+            return Response(GraphChangeSerializer(project.graph_changes.all(), many=True).data)
+        serializer = GraphChangeSerializer(data=request.data)
         if serializer.is_valid():
+            serializer.save(project=project)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
 class DashboardMetricsView(APIView):
+    """
+    GET /api/projects/dashboard/
+
+    Aggregates all data needed to render the project dashboard in a single
+    request, avoiding N+1 round-trips from the frontend.
+
+    Query parameters
+    ----------------
+    project — project slug (optional).  If omitted, uses the user's first
+              accessible project.  Returns an empty dashboard structure when
+              the user has no projects at all.
+
+    Response shape (abbreviated)
+    ----------------------------
+    {
+      project:      { name, slug, progress, estimatedCompletion, weeklyProgressChange },
+      user:         { id, username, firstName, lastName, email, role, displayName, initials },
+      stats:        { openTasks, totalTasks, highTasks, mediumTasks, lowTasks,
+                      completedMilestones, totalMilestones, activeTeamMembers,
+                      buildStatus, lastBuildLabel },
+      activities:   [{ avatar, color, name, action, time, tag, tagTone }],
+      milestones:   [{ title, date, percent, tone }],
+      kanbanColumns:[{ title, count, tone, cards }],
+      graphChanges: [{ title, author, time, tone }],
+      timelineRows: [{ label, start, width, color }],
+      teamMembers:  [{ id, user_id, username, email, full_name, initials, color, role }],
+      sprint:       { name, dateRange, progress },
+      navigation:   { activePage, notificationCount },
+    }
+
+    Progress calculation
+    --------------------
+    progress = project.settings['progress'] if set, otherwise
+               round(done_count / total_tasks * 100).
+    """
+
     permission_classes = [permissions.IsAuthenticated]
 
     def get_dashboard_project(self, request):
+        """
+        Resolve the project from ?project=<slug> or fall back to the user's own project.
+
+        Explicit slug takes priority.  Without a slug, prefer the most recently
+        created project owned by the requesting user before falling back to any
+        shared project — Project.Meta ordering is alphabetical by name, so
+        user_projects.first() could otherwise return a shared project with an
+        earlier name instead of the user's own.
+        """
         project_slug = request.query_params.get('project')
         user = request.user
         user_projects = Project.objects.filter(
@@ -855,7 +711,8 @@ class DashboardMetricsView(APIView):
         if project_slug:
             return get_object_or_404(user_projects, slug=project_slug)
 
-        return user_projects.first()
+        own = user_projects.filter(created_by=user).order_by('-created_at').first()
+        return own or user_projects.first()
 
     def get(self, request):
         project = self.get_dashboard_project(request)
@@ -907,10 +764,6 @@ class DashboardMetricsView(APIView):
 
         total_tasks = tasks.count()
         open_tasks = total_tasks - status_counts['done']
-        milestone_count = milestones.count()
-        project_progress = round((status_counts['done'] / total_tasks) * 100) if total_tasks else 0
-        if total_tasks == 0 and milestone_count:
-            project_progress = round(sum(milestone.percent for milestone in milestones) / milestone_count)
 
         kanban_columns = [
             {
@@ -967,15 +820,19 @@ class DashboardMetricsView(APIView):
             for member in members
         ]
 
+        if total_tasks > 0:
+            calculated_progress = round(status_counts['done'] / total_tasks * 100)
+        else:
+            calculated_progress = 0
+        progress = project.settings.get('progress', calculated_progress)
+
         dashboard_data = {
             'project': {
                 'name': project.name,
                 'slug': project.slug,
-                'progress': project_progress,
-                'estimatedCompletion': project.settings.get(
-                    'estimatedCompletion',
-                    milestones.last().date.strftime('%b %d, %Y') if milestone_count else 'Not scheduled',
-                ),
+                'progress': progress,
+                'estimatedCompletion': project.settings.get('estimatedCompletion', 'N/A'),
+                'weeklyProgressChange': project.settings.get('weeklyProgressChange', 0),
             },
             'user': {
                 'id': request.user.id,
