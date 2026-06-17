@@ -122,6 +122,34 @@ class WorkflowViewSet(viewsets.ModelViewSet):
             return WorkflowBulkSerializer
         return WorkflowSerializer
 
+    def list(self, request, *args, **kwargs):
+        """
+        GET /api/workflows/
+
+        Returns the standard overview envelope the frontend workflow page expects,
+        with the user's workflow list embedded under 'results'.
+
+        Response shape:
+          {
+            "page": "Workflows",
+            "status": "ready",
+            "description": "...",
+            "count": <int>,
+            "results": [ <WorkflowListSerializer items> ]
+          }
+        """
+        qs = self.filter_queryset(self.get_queryset())
+        serializer = WorkflowListSerializer(
+            qs, many=True, context=self.get_serializer_context()
+        )
+        return Response({
+            'page': 'Workflows',
+            'status': 'ready',
+            'description': 'Backend endpoint for live Workflows metadata.',
+            'count': qs.count(),
+            'results': serializer.data,
+        })
+
     def get_queryset(self):
         """Filter to workflows in the user's accessible projects."""
         user = self.request.user
