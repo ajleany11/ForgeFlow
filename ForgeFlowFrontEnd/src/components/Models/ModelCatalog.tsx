@@ -1,12 +1,14 @@
 import { useCallback, useRef, useState } from 'react';
-import type { ModelDefinition, RelationshipDefinition } from '../../api/featurePagesApi';
+import type { ModelDefinition, RelationshipDefinition, RouteDefinition } from '../../api/featurePagesApi';
 import { FieldEditorDrawer } from './FieldEditorDrawer';
 import { ModelCard } from './ModelCard';
 import { RelationshipPanel } from './RelationshipPanel';
+import { RoutePanel } from './RoutePanel';
 
 type ModelCatalogProps = {
   models: ModelDefinition[];
   relationships: RelationshipDefinition[];
+  routes: RouteDefinition[];
   isLoading: boolean;
   error: string | null;
   onRetry: () => void | Promise<void>;
@@ -19,7 +21,7 @@ const sortModels = (models: ModelDefinition[]) => [...models].sort((left, right)
   return `${left.app_label}.${left.name}`.localeCompare(`${right.app_label}.${right.name}`);
 });
 
-export function ModelCatalog({ models, relationships, isLoading, error, onRetry }: ModelCatalogProps) {
+export function ModelCatalog({ models, relationships, routes, isLoading, error, onRetry }: ModelCatalogProps) {
   const sortedModels = sortModels(models);
   const [selectedModel, setSelectedModel] = useState<ModelDefinition | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -100,6 +102,14 @@ export function ModelCatalog({ models, relationships, isLoading, error, onRetry 
         isLoading={isLoading}
         error={error}
         onRelationshipsChanged={onRetry}
+      />
+
+      <RoutePanel
+        models={models}
+        routes={routes}
+        isLoading={isLoading}
+        error={error}
+        onRoutesChanged={onRetry}
       />
     </section>
   );

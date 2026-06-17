@@ -48,10 +48,17 @@ export type RelationshipDefinition = {
 
 export type RouteDefinition = {
   id: number;
+  model: number;
   model_name: string;
+  model_app_label: string;
+  project?: number | null;
+  project_name?: string | null;
   url_pattern: string;
   methods: string[];
+  method_count?: number;
   description?: string;
+  created_at?: string;
+  updated_at?: string;
 };
 
 export type FeaturePageData = {
