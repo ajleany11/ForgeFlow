@@ -1336,6 +1336,598 @@ a {
   width: 78%;
 }
 
+.ff-relationship-panel {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  background: var(--ff-surface);
+  box-shadow: var(--ff-shadow);
+}
+
+.ff-relationship-panel .ff-section-header {
+  align-items: flex-start;
+}
+
+.ff-relationship-panel .ff-section-header p {
+  margin: 5px 0 0;
+  color: var(--ff-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ff-relationship-panel .ff-section-header > span {
+  min-width: 32px;
+  min-height: 28px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 5px;
+  color: #2864bd;
+  background: #e8f1ff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ff-relationship-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+  gap: 18px;
+  align-items: start;
+}
+
+.ff-relationship-workbench {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.ff-relationship-graph {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: var(--ff-radius);
+  background: #fbfcff;
+}
+
+.ff-relationship-node-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ff-relationship-node {
+  min-width: 0;
+  min-height: 64px;
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid #dce5f4;
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.ff-relationship-node strong,
+.ff-relationship-edge span,
+.ff-relationship-row-main strong {
+  overflow-wrap: anywhere;
+}
+
+.ff-relationship-node strong {
+  color: var(--ff-text);
+  font-size: 13px;
+}
+
+.ff-relationship-node span {
+  color: var(--ff-muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.ff-relationship-edge-list,
+.ff-relationship-list {
+  display: grid;
+  gap: 10px;
+}
+
+.ff-relationship-edge {
+  min-height: 34px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  color: var(--ff-muted);
+  font-size: 12px;
+}
+
+.ff-relationship-edge::before,
+.ff-relationship-edge::after {
+  content: "";
+  height: 2px;
+  background: #b8c6dd;
+}
+
+.ff-relationship-edge strong {
+  padding: 4px 7px;
+  border-radius: 5px;
+  color: #44506a;
+  background: #eef4ff;
+  font-size: 10px;
+}
+
+.ff-relationship-edge.mtm::before,
+.ff-relationship-edge.mtm::after {
+  background: repeating-linear-gradient(90deg, #8ea2c0 0 6px, transparent 6px 10px);
+}
+
+.ff-relationship-graph-empty,
+.ff-relationship-graph-note,
+.ff-relationship-state {
+  padding: 14px;
+  border: 1px dashed var(--ff-border);
+  border-radius: 6px;
+  color: var(--ff-muted);
+  background: #ffffff;
+  font-size: 13px;
+}
+
+.ff-relationship-state.error {
+  border-style: solid;
+  border-color: #ffd5b5;
+  color: #9a4b13;
+  background: #fff7ed;
+}
+
+.ff-relationship-row {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.ff-relationship-row-main,
+.ff-relationship-row-actions,
+.ff-relationship-row-meta,
+.ff-relationship-delete-confirm,
+.ff-relationship-form-actions,
+.ff-relationship-form-options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ff-relationship-row-main {
+  justify-content: space-between;
+}
+
+.ff-relationship-row-main > div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.ff-relationship-row-main span,
+.ff-relationship-row p {
+  margin: 0;
+  color: var(--ff-muted);
+  font-size: 12px;
+}
+
+.ff-relationship-type,
+.ff-relationship-row-meta span {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  border-radius: 5px;
+  color: #44506a;
+  background: #eef4ff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ff-relationship-type.mtm {
+  color: #75520d;
+  background: #fff4d6;
+}
+
+.ff-relationship-type.oto {
+  color: #14614e;
+  background: #ddf8ef;
+}
+
+.ff-relationship-row-meta {
+  flex-wrap: wrap;
+}
+
+.ff-relationship-row-actions {
+  justify-content: flex-end;
+}
+
+.ff-relationship-row-actions button,
+.ff-relationship-delete-confirm button {
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--ff-border);
+  border-radius: 5px;
+  color: var(--ff-text);
+  background: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ff-relationship-row-actions button:last-child,
+.ff-relationship-delete-confirm button:last-child {
+  color: #a93535;
+  border-color: #f3c0c0;
+  background: #fff5f5;
+}
+
+.ff-relationship-delete-confirm {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  color: #8a3b17;
+  font-size: 12px;
+}
+
+.ff-relationship-form {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: var(--ff-radius);
+  background: #fbfcff;
+}
+
+.ff-relationship-form h3 {
+  margin: 0;
+  color: var(--ff-text);
+  font-size: 16px;
+}
+
+.ff-relationship-form > label,
+.ff-relationship-form-row label {
+  display: grid;
+  gap: 6px;
+}
+
+.ff-relationship-form label > span {
+  color: var(--ff-muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.ff-relationship-form input:not([type="checkbox"]),
+.ff-relationship-form select,
+.ff-relationship-form textarea {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--ff-border);
+  border-radius: 5px;
+  color: var(--ff-text);
+  background: #ffffff;
+  font: inherit;
+}
+
+.ff-relationship-form textarea {
+  resize: vertical;
+}
+
+.ff-relationship-form input:focus,
+.ff-relationship-form select:focus,
+.ff-relationship-form textarea:focus {
+  outline: 2px solid rgba(101, 70, 216, 0.22);
+  border-color: var(--ff-primary);
+}
+
+.ff-relationship-form input[aria-invalid="true"],
+.ff-relationship-form select[aria-invalid="true"] {
+  border-color: #e06666;
+}
+
+.ff-relationship-form small {
+  color: #a93535;
+  font-size: 11px;
+}
+
+.ff-relationship-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ff-relationship-form-options {
+  flex-wrap: wrap;
+}
+
+.ff-relationship-form-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ff-relationship-form-options input {
+  width: 16px;
+  height: 16px;
+}
+
+.ff-relationship-form-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.ff-relationship-form-error {
+  padding: 10px 12px;
+  border: 1px solid #ffd5b5;
+  border-radius: 5px;
+  color: #9a4b13;
+  background: #fff7ed;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ff-route-panel {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  background: var(--ff-surface);
+  box-shadow: var(--ff-shadow);
+}
+
+.ff-route-panel .ff-section-header {
+  align-items: flex-start;
+}
+
+.ff-route-panel .ff-section-header p {
+  margin: 5px 0 0;
+  color: var(--ff-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ff-route-panel .ff-section-header > span {
+  min-width: 32px;
+  min-height: 28px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 5px;
+  color: #2864bd;
+  background: #e8f1ff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ff-route-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+  gap: 18px;
+  align-items: start;
+}
+
+.ff-route-list {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.ff-route-row {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 6px;
+  background: #ffffff;
+}
+
+.ff-route-row-main,
+.ff-route-row-actions,
+.ff-route-method-list,
+.ff-route-delete-confirm,
+.ff-route-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ff-route-row-main {
+  justify-content: space-between;
+}
+
+.ff-route-row-main > div {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.ff-route-row-main strong {
+  overflow-wrap: anywhere;
+  color: var(--ff-text);
+}
+
+.ff-route-row-main span,
+.ff-route-row p {
+  margin: 0;
+  color: var(--ff-muted);
+  font-size: 12px;
+}
+
+.ff-route-method-count,
+.ff-route-method-list span {
+  flex: 0 0 auto;
+  padding: 4px 7px;
+  border-radius: 5px;
+  color: #44506a;
+  background: #eef4ff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ff-route-method-list {
+  flex-wrap: wrap;
+}
+
+.ff-route-row-actions {
+  justify-content: flex-end;
+}
+
+.ff-route-row-actions button,
+.ff-route-delete-confirm button {
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--ff-border);
+  border-radius: 5px;
+  color: var(--ff-text);
+  background: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ff-route-row-actions button:last-child,
+.ff-route-delete-confirm button:last-child {
+  color: #a93535;
+  border-color: #f3c0c0;
+  background: #fff5f5;
+}
+
+.ff-route-delete-confirm {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  color: #8a3b17;
+  font-size: 12px;
+}
+
+.ff-route-state {
+  padding: 14px;
+  border: 1px dashed var(--ff-border);
+  border-radius: 6px;
+  color: var(--ff-muted);
+  background: #ffffff;
+  font-size: 13px;
+}
+
+.ff-route-state.error {
+  border-style: solid;
+  border-color: #ffd5b5;
+  color: #9a4b13;
+  background: #fff7ed;
+}
+
+.ff-route-form {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: var(--ff-radius);
+  background: #fbfcff;
+}
+
+.ff-route-form h3 {
+  margin: 0;
+  color: var(--ff-text);
+  font-size: 16px;
+}
+
+.ff-route-form > label {
+  display: grid;
+  gap: 6px;
+}
+
+.ff-route-form label > span,
+.ff-route-methods legend {
+  color: var(--ff-muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.ff-route-form input:not([type="checkbox"]),
+.ff-route-form select,
+.ff-route-form textarea {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--ff-border);
+  border-radius: 5px;
+  color: var(--ff-text);
+  background: #ffffff;
+  font: inherit;
+}
+
+.ff-route-form textarea {
+  resize: vertical;
+}
+
+.ff-route-form input:focus,
+.ff-route-form select:focus,
+.ff-route-form textarea:focus {
+  outline: 2px solid rgba(101, 70, 216, 0.22);
+  border-color: var(--ff-primary);
+}
+
+.ff-route-form input[aria-invalid="true"],
+.ff-route-form select[aria-invalid="true"],
+.ff-route-methods[aria-invalid="true"] {
+  border-color: #e06666;
+}
+
+.ff-route-form small,
+.ff-route-inline-error {
+  color: #a93535;
+  font-size: 11px;
+}
+
+.ff-route-methods {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--ff-border);
+  border-radius: 6px;
+}
+
+.ff-route-methods legend {
+  padding: 0 5px;
+}
+
+.ff-route-methods label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 5px;
+  background: #ffffff;
+}
+
+.ff-route-methods input {
+  width: 15px;
+  height: 15px;
+}
+
+.ff-route-form-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.ff-route-form-error {
+  padding: 10px 12px;
+  border: 1px solid #ffd5b5;
+  border-radius: 5px;
+  color: #9a4b13;
+  background: #fff7ed;
+  font-size: 12px;
+  font-weight: 700;
+}
+
 @keyframes ff-skeleton-pulse {
   0%,
   100% {
@@ -1804,6 +2396,18 @@ a {
     flex-direction: column;
   }
 
+  .ff-relationship-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-route-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-relationship-node-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .ff-feature-metrics,
   .ff-feature-grid,
   .ff-settings-grid {
@@ -1896,6 +2500,32 @@ a {
 
   .ff-field-form-row {
     grid-template-columns: 1fr;
+  }
+
+  .ff-relationship-node-grid,
+  .ff-relationship-form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-relationship-edge {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-relationship-edge::before,
+  .ff-relationship-edge::after {
+    display: none;
+  }
+
+  .ff-relationship-row-main,
+  .ff-relationship-row-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ff-route-row-main,
+  .ff-route-row-actions {
+    align-items: flex-start;
+    flex-direction: column;
   }
 
   .ff-model-card-footer {
