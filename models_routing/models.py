@@ -1,4 +1,4 @@
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 
 
 class ModelDefinition(models.Model):
@@ -151,14 +151,20 @@ class RouteDefinition(models.Model):
                 endpoint.project = self.project
                 endpoint.save()
             else:
-                ApiEndpoint.objects.create(
-                    name=f"{self.model.name} {method}",
-                    path=self.url_pattern,
-                    method=method,
-                    description=self.description,
-                    route_definition=self,
-                    project=self.project,
-                )
+                try:
+                    ApiEndpoint.objects.create(
+                        name=f"{self.model.name} {method}",
+                        path=self.url_pattern,
+                        method=method,
+                        description=self.description,
+                        route_definition=self,
+                        project=self.project,
+                    )
+                except IntegrityError:
+                    # Another RouteDefinition already owns an endpoint with this
+                    # path+method pair (unique_together constraint on ApiEndpoint).
+                    # Skip silently — the existing endpoint takes precedence.
+                    pass
 
         # Remove any endpoints that no longer belong to this route.
         for orphan in existing_endpoints.values():
