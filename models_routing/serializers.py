@@ -118,6 +118,26 @@ class FieldDefinitionSerializer(serializers.ModelSerializer):
             )
         return value
 
+    def validate(self, attrs):
+        """
+        Reject a field name that already exists on the same model.
+
+        'model' is read-only here (injected by the view via serializer.save(model=...)),
+        so it is not present in attrs. The view passes it through context['model']
+        instead; updates fall back to the existing instance's model.
+        """
+        model = self.context.get('model') or (self.instance.model if self.instance else None)
+        name = attrs.get('name', self.instance.name if self.instance else None)
+        if model and name:
+            conflict_qs = FieldDefinition.objects.filter(model=model, name__iexact=name)
+            if self.instance:
+                conflict_qs = conflict_qs.exclude(id=self.instance.id)
+            if conflict_qs.exists():
+                raise serializers.ValidationError(
+                    {'name': f'A field named "{name}" already exists on this model.'}
+                )
+        return attrs
+
 
 class ModelDefinitionSerializer(serializers.ModelSerializer):
     """
@@ -149,6 +169,61 @@ class ModelDefinitionSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
         read_only_fields = ['created_at', 'updated_at']
+
+    def validate_name(self, value):
+        """
+        Enforce Python identifier rules and reject reserved words.
+
+        'name' becomes a generated Django model class name, so it must follow
+        the same identifier rules as FieldDefinitionSerializer.validate_name.
+        """
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Model name cannot be empty.")
+        if not re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', value):
+            raise serializers.ValidationError(
+                "Model name must be a valid identifier: letters, digits, and underscores only, "
+                "and cannot start with a digit."
+            )
+        if value.lower() in FIELD_RESERVED_WORDS:
+            raise serializers.ValidationError(
+                f'"{value}" is a reserved word and cannot be used as a model name.'
+            )
+        return value
+
+    def validate_app_label(self, value):
+        """Require app_label to be a valid identifier (used as the Django app label)."""
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("App label cannot be empty.")
+        if not re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', value):
+            raise serializers.ValidationError(
+                "App label must be a valid identifier: letters, digits, and underscores only, "
+                "and cannot start with a digit."
+            )
+        return value
+
+    def validate(self, attrs):
+        """
+        Catch case-insensitive duplicate (name, project) pairs.
+
+        The DB unique_together=('name', 'project') constraint (and DRF's
+        auto-generated UniqueTogetherValidator) only catch exact-string
+        duplicates. Two models named "Order" and "order" in the same project
+        would both pass that check but collide as generated Python class
+        names/files on case-insensitive filesystems (e.g. Windows, macOS).
+        """
+        name = attrs.get('name', self.instance.name if self.instance else None)
+        project = attrs.get('project', self.instance.project if self.instance else None)
+        if name and project:
+            conflict_qs = ModelDefinition.objects.filter(project=project, name__iexact=name)
+            if self.instance:
+                conflict_qs = conflict_qs.exclude(id=self.instance.id)
+            if conflict_qs.exists():
+                raise serializers.ValidationError(
+                    {'name': f'A model named "{name}" already exists in this project.'}
+                )
+        return attrs
 
 
 class RelationshipDefinitionSerializer(serializers.ModelSerializer):
@@ -206,6 +281,53 @@ class RelationshipDefinitionSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def validate_field_name(self, value):
+        """
+        Enforce identifier rules on field_name, same as FieldDefinitionSerializer.
+
+        field_name becomes the attribute name of the generated FK/O2O/M2M field
+        on from_model, so it must be a valid, non-reserved Python identifier.
+        Blank is allowed — codegen falls back to a name derived from to_model.
+        """
+        value = value.strip()
+        if not value:
+            return value
+        if not re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', value):
+            raise serializers.ValidationError(
+                "field_name must be a valid identifier: letters, digits, and underscores only, "
+                "and cannot start with a digit."
+            )
+        if value.lower() in FIELD_RESERVED_WORDS:
+            raise serializers.ValidationError(
+                f'"{value}" is a reserved word and cannot be used as field_name.'
+            )
+        return value
+
+    def validate(self, attrs):
+        """
+        Reject a field_name that collides with an existing field or another
+        relationship's field_name on the same from_model — both would become
+        attributes on the same generated model class.
+        """
+        from_model = attrs.get('from_model', self.instance.from_model if self.instance else None)
+        field_name = attrs.get('field_name', self.instance.field_name if self.instance else '')
+
+        if from_model and field_name:
+            if FieldDefinition.objects.filter(model=from_model, name__iexact=field_name).exists():
+                raise serializers.ValidationError(
+                    {'field_name': f'"{field_name}" conflicts with an existing field on this model.'}
+                )
+            conflict_qs = RelationshipDefinition.objects.filter(
+                from_model=from_model, field_name__iexact=field_name
+            )
+            if self.instance:
+                conflict_qs = conflict_qs.exclude(id=self.instance.id)
+            if conflict_qs.exists():
+                raise serializers.ValidationError(
+                    {'field_name': f'"{field_name}" is already used by another relationship on this model.'}
+                )
+        return attrs
 
 
 class RouteDefinitionSerializer(serializers.ModelSerializer):
@@ -286,3 +408,40 @@ class RouteDefinitionSerializer(serializers.ModelSerializer):
         if not value.startswith('/'):
             raise serializers.ValidationError("URL pattern must start with '/'.")
         return value
+
+    def validate(self, attrs):
+        """
+        Reject a (url_pattern, method) combination already owned by another
+        route's synced ApiEndpoint.
+
+        ApiEndpoint has unique_together on (path, method) globally, across all
+        models. Without this check, two RouteDefinitions on different models
+        could declare the same url_pattern+method (model-scoped unique_together
+        only blocks duplicates on the *same* model) and the second one's
+        sync_api_endpoints() call would silently fail to create its
+        ApiEndpoint row — a route that looks saved but never actually exposed
+        a working endpoint.
+        """
+        from api_designer.models import ApiEndpoint
+
+        url_pattern = attrs.get('url_pattern', self.instance.url_pattern if self.instance else None)
+        methods = attrs.get('methods', self.instance.methods if self.instance else None) or []
+
+        if url_pattern and methods:
+            conflict_qs = ApiEndpoint.objects.filter(path=url_pattern, method__in=methods)
+            if self.instance:
+                conflict_qs = conflict_qs.exclude(route_definition=self.instance)
+            conflicting = conflict_qs.select_related('route_definition__model').first()
+            if conflicting:
+                owner = (
+                    conflicting.route_definition.model.name
+                    if conflicting.route_definition and conflicting.route_definition.model
+                    else 'another route'
+                )
+                raise serializers.ValidationError({
+                    'url_pattern': (
+                        f'"{conflicting.method} {url_pattern}" is already used by '
+                        f'"{owner}".'
+                    )
+                })
+        return attrs

@@ -149,7 +149,7 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
                 model.fields.select_related('model').order_by('order', 'name'), many=True
             )
             return Response(serializer.data)
-        serializer = FieldDefinitionSerializer(data=request.data)
+        serializer = FieldDefinitionSerializer(data=request.data, context={'model': model})
         if serializer.is_valid():
             serializer.save(model=model)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -166,7 +166,7 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
             field.delete()
             return Response({'message': 'Field deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
-        serializer = FieldDefinitionSerializer(field, data=request.data, partial=partial)
+        serializer = FieldDefinitionSerializer(field, data=request.data, partial=partial, context={'model': model})
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)
