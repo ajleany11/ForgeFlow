@@ -29,7 +29,7 @@ STATUS_TONES     — maps task status codes to tone strings for kanban columns.
 """
 
 from django.contrib.auth import get_user_model
-from django.db import models
+from django.db import models, transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
@@ -96,6 +96,17 @@ STATUS_TONES = {
     'done': 'green',
 }
 
+# Kanban status state machine: maps each status to the set of statuses a task
+# may move to directly. Movement is forward or backward by one step only —
+# a task cannot jump from 'todo' straight to 'done', and 'done' can only be
+# reopened into 'in_review' rather than reset all the way back to 'todo'.
+ALLOWED_STATUS_TRANSITIONS = {
+    'todo': {'in_progress'},
+    'in_progress': {'todo', 'in_review'},
+    'in_review': {'in_progress', 'done'},
+    'done': {'in_review'},
+}
+
 
 def get_color_for_value(value: str) -> str:
     """
@@ -156,8 +167,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
       GET/PUT/PATCH/DELETE /projects/{id}/tasks/{tid}/
 
     Kanban:
-      GET    /projects/{id}/kanban/               — board view (all statuses)
-      POST   /projects/{id}/kanban/move           — move task to a different status
+      GET    /projects/{id}/kanban/               — board view (all statuses), tasks ordered by position
+      POST   /projects/{id}/kanban/move           — move task to a different status (validated against
+                                                     ALLOWED_STATUS_TRANSITIONS) and/or reposition it
+      POST   /projects/{id}/kanban/reorder         — reorder tasks within a single column (no status change)
 
     Milestones:
       GET/POST /projects/{id}/milestones/
@@ -319,7 +332,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
             )
             if owner_error:
                 return owner_error
-            task = serializer.save(project=project)
+            target_status = serializer.validated_data.get('status', 'todo')
+            next_position = Task.objects.filter(project=project, status=target_status).count()
+            task = serializer.save(project=project, position=next_position)
             Activity.objects.create(
                 project=project, user=request.user, activity_type='created',
                 description=f'Created task: {task.title}',
@@ -384,13 +399,14 @@ class ProjectViewSet(viewsets.ModelViewSet):
         GET /projects/{id}/kanban/
 
         Returns all tasks grouped into kanban columns by status.  Each column
-        includes: id, title, tone (for styling), count, and all task objects.
+        includes: id, title, tone (for styling), count, and all task objects
+        ordered by their position within that column.
         """
         project = self.get_object()
         tasks = project.tasks.select_related('owner').all()
         columns = []
         for status_key, label in Task.STATUS_CHOICES:
-            col_tasks = tasks.filter(status=status_key)
+            col_tasks = tasks.filter(status=status_key).order_by('position', 'created_at')
             columns.append({
                 'id': status_key,
                 'title': label,
@@ -405,14 +421,22 @@ class ProjectViewSet(viewsets.ModelViewSet):
         """
         POST /projects/{id}/kanban/move
 
-        Move a task to a different status column by updating Task.status.
-        Emits an 'updated' Activity recording the old and new status.
+        Move a task to a different status column, or reposition it within its
+        current column.  Cross-column moves are restricted to the adjacent
+        status defined in ALLOWED_STATUS_TRANSITIONS (e.g. 'todo' can only
+        move to 'in_progress', not straight to 'done') — an invalid jump
+        returns 400 with the allowed next statuses.  Emits an 'updated'
+        Activity only when the status actually changes.
 
-        Body: { "task_id": <int>, "status": "<status_key>" }
+        Body: { "task_id": <int>, "status": "<status_key>", "position": <int, optional> }
+
+        "position" is the desired index within the destination column
+        (0 = top).  If omitted, the task is appended to the end of the column.
         """
         project = self.get_object()
         task_id = request.data.get('task_id')
         new_status = request.data.get('status')
+        target_position = request.data.get('position')
 
         valid_statuses = [s for s, _ in Task.STATUS_CHOICES]
         if not task_id:
@@ -429,18 +453,88 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Task not found in this project.'}, status=status.HTTP_404_NOT_FOUND)
 
         old_status = task.status
-        task.status = new_status
-        task.save(update_fields=['status', 'updated_at'])
+        if new_status != old_status:
+            allowed = ALLOWED_STATUS_TRANSITIONS.get(old_status, set())
+            if new_status not in allowed:
+                return Response(
+                    {
+                        'error': f'Cannot move task from "{old_status}" to "{new_status}".',
+                        'allowed_transitions': sorted(allowed),
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
-        Activity.objects.create(
-            project=project,
-            user=request.user,
-            activity_type='updated',
-            description=f'Moved task "{task.title}" from {old_status} to {new_status}',
-            metadata={'task_id': task.id, 'old_status': old_status, 'new_status': new_status},
-        )
+        with transaction.atomic():
+            column_tasks = list(
+                Task.objects.filter(project=project, status=new_status)
+                .exclude(id=task.id)
+                .order_by('position', 'created_at')
+            )
+            if not isinstance(target_position, int) or target_position < 0:
+                insert_at = len(column_tasks)
+            else:
+                insert_at = min(target_position, len(column_tasks))
+            column_tasks.insert(insert_at, task)
 
+            task.status = new_status
+            for index, column_task in enumerate(column_tasks):
+                column_task.position = index
+            Task.objects.bulk_update(column_tasks, ['status', 'position'])
+
+        if new_status != old_status:
+            Activity.objects.create(
+                project=project,
+                user=request.user,
+                activity_type='updated',
+                description=f'Moved task "{task.title}" from {old_status} to {new_status}',
+                metadata={'task_id': task.id, 'old_status': old_status, 'new_status': new_status},
+            )
+
+        task.refresh_from_db()
         return Response(TaskSerializer(task).data)
+
+    @action(detail=True, methods=['post'], url_path='kanban/reorder')
+    def kanban_reorder(self, request, pk=None):
+        """
+        POST /projects/{id}/kanban/reorder
+
+        Reorder tasks within a single column (no status change) — used when a
+        drag-and-drop only reorders cards inside the same column.
+
+        Body: { "status": "<status_key>", "task_ids": [<id>, <id>, ...] }
+
+        "task_ids" must be exactly the set of task ids currently in that
+        column, in their new order; positions are assigned by list index.
+        """
+        project = self.get_object()
+        column_status = request.data.get('status')
+        task_ids = request.data.get('task_ids')
+
+        valid_statuses = [s for s, _ in Task.STATUS_CHOICES]
+        if column_status not in valid_statuses:
+            return Response(
+                {'error': f'status must be one of: {valid_statuses}'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not isinstance(task_ids, list) or not task_ids:
+            return Response({'error': 'task_ids must be a non-empty list.'}, status=status.HTTP_400_BAD_REQUEST)
+
+        column_tasks = {t.id: t for t in Task.objects.filter(project=project, status=column_status)}
+        if set(task_ids) != set(column_tasks.keys()):
+            return Response(
+                {'error': 'task_ids must contain exactly the tasks currently in this column.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        updated = []
+        for index, task_id in enumerate(task_ids):
+            task = column_tasks[task_id]
+            task.position = index
+            updated.append(task)
+        Task.objects.bulk_update(updated, ['position'])
+
+        ordered = sorted(updated, key=lambda t: t.position)
+        return Response(TaskSerializer(ordered, many=True).data)
 
     # ==================== MILESTONE ENDPOINTS ====================
 
