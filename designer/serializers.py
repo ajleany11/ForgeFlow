@@ -175,22 +175,71 @@ class CanvasStateSerializer(serializers.ModelSerializer):
         return value
 
     def validate_nodes(self, value):
-        """Reject non-array values; nodes must be a JSON array of node objects."""
+        """
+        Validate the whole array against CanvasNodeSerializer.
+
+        This is the only schema check a bulk PUT/PATCH on the canvas goes
+        through — without it, a client could write nodes missing 'id' or
+        'position', or with 'data': null, straight into the JSON column,
+        bypassing the per-node validation that the nodes/{id} actions enforce.
+        Malformed nodes like that crash ERDDataView and the React Flow
+        renderer on the next read.
+        """
         if not isinstance(value, list):
             raise serializers.ValidationError("nodes must be a JSON array.")
-        return value
+        node_serializer = CanvasNodeSerializer(data=value, many=True)
+        node_serializer.is_valid(raise_exception=True)
+        validated = node_serializer.validated_data
+
+        ids = [str(n['id']) for n in validated]
+        duplicates = {i for i in ids if ids.count(i) > 1}
+        if duplicates:
+            raise serializers.ValidationError(f"Duplicate node ids: {sorted(duplicates)}")
+        return validated
 
     def validate_edges(self, value):
-        """Reject non-array values; edges must be a JSON array of edge objects."""
+        """Validate the whole array against CanvasEdgeSerializer (see validate_nodes)."""
         if not isinstance(value, list):
             raise serializers.ValidationError("edges must be a JSON array.")
-        return value
+        edge_serializer = CanvasEdgeSerializer(data=value, many=True)
+        edge_serializer.is_valid(raise_exception=True)
+        validated = edge_serializer.validated_data
+
+        ids = [str(e['id']) for e in validated]
+        duplicates = {i for i in ids if ids.count(i) > 1}
+        if duplicates:
+            raise serializers.ValidationError(f"Duplicate edge ids: {sorted(duplicates)}")
+        return validated
 
     def validate_viewport(self, value):
-        """Reject non-object values; viewport must be a JSON object with x, y, zoom."""
+        """Reject non-object values; normalise to the {x, y, zoom} shape."""
         if not isinstance(value, dict):
             raise serializers.ValidationError("viewport must be a JSON object.")
-        return value
+        viewport_serializer = CanvasViewportSerializer(data=value)
+        viewport_serializer.is_valid(raise_exception=True)
+        return viewport_serializer.validated_data
+
+    def validate(self, attrs):
+        """
+        Reject edges that reference a node id not present in the canvas.
+
+        Falls back to the existing instance's nodes/edges for whichever side
+        wasn't submitted (e.g. a PATCH that only updates edges), so the check
+        always runs against the full, current node set.
+        """
+        nodes = attrs.get('nodes', self.instance.nodes if self.instance else [])
+        edges = attrs.get('edges', self.instance.edges if self.instance else [])
+        if edges:
+            node_ids = {str(n.get('id')) for n in (nodes or [])}
+            dangling = [
+                e.get('id') for e in edges
+                if str(e.get('source')) not in node_ids or str(e.get('target')) not in node_ids
+            ]
+            if dangling:
+                raise serializers.ValidationError(
+                    {'edges': f'Edge ids {dangling} reference a source/target node id not present in this canvas.'}
+                )
+        return attrs
 
 
 class CanvasStateListSerializer(CanvasStateSerializer):

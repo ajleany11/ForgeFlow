@@ -131,9 +131,11 @@ class ERDDataView(APIView):
         """
         Resolve the project from 'project' (ID) or 'project_slug' query params.
 
-        Returns the Project object if found and accessible, or None if no
-        param was provided.  Returns None (not 404) on invalid integer so the
-        caller can return a clean 400 response instead.
+        Returns the Project object if found and accessible, or None if neither
+        param was provided (the caller returns a 400 prompting for one).
+        Raises ValidationError (-> 400) if 'project' was provided but isn't a
+        valid integer, rather than silently treating it as "not provided" and
+        returning a misleading "provide a project" message.
         """
         user = request.user
         user_projects = Project.objects.filter(
@@ -145,7 +147,7 @@ class ERDDataView(APIView):
             try:
                 project_id = int(project_id)
             except (TypeError, ValueError):
-                return None
+                raise ValidationError({'project': 'Must be a valid integer project ID.'})
             return get_object_or_404(user_projects, id=project_id)
         if project_slug:
             return get_object_or_404(user_projects, slug=project_slug)
@@ -171,7 +173,11 @@ class ERDDataView(APIView):
             try:
                 canvas = CanvasState.objects.get(id=canvas_id, project=project)
                 for node in (canvas.nodes or []):
-                    model_id = node.get('data', {}).get('model_id')
+                    # 'data' may be stored as explicit null on rows written
+                    # before bulk save validation was added; `.get('data', {})`
+                    # only applies its default when the key is missing, not
+                    # when it's present with value None, so guard explicitly.
+                    model_id = (node.get('data') or {}).get('model_id')
                     if model_id and node.get('position'):
                         saved_positions[int(model_id)] = node['position']
             except (CanvasState.DoesNotExist, ValueError, TypeError):
@@ -385,15 +391,6 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         self._check_canvas_access(serializer.instance)
         serializer.save()
 
-    def update(self, request, *args, **kwargs):
-        """Handle both PUT (full) and PATCH (partial) via the partial kwarg."""
-        partial = kwargs.pop('partial', False)
-        instance = self.get_object()
-        serializer = self.get_serializer(instance, data=request.data, partial=partial)
-        serializer.is_valid(raise_exception=True)
-        self.perform_update(serializer)
-        return Response(serializer.data)
-
     # ==================== NODE ENDPOINTS ====================
 
     @action(detail=True, methods=['get', 'post'], url_path='nodes')
@@ -430,7 +427,8 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         GET    — return the single node matching node_id.
         PUT    — fully replace the node (re-validates with CanvasNodeSerializer).
         PATCH  — merge incoming fields with existing node data, then re-validate.
-        DELETE — remove the node from the array.
+        DELETE — remove the node, plus any edges that reference it (cascade —
+                 there is no DB-level FK to enforce this for JSON-array storage).
         """
         canvas = self.get_object()
         self._check_canvas_access(canvas)
@@ -445,7 +443,12 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         if request.method == 'DELETE':
             node_list.pop(idx)
             canvas.nodes = node_list
-            canvas.save(update_fields=['nodes', 'updated_at'])
+            edge_list = list(canvas.edges) if isinstance(canvas.edges, list) else []
+            canvas.edges = [
+                e for e in edge_list
+                if str(e.get('source')) != str(node_id) and str(e.get('target')) != str(node_id)
+            ]
+            canvas.save(update_fields=['nodes', 'edges', 'updated_at'])
             return Response(status=status.HTTP_204_NO_CONTENT)
 
         partial = request.method == 'PATCH'
@@ -479,6 +482,12 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         if any(str(e.get('id')) == edge_id for e in edge_list):
             return Response(
                 {'id': f'An edge with id "{edge_id}" already exists on this canvas.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        node_ids = {str(n.get('id')) for n in (canvas.nodes or [])}
+        if str(edge['source']) not in node_ids or str(edge['target']) not in node_ids:
+            return Response(
+                {'edge': 'source and target must reference node ids that exist on this canvas.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         edge_list.append(edge)
@@ -515,7 +524,14 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         data = {**edge_list[idx], **request.data} if partial else request.data
         serializer = CanvasEdgeSerializer(data=data)
         serializer.is_valid(raise_exception=True)
-        edge_list[idx] = serializer.validated_data
+        edge = serializer.validated_data
+        node_ids = {str(n.get('id')) for n in (canvas.nodes or [])}
+        if str(edge['source']) not in node_ids or str(edge['target']) not in node_ids:
+            return Response(
+                {'edge': 'source and target must reference node ids that exist on this canvas.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        edge_list[idx] = edge
         canvas.edges = edge_list
         canvas.save(update_fields=['edges', 'updated_at'])
         return Response(edge_list[idx])
