@@ -163,6 +163,8 @@ class TaskSerializer(serializers.ModelSerializer):
     status      — 'todo', 'in_progress', 'in_review', or 'done'.
     priority    — 'high', 'medium', or 'low'.
     due_date    — optional date.
+    position    — integer ordering of this task within its status column on the
+                  kanban board; managed by ProjectViewSet.kanban_move/kanban_reorder.
 
     Note: 'project' is read-only; the view injects it via serializer.save(project=project).
     The view also validates that the assigned 'owner' is a member of the project
@@ -189,10 +191,15 @@ class TaskSerializer(serializers.ModelSerializer):
             'priority',
             'priority_display',
             'due_date',
+            'position',
             'created_at',
             'updated_at',
         ]
-        read_only_fields = ['id', 'project', 'created_at', 'updated_at']
+        # 'position' is read-only here: it's only ever changed via the dedicated
+        # kanban_move/kanban_reorder actions, which renumber a whole column
+        # atomically. Allowing arbitrary PATCH writes would let a client set a
+        # duplicate/out-of-range position and desync the column ordering.
+        read_only_fields = ['id', 'project', 'position', 'created_at', 'updated_at']
 
 
 class MilestoneSerializer(serializers.ModelSerializer):

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getModelFields } from '../../api/fieldsApi';
-import type { ModelDefinition } from '../../api/featurePagesApi';
+import type { ModelDefinition, RelationshipDefinition, RouteDefinition } from '../../api/featurePagesApi';
 import { ModelCatalog } from './ModelCatalog';
 
 vi.mock('../../api/fieldsApi', async (importOriginal) => {
@@ -50,6 +50,34 @@ const buildModel = (overrides: Partial<ModelDefinition> = {}): ModelDefinition =
   ...overrides,
 });
 
+const relationship: RelationshipDefinition = {
+  id: 21,
+  from_model: 1,
+  from_model_name: 'Order',
+  from_model_app_label: 'commerce',
+  to_model: 2,
+  to_model_name: 'Customer',
+  to_model_app_label: 'crm',
+  relationship_type: 'fk',
+  relationship_type_display: 'ForeignKey',
+  field_name: 'customer',
+  required: true,
+  help_text: 'Order owner.',
+};
+
+const route: RouteDefinition = {
+  id: 31,
+  model: 1,
+  model_name: 'Order',
+  model_app_label: 'commerce',
+  project: 7,
+  project_name: 'Demo',
+  url_pattern: '/orders/',
+  methods: ['GET', 'POST'],
+  method_count: 2,
+  description: 'Order collection.',
+};
+
 describe('ModelCatalog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -63,7 +91,7 @@ describe('ModelCatalog', () => {
       buildModel({ id: 3, name: 'Invoice', updated_at: '2026-06-05T12:00:00Z' }),
     ];
 
-    render(<ModelCatalog models={models} isLoading={false} error={null} onRetry={vi.fn()} />);
+    render(<ModelCatalog models={models} relationships={[]} routes={[]} isLoading={false} error={null} onRetry={vi.fn()} />);
 
     const cards = screen.getAllByTestId(/model-card-/);
     expect(cards).toHaveLength(3);
@@ -73,7 +101,7 @@ describe('ModelCatalog', () => {
   });
 
   it('calculates and displays model metadata', () => {
-    render(<ModelCatalog models={[buildModel()]} isLoading={false} error={null} onRetry={vi.fn()} />);
+    render(<ModelCatalog models={[buildModel()]} relationships={[]} routes={[]} isLoading={false} error={null} onRetry={vi.fn()} />);
 
     expect(screen.getByText('2 fields')).toBeInTheDocument();
     expect(screen.getByText('char 1')).toBeInTheDocument();
@@ -92,6 +120,8 @@ describe('ModelCatalog', () => {
     render(
       <ModelCatalog
         models={[buildModel({ name: longName, description: longDescription })]}
+        relationships={[]}
+        routes={[]}
         isLoading={false}
         error={null}
         onRetry={vi.fn()}
@@ -103,14 +133,14 @@ describe('ModelCatalog', () => {
   });
 
   it('shows loading skeletons', () => {
-    render(<ModelCatalog models={[]} isLoading error={null} onRetry={vi.fn()} />);
+    render(<ModelCatalog models={[]} relationships={[]} routes={[]} isLoading error={null} onRetry={vi.fn()} />);
 
     expect(screen.getByLabelText('Loading models')).toBeInTheDocument();
     expect(screen.queryByText('No models yet')).not.toBeInTheDocument();
   });
 
   it('shows an empty state when no models exist', () => {
-    render(<ModelCatalog models={[]} isLoading={false} error={null} onRetry={vi.fn()} />);
+    render(<ModelCatalog models={[]} relationships={[]} routes={[]} isLoading={false} error={null} onRetry={vi.fn()} />);
 
     expect(screen.getByText('No models yet')).toBeInTheDocument();
     expect(screen.getByText(/Create a model definition/)).toBeInTheDocument();
@@ -119,15 +149,15 @@ describe('ModelCatalog', () => {
   it('shows an error and retries the request', () => {
     const onRetry = vi.fn();
 
-    render(<ModelCatalog models={[]} isLoading={false} error="Backend unavailable." onRetry={onRetry} />);
+    render(<ModelCatalog models={[]} relationships={[]} routes={[]} isLoading={false} error="Backend unavailable." onRetry={onRetry} />);
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Backend unavailable.');
+    expect(screen.getAllByRole('alert')[0]).toHaveTextContent('Backend unavailable.');
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it('opens the field drawer and restores focus when it closes', async () => {
-    render(<ModelCatalog models={[buildModel()]} isLoading={false} error={null} onRetry={vi.fn()} />);
+    render(<ModelCatalog models={[buildModel()]} relationships={[]} routes={[]} isLoading={false} error={null} onRetry={vi.fn()} />);
     const manageButton = screen.getByRole('button', { name: 'Manage fields' });
 
     fireEvent.click(manageButton);
@@ -135,5 +165,39 @@ describe('ModelCatalog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close field editor' }));
 
     await waitFor(() => expect(manageButton).toHaveFocus());
+  });
+
+  it('shows relationships below the model catalog', () => {
+    render(
+      <ModelCatalog
+        models={[buildModel(), buildModel({ id: 2, name: 'Customer', app_label: 'crm' })]}
+        relationships={[relationship]}
+        routes={[]}
+        isLoading={false}
+        error={null}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Relationships' })).toBeInTheDocument();
+    expect(screen.getAllByText('Order -> Customer')[0]).toBeInTheDocument();
+    expect(screen.getByLabelText('Relationship map')).toBeInTheDocument();
+  });
+
+  it('shows routes below the relationship panel', () => {
+    render(
+      <ModelCatalog
+        models={[buildModel()]}
+        relationships={[]}
+        routes={[route]}
+        isLoading={false}
+        error={null}
+        onRetry={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Routes' })).toBeInTheDocument();
+    expect(screen.getByText('/orders/')).toBeInTheDocument();
+    expect(screen.getByLabelText('Route definitions')).toBeInTheDocument();
   });
 });
