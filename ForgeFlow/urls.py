@@ -42,6 +42,6 @@ urlpatterns = [
     # Workflows API
     path('api/workflows/', include('workflows.urls')),
 
-    # Code Generator API
+    # Generator API
     path('api/generator/', include('generator.urls')),
 ]

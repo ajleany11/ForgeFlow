@@ -17,6 +17,7 @@ PageSerializer                 — a full page with nested component list.
 PageListSerializer             — lightweight list serializer that omits components.
 """
 
+from django.db.models import Q
 from rest_framework import serializers
 
 from .models import ComponentBinding, Page, PageComponent
@@ -66,7 +67,7 @@ class ComponentBindingSerializer(serializers.ModelSerializer):
     page_id = serializers.IntegerField(source='component.page_id', read_only=True)
     page_name = serializers.CharField(source='component.page.name', read_only=True)
     # Writable so flat POST /bindings/ works; nested POST injects component id into data.
-    component = serializers.PrimaryKeyRelatedField(queryset=PageComponent.objects.all())
+    component = serializers.PrimaryKeyRelatedField(queryset=PageComponent.objects.none())
 
     class Meta:
         model = ComponentBinding
@@ -95,6 +96,15 @@ class ComponentBindingSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get('request')
+        if request and hasattr(request, 'user') and request.user.is_authenticated:
+            user = request.user
+            self.fields['component'].queryset = PageComponent.objects.filter(
+                Q(page__project__created_by=user) | Q(page__project__members__user=user)
+            ).distinct()
 
     def validate_binding_type(self, value):
         """Reject binding_type values that are not in the model's BINDING_TYPE_CHOICES."""

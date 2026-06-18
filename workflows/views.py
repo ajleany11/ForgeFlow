@@ -22,6 +22,8 @@ URL layout (mounted at /api/workflows/)
   GET/POST           /api/workflows/{id}/edges/             nested edge list / add
   GET/PUT/PATCH/DEL  /api/workflows/{id}/edges/{edge_pk}/   nested edge detail (by integer PK)
   POST               /api/workflows/{id}/bulk-update/       atomic replace of all nodes + edges
+  POST               /api/workflows/{id}/validate/          structural analysis of a saved workflow
+  POST               /api/workflows/{id}/simulate/          BFS execution simulation of a saved workflow
   GET/POST           /api/workflows/nodes/                  flat node list / create
   GET/PUT/PATCH/DEL  /api/workflows/nodes/{id}/             flat node detail
   GET/POST           /api/workflows/edges/                  flat edge list / create
@@ -50,6 +52,7 @@ from .models import Workflow, WorkflowEdge, WorkflowNode
 from .serializers import (
     WorkflowBulkSerializer,
     WorkflowEdgeSerializer,
+    WorkflowGraphValidationSerializer,
     WorkflowListSerializer,
     WorkflowNodeSerializer,
     WorkflowSerializer,
@@ -62,6 +65,201 @@ def _user_workflow_filter(user):
         db_models.Q(project__created_by=user) |
         db_models.Q(project__members__user=user)
     )
+
+
+def _analyze_graph(nodes_data, edges_data):
+    """
+    Structural analysis of a workflow graph.
+
+    Works on plain dicts so it can be used both for in-memory payloads
+    (standalone validate endpoint) and for saved records (validate action).
+
+    Parameters
+    ----------
+    nodes_data : list[dict]  — each dict must have 'node_id' and 'node_type'.
+    edges_data : list[dict]  — each dict must have 'source_node_id' and 'target_node_id'.
+
+    Returns
+    -------
+    (errors, warnings) — two lists of dicts, each with keys:
+      code      : str  — machine-readable error code.
+      message   : str  — human-readable description.
+      node_id   : str|None — relevant node_id when applicable.
+    """
+    errors = []
+    warnings = []
+
+    if not nodes_data:
+        errors.append({'code': 'no_nodes', 'message': 'Workflow has no nodes.', 'node_id': None})
+        return errors, warnings
+
+    # Build adjacency maps.
+    outgoing = {n['node_id']: [] for n in nodes_data}
+    incoming = {n['node_id']: [] for n in nodes_data}
+    for edge in edges_data:
+        src, tgt = edge['source_node_id'], edge['target_node_id']
+        if src in outgoing and tgt in incoming:
+            outgoing[src].append(tgt)
+            incoming[tgt].append(src)
+
+    # Start / end node presence.
+    start_nodes = [n for n in nodes_data if n['node_type'] == 'start']
+    end_nodes   = [n for n in nodes_data if n['node_type'] == 'end']
+    if not start_nodes:
+        errors.append({'code': 'no_start_node', 'message': 'Workflow has no start node.', 'node_id': None})
+    if not end_nodes:
+        errors.append({'code': 'no_end_node', 'message': 'Workflow has no end node.', 'node_id': None})
+
+    # Dead-end non-end nodes (no outgoing edges).
+    for node in nodes_data:
+        nid = node['node_id']
+        if node['node_type'] != 'end' and not outgoing[nid]:
+            warnings.append({
+                'code': 'dead_end',
+                'message': f'Node "{nid}" ({node.get("label", nid)}) has no outgoing edges.',
+                'node_id': nid,
+            })
+        if node['node_type'] != 'start' and not incoming[nid]:
+            warnings.append({
+                'code': 'no_incoming',
+                'message': f'Node "{nid}" ({node.get("label", nid)}) has no incoming edges and may be unreachable.',
+                'node_id': nid,
+            })
+
+    # Cycle detection via DFS colouring (WHITE=0, GRAY=1, BLACK=2).
+    WHITE, GRAY, BLACK = 0, 1, 2
+    color = {n['node_id']: WHITE for n in nodes_data}
+    cycle_found = [False]
+
+    def _dfs(node_id):
+        color[node_id] = GRAY
+        for neighbor in outgoing.get(node_id, []):
+            if color.get(neighbor) == GRAY:
+                cycle_found[0] = True
+                return
+            if color.get(neighbor) == WHITE:
+                _dfs(neighbor)
+        color[node_id] = BLACK
+
+    for node in nodes_data:
+        if color[node['node_id']] == WHITE:
+            _dfs(node['node_id'])
+
+    if cycle_found[0]:
+        errors.append({
+            'code': 'cycle_detected',
+            'message': 'Workflow contains a cycle — execution would loop indefinitely.',
+            'node_id': None,
+        })
+
+    # Reachability from the first start node.
+    if start_nodes:
+        reachable = set()
+        stack = [start_nodes[0]['node_id']]
+        while stack:
+            current = stack.pop()
+            if current in reachable:
+                continue
+            reachable.add(current)
+            stack.extend(outgoing.get(current, []))
+
+        for node in nodes_data:
+            nid = node['node_id']
+            if nid not in reachable and node['node_type'] != 'start':
+                warnings.append({
+                    'code': 'unreachable',
+                    'message': f'Node "{nid}" ({node.get("label", nid)}) cannot be reached from the start node.',
+                    'node_id': nid,
+                })
+
+    return errors, warnings
+
+
+def _simulate_graph(nodes, edges, start_node_id=None):
+    """
+    BFS simulation of a saved workflow graph.
+
+    Visits all reachable nodes starting from the designated start node.
+    For condition/branching nodes all outgoing edges are followed simultaneously
+    (the simulation shows every reachable path, not one specific branch).
+
+    Parameters
+    ----------
+    nodes          : list[WorkflowNode]
+    edges          : list[WorkflowEdge]  (source_node / target_node must be prefetched)
+    start_node_id  : str|None — if None uses the first 'start' node found.
+
+    Returns
+    -------
+    (result_dict, error_message)
+    On success: (dict, None).  On failure: (None, str).
+    """
+    node_map = {n.node_id: n for n in nodes}
+
+    # Build adjacency: node_id → list of {target, edge_label}.
+    outgoing = {n.node_id: [] for n in nodes}
+    for edge in edges:
+        outgoing[edge.source_node.node_id].append({
+            'target': edge.target_node.node_id,
+            'edge_label': edge.label or '',
+        })
+
+    start_nodes = [n for n in nodes if n.node_type == 'start']
+    if not start_nodes:
+        return None, 'No start node found in this workflow.'
+
+    if start_node_id:
+        if start_node_id not in node_map:
+            return None, f'start_node_id "{start_node_id}" not found in this workflow.'
+        start = node_map[start_node_id]
+    else:
+        start = start_nodes[0]
+
+    # BFS traversal.
+    path = []
+    visited = set()
+    queue = [(start.node_id, None, '')]  # (current_id, came_from_id, edge_label)
+    step = 1
+
+    while queue:
+        current_id, came_from, edge_label = queue.pop(0)
+        if current_id in visited:
+            continue
+        visited.add(current_id)
+
+        node = node_map[current_id]
+        entry = {
+            'step': step,
+            'node_id': node.node_id,
+            'node_type': node.node_type,
+            'node_type_display': node.get_node_type_display(),
+            'label': node.label,
+            'description': node.description or '',
+        }
+        if came_from:
+            entry['came_from'] = came_from
+        if edge_label:
+            entry['via_edge'] = edge_label
+
+        path.append(entry)
+        step += 1
+
+        for next_edge in outgoing[current_id]:
+            if next_edge['target'] not in visited:
+                queue.append((next_edge['target'], current_id, next_edge['edge_label']))
+
+    end_nodes_reached = [p for p in path if p['node_type'] == 'end']
+
+    return {
+        'simulation_path': path,
+        'steps_executed': len(path),
+        'end_nodes_reached': end_nodes_reached,
+        'completed': len(end_nodes_reached) > 0,
+        'unvisited_nodes': [
+            {'node_id': n.node_id, 'node_type': n.node_type, 'label': n.label}
+            for n in nodes if n.node_id not in visited
+        ],
+    }, None
 
 
 # ==================== WORKFLOW ====================
@@ -385,6 +583,134 @@ class WorkflowViewSet(viewsets.ModelViewSet):
             WorkflowSerializer(updated, context={'request': request}).data
         )
 
+    # ==================== VALIDATE SAVED WORKFLOW ====================
+
+    @action(detail=True, methods=['post'], url_path='validate')
+    def validate_graph(self, request, pk=None):
+        """
+        POST /api/workflows/{id}/validate/
+
+        Structural analysis of a saved workflow graph — does not modify anything.
+
+        Checks performed
+        ----------------
+        - At least one 'start' node and one 'end' node exist.
+        - No node (other than 'end') is a dead-end (has no outgoing edges).
+        - No node (other than 'start') is orphaned (has no incoming edges).
+        - No cycles exist in the graph (would cause infinite execution).
+        - All nodes are reachable from the first start node.
+
+        Response
+        --------
+        {
+          "valid":        bool,
+          "workflow_id":  int,
+          "workflow_name": str,
+          "status":       str,
+          "node_count":   int,
+          "edge_count":   int,
+          "errors":   [ {"code": str, "message": str, "node_id": str|null} ],
+          "warnings": [ {"code": str, "message": str, "node_id": str|null} ]
+        }
+
+        HTTP 200 is always returned regardless of validity — check the 'valid' field.
+        """
+        workflow = self.get_object()
+        nodes = list(workflow.nodes.all())
+        edges = list(
+            workflow.edges.select_related('source_node', 'target_node').all()
+        )
+
+        # Convert to the dict format _analyze_graph expects.
+        nodes_data = [
+            {'node_id': n.node_id, 'node_type': n.node_type, 'label': n.label}
+            for n in nodes
+        ]
+        edges_data = [
+            {'source_node_id': e.source_node.node_id, 'target_node_id': e.target_node.node_id}
+            for e in edges
+        ]
+
+        errors, warnings = _analyze_graph(nodes_data, edges_data)
+
+        return Response({
+            'valid': len(errors) == 0,
+            'workflow_id': workflow.id,
+            'workflow_name': workflow.name,
+            'status': workflow.status,
+            'node_count': len(nodes),
+            'edge_count': len(edges),
+            'errors': errors,
+            'warnings': warnings,
+        })
+
+    # ==================== SIMULATE SAVED WORKFLOW ====================
+
+    @action(detail=True, methods=['post'], url_path='simulate')
+    def simulate(self, request, pk=None):
+        """
+        POST /api/workflows/{id}/simulate/
+
+        BFS simulation of a saved workflow graph — does not modify anything.
+
+        The simulation visits every node reachable from the chosen start node.
+        For branching / condition nodes ALL outgoing edges are followed so the
+        response shows every reachable path, not a single deterministic branch.
+
+        Body (all optional)
+        -------------------
+        start_node_id : str — node_id of the start node to begin from.
+                              Defaults to the first 'start'-type node found.
+
+        Response
+        --------
+        {
+          "workflow_id":   int,
+          "workflow_name": str,
+          "start_node_id": str,
+          "simulation_path": [
+            {
+              "step":              int,
+              "node_id":           str,
+              "node_type":         str,
+              "node_type_display": str,
+              "label":             str,
+              "description":       str,
+              "came_from":         str|absent,   — node_id of the previous node
+              "via_edge":          str|absent    — label of the traversed edge
+            }, ...
+          ],
+          "steps_executed":    int,
+          "end_nodes_reached": [ <path entries for end nodes> ],
+          "completed":         bool,   — true if at least one end node was reached
+          "unvisited_nodes":   [ {"node_id": str, "node_type": str, "label": str} ]
+        }
+        """
+        workflow = self.get_object()
+        nodes = list(workflow.nodes.all())
+        edges = list(
+            workflow.edges.select_related('source_node', 'target_node').all()
+        )
+
+        if not nodes:
+            return Response(
+                {'error': 'Workflow has no nodes to simulate.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        start_node_id = request.data.get('start_node_id') or None
+        result, error = _simulate_graph(nodes, edges, start_node_id)
+
+        if error:
+            return Response({'error': error}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response({
+            'workflow_id': workflow.id,
+            'workflow_name': workflow.name,
+            'start_node_id': result['simulation_path'][0]['node_id'] if result['simulation_path'] else None,
+            **result,
+        })
+
 
 # ==================== FLAT NODE VIEWSET ====================
 
@@ -564,28 +890,76 @@ class WorkflowValidateView(APIView):
     POST /api/workflows/validate/
 
     Pre-flight validation of a workflow graph payload without persisting it.
+    Useful for validating a graph BEFORE creating the workflow record, or for
+    testing a graph that isn't saved yet.
 
-    Accepts the same body as POST /api/workflows/ (WorkflowBulkSerializer) and
-    runs all validation rules (duplicate node_ids, start/end node requirements
-    for non-draft workflows, edge source/target references, self-loops).
+    For validating a workflow that already exists in the database, use the
+    POST /api/workflows/{id}/validate/ action instead.
 
-    Returns:
-      200 { "valid": true,  "workflow": <validated_data> }  — passes all rules.
-      400 { "valid": false, ... DRF error dict ... }        — validation failed.
+    Input
+    -----
+    Same shape as POST /api/workflows/ but 'name' is optional.
+      status  (optional, default 'draft')
+      nodes   (list of node dicts)
+      edges   (list of edge dicts)
 
-    Use this to surface graph errors before the user submits a workflow for
-    activation.
+    Checks performed
+    ----------------
+    Layer 1 — serializer (WorkflowGraphValidationSerializer):
+      - Duplicate node_id values.
+      - For non-draft: must have at least one 'start' and one 'end' node.
+      - All edge source_node_id / target_node_id reference existing nodes.
+      - No self-loops, no duplicate edges.
+
+    Layer 2 — structural (_analyze_graph):
+      - At least one start node and one end node.
+      - No dead-end non-end nodes.
+      - No orphaned non-start nodes.
+      - No cycles.
+      - All nodes reachable from the first start node.
+
+    Response
+    --------
+    Always returns HTTP 200.  Check the 'valid' field.
+
+    {
+      "valid":    bool,
+      "errors":   [ {"code": str, "message": str, "node_id": str|null} ],
+      "warnings": [ {"code": str, "message": str, "node_id": str|null} ]
+    }
+
+    On serializer-level failure (e.g. duplicate node_ids) the errors are
+    normalised into the same structure and valid=false is returned — a 400
+    is NOT raised so the client always receives a structured response.
     """
 
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
-        serializer = WorkflowBulkSerializer(
+        serializer = WorkflowGraphValidationSerializer(
             data=request.data,
             context={'request': request},
         )
-        serializer.is_valid(raise_exception=True)
+
+        # Collect serializer-level errors as structured issues.
+        if not serializer.is_valid():
+            errors = []
+            for field, messages in serializer.errors.items():
+                for msg in (messages if isinstance(messages, list) else [messages]):
+                    errors.append({
+                        'code': f'invalid_{field}',
+                        'message': str(msg),
+                        'node_id': None,
+                    })
+            return Response({'valid': False, 'errors': errors, 'warnings': []})
+
+        nodes_data = serializer.validated_data.get('nodes', [])
+        edges_data = serializer.validated_data.get('edges', [])
+
+        errors, warnings = _analyze_graph(nodes_data, edges_data)
+
         return Response({
-            'valid': True,
-            'workflow': serializer.validated_data,
+            'valid': len(errors) == 0,
+            'errors': errors,
+            'warnings': warnings,
         })

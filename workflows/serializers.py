@@ -574,3 +574,25 @@ class WorkflowBulkSerializer(serializers.ModelSerializer):
                 self._build_edges(instance, edges_data, node_map)
 
         return instance
+
+
+# ==================== VALIDATE-ONLY SERIALIZER ====================
+
+class WorkflowGraphValidationSerializer(WorkflowBulkSerializer):
+    """
+    Variant of WorkflowBulkSerializer used exclusively by the standalone
+    POST /api/workflows/validate/ endpoint.
+
+    The only difference from WorkflowBulkSerializer is that 'name' is
+    optional (the caller may want to validate a raw graph structure before
+    naming the workflow).  All graph-level validation rules are inherited
+    unchanged from WorkflowBulkSerializer.validate().
+
+    This serializer is never used to create or update a Workflow record;
+    the validate view calls is_valid() and discards the result.
+    """
+
+    name = serializers.CharField(required=False, allow_blank=True, default='')
+
+    class Meta(WorkflowBulkSerializer.Meta):
+        pass

@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'designer',
     'api_designer',
     'workflows',
+    'generator',
     "corsheaders",
 ]
 
@@ -96,8 +97,6 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
-        'USER': 'root',
-        'PASSWORD': 'rootroot',
     }
 }
 
@@ -156,7 +155,7 @@ SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(hours=1),      # Access token expires in 1 hour
     'REFRESH_TOKEN_LIFETIME': timedelta(days=1),      # Refresh token expires in 1 day
     'ROTATE_REFRESH_TOKENS': False,                   # Don't issue new refresh token on refresh
-    'BLACKLIST_AFTER_ROTATION': True,                 # Blacklist old refresh tokens
+    'BLACKLIST_AFTER_ROTATION': False,                # Requires token_blacklist in INSTALLED_APPS — disabled until added
     'UPDATE_LAST_LOGIN': False,                       # Don't update last login on token refresh
     
     'ALGORITHM': 'HS256',                             # JWT signing algorithm

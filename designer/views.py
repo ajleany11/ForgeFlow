@@ -382,8 +382,7 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         """Re-check canvas access on every update to prevent IDOR on stale tokens."""
-        canvas = self.get_object()
-        self._check_canvas_access(canvas)
+        self._check_canvas_access(serializer.instance)
         serializer.save()
 
     def update(self, request, *args, **kwargs):
