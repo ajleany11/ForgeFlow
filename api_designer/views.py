@@ -138,10 +138,13 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         """Scope to the user's projects plus unlinked (project=null) endpoints."""
         user = self.request.user
+        # Scope strictly to the user's projects — project__isnull=True is removed
+        # from the base filter because it would expose every auto-generated
+        # endpoint with a null project to all authenticated users (data leak).
         qs = ApiEndpoint.objects.select_related(
             'request_schema', 'response_schema', 'route_definition', 'project'
         ).filter(
-            _user_project_filter(user) | db_models.Q(project__isnull=True)
+            _user_project_filter(user)
         ).distinct()
 
         project_id = self.request.query_params.get('project')

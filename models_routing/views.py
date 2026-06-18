@@ -55,22 +55,14 @@ from .serializers import (
 )
 
 # Names that conflict with Django auto-fields, Python builtins, or keywords.
-# Validated in ValidationView and used as a reference by ModelDefinitionViewSet.
+# Kept in sync with FIELD_RESERVED_WORDS in serializers.py — update both together.
 RESERVED_WORDS = {
-    'id',
-    'name',
-    'created_at',
-    'updated_at',
-    'class',
-    'def',
-    'import',
-    'from',
-    'return',
-    'if',
-    'for',
-    'while',
-    'pass',
-    'object',
+    'id', 'pk', 'created_at', 'updated_at',
+    'class', 'def', 'import', 'from', 'return', 'if', 'for', 'while', 'pass',
+    'object', 'type', 'lambda', 'none', 'true', 'false', 'and', 'or', 'not',
+    'in', 'is', 'del', 'with', 'as', 'try', 'except', 'finally', 'raise',
+    'yield', 'global', 'nonlocal', 'assert', 'break', 'continue', 'else',
+    'elif', 'print', 'list', 'dict', 'set', 'tuple',
 }
 
 

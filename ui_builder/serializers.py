@@ -17,6 +17,7 @@ PageSerializer                 — a full page with nested component list.
 PageListSerializer             — lightweight list serializer that omits components.
 """
 
+from django.db.models import Q
 from rest_framework import serializers
 
 from .models import ComponentBinding, Page, PageComponent
@@ -66,7 +67,7 @@ class ComponentBindingSerializer(serializers.ModelSerializer):
     page_id = serializers.IntegerField(source='component.page_id', read_only=True)
     page_name = serializers.CharField(source='component.page.name', read_only=True)
     # Writable so flat POST /bindings/ works; nested POST injects component id into data.
-    component = serializers.PrimaryKeyRelatedField(queryset=PageComponent.objects.all())
+    component = serializers.PrimaryKeyRelatedField(queryset=PageComponent.objects.none())
 
     class Meta:
         model = ComponentBinding
@@ -95,6 +96,15 @@ class ComponentBindingSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        request = self.context.get('request')
+        if request and hasattr(request, 'user') and request.user.is_authenticated:
+            user = request.user
+            self.fields['component'].queryset = PageComponent.objects.filter(
+                Q(page__project__created_by=user) | Q(page__project__members__user=user)
+            ).distinct()
 
     def validate_binding_type(self, value):
         """Reject binding_type values that are not in the model's BINDING_TYPE_CHOICES."""
@@ -214,35 +224,20 @@ class PageComponentSerializer(serializers.ModelSerializer):
         return value
 
 
-class PageComponentSummarySerializer(serializers.ModelSerializer):
+class PageComponentSummarySerializer(PageComponentSerializer):
     """
     Lightweight serializer for PageComponent used on list actions.
 
-    Omits the full 'bindings' array and replaces it with a binding_count
-    integer, keeping list responses compact even when components have many
-    bindings.  Use PageComponentSerializer for detail responses.
+    Inherits computed fields from PageComponentSerializer but omits the full
+    'bindings' array and replaces it with a binding_count integer, keeping list
+    responses compact.  Use PageComponentSerializer for detail responses.
     """
 
-    component_type_display = serializers.CharField(source='get_component_type_display', read_only=True)
-    children_count = serializers.SerializerMethodField()
     binding_count = serializers.SerializerMethodField()
 
-    class Meta:
-        model = PageComponent
-        fields = [
-            'id',
-            'component_id',
-            'component_type',
-            'component_type_display',
-            'label',
-            'order',
-            'parent',
-            'children_count',
-            'binding_count',
-        ]
-
-    def get_children_count(self, obj):
-        return obj.children.count()
+    class Meta(PageComponentSerializer.Meta):
+        fields = ['id', 'component_id', 'component_type', 'component_type_display',
+                  'label', 'order', 'parent', 'children_count', 'binding_count']
 
     def get_binding_count(self, obj):
         return obj.bindings.count()
@@ -324,31 +319,14 @@ class PageSerializer(serializers.ModelSerializer):
         return value
 
 
-class PageListSerializer(serializers.ModelSerializer):
+class PageListSerializer(PageSerializer):
     """
     Lightweight serializer for Page used on the list action.
 
-    Omits the nested 'components' array and replaces it with a
-    component_count integer.  Use PageSerializer for detail responses.
+    Inherits computed fields from PageSerializer but omits the heavy 'components'
+    array and 'metadata' field.  Use PageSerializer for detail responses.
     """
 
-    status_display = serializers.CharField(source='get_status_display', read_only=True)
-    component_count = serializers.SerializerMethodField()
-
-    class Meta:
-        model = Page
-        fields = [
-            'id',
-            'project',
-            'name',
-            'slug',
-            'description',
-            'status',
-            'status_display',
-            'component_count',
-            'created_at',
-            'updated_at',
-        ]
-
-    def get_component_count(self, obj):
-        return obj.components.count()
+    class Meta(PageSerializer.Meta):
+        fields = ['id', 'project', 'name', 'slug', 'description', 'status',
+                  'status_display', 'component_count', 'created_at', 'updated_at']

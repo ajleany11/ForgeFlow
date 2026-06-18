@@ -15,6 +15,7 @@ DRFPreviewSerializer     — the full preview request; resolves fields from a
                            names used in generated code.
 """
 
+from django.db import models as db_models
 from rest_framework import serializers
 
 from models_routing.models import ModelDefinition, RouteDefinition
@@ -261,12 +262,12 @@ class DRFPreviewSerializer(serializers.Serializer):
     """
 
     route_definition = serializers.PrimaryKeyRelatedField(
-        queryset=RouteDefinition.objects.all(),
+        queryset=RouteDefinition.objects.none(),  # scoped to user in __init__
         required=False,
         allow_null=True,
     )
     model_definition = serializers.PrimaryKeyRelatedField(
-        queryset=ModelDefinition.objects.all(),
+        queryset=ModelDefinition.objects.none(),  # scoped to user in __init__
         required=False,
         allow_null=True,
     )
@@ -276,6 +277,26 @@ class DRFPreviewSerializer(serializers.Serializer):
     viewset_name = serializers.CharField(required=False, allow_null=True, default=None)
     router_prefix = serializers.CharField(required=False, allow_null=True, default=None)
     router_basename = serializers.CharField(required=False, allow_null=True, default=None)
+
+    def __init__(self, *args, **kwargs):
+        """
+        Scope model_definition and route_definition querysets to the requesting
+        user's accessible projects to prevent IDOR via unrestricted PKRelatedField.
+        """
+        super().__init__(*args, **kwargs)
+        request = self.context.get('request')
+        if request and hasattr(request, 'user') and request.user.is_authenticated:
+            user = request.user
+            user_q = (
+                db_models.Q(project__created_by=user) |
+                db_models.Q(project__members__user=user)
+            )
+            self.fields['model_definition'].queryset = (
+                ModelDefinition.objects.filter(user_q).distinct()
+            )
+            self.fields['route_definition'].queryset = (
+                RouteDefinition.objects.filter(user_q).distinct()
+            )
 
     def validate(self, attrs):
         """Require at least one source of field information."""

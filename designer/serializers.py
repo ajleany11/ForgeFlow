@@ -193,43 +193,17 @@ class CanvasStateSerializer(serializers.ModelSerializer):
         return value
 
 
-class CanvasStateListSerializer(serializers.ModelSerializer):
+class CanvasStateListSerializer(CanvasStateSerializer):
     """
     Lightweight serializer used on GET /api/architecture/canvases/ (list action).
 
-    Identical to CanvasStateSerializer except the 'nodes', 'edges', and
-    'viewport' fields are omitted.  This keeps list responses small even when
-    individual canvases store hundreds of nodes and edges.
+    Inherits all computed fields from CanvasStateSerializer but omits the heavy
+    'nodes', 'edges', and 'viewport' JSON arrays.  This keeps list responses
+    small even when individual canvases store hundreds of nodes and edges.
 
-    Use the detail endpoint (GET /canvases/{id}/) to retrieve the full payload
-    including the node and edge arrays.
+    Use the detail endpoint (GET /canvases/{id}/) to retrieve the full payload.
     """
 
-    project_name = serializers.CharField(source='project.name', read_only=True)
-    project_slug = serializers.CharField(source='project.slug', read_only=True)
-    canvas_type_display = serializers.CharField(source='get_canvas_type_display', read_only=True)
-    node_count = serializers.SerializerMethodField()
-    edge_count = serializers.SerializerMethodField()
-
-    class Meta:
-        model = CanvasState
-        fields = [
-            'id',
-            'project',
-            'project_name',
-            'project_slug',
-            'name',
-            'canvas_type',
-            'canvas_type_display',
-            'node_count',
-            'edge_count',
-            'created_at',
-            'updated_at',
-        ]
-        read_only_fields = ['id', 'project', 'created_at', 'updated_at']
-
-    def get_node_count(self, obj):
-        return len(obj.nodes) if isinstance(obj.nodes, list) else 0
-
-    def get_edge_count(self, obj):
-        return len(obj.edges) if isinstance(obj.edges, list) else 0
+    class Meta(CanvasStateSerializer.Meta):
+        fields = [f for f in CanvasStateSerializer.Meta.fields
+                  if f not in ('nodes', 'edges', 'viewport')]

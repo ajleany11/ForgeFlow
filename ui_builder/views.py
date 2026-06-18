@@ -120,10 +120,16 @@ class PageViewSet(viewsets.ModelViewSet):
         return PageSerializer
 
     def get_queryset(self):
-        """Return pages accessible to the current user plus unlinked (project=null) pages."""
+        """
+        Return pages belonging to the current user's projects.
+
+        project__isnull=True is intentionally excluded: including it would expose
+        every draft page (any user's unlinked page) to every authenticated user
+        because _check_page_access() returns immediately when project is None.
+        """
         user = self.request.user
         qs = Page.objects.filter(
-            _user_page_filter(user) | db_models.Q(project__isnull=True)
+            _user_page_filter(user)
         ).distinct()
 
         project_id = self.request.query_params.get('project')
