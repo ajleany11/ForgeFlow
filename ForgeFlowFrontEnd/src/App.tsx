@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { AppShell } from './components/AppShell/AppShell';
 import { Login } from './components/Login';
+import { ArchitectureDesignerPage } from './pages/ArchitectureDesignerPage';
 import { Dashboard } from './pages/Dashboard';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
 import api from './api/api';
@@ -242,6 +243,8 @@ const App: React.FC = () => {
           onRetry={loadDashboardData}
           onLogout={handleLogout}
         />
+      ) : activePage === 'Architecture' ? (
+        <ArchitectureDesignerPage project={currentProject} />
       ) : featurePages.has(activePage) ? (
         <FeatureLandingPage
           page={activePage}
