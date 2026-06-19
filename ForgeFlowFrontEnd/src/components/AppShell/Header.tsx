@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import type { Activity } from '../../api/dashboardApi';
 
 type HeaderProps = {
   projectName: string;
@@ -6,6 +7,7 @@ type HeaderProps = {
   userRole: string;
   userInitials: string;
   notificationCount: number;
+  notifications: Activity[];
   searchValue: string;
   onSearchChange: (value: string) => void;
 };
@@ -16,9 +18,37 @@ export const Header: React.FC<HeaderProps> = ({
   userRole,
   userInitials,
   notificationCount,
+  notifications,
   searchValue,
   onSearchChange,
 }) => {
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const notificationsRef = useRef<HTMLDivElement | null>(null);
+  const visibleNotifications = notifications.slice(0, 6);
+
+  useEffect(() => {
+    if (!isNotificationsOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (notificationsRef.current?.contains(event.target as Node)) return;
+      setIsNotificationsOpen(false);
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsNotificationsOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isNotificationsOpen]);
+
   return (
     <header className="ff-header">
       <div className="ff-project-picker">
@@ -39,10 +69,41 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="ff-header-actions">
-        <button type="button" aria-label="Notifications" className="ff-icon-button">
-          N
-          {notificationCount > 0 && <span className="ff-notification-badge">{notificationCount}</span>}
-        </button>
+        <div className="ff-notifications-menu" ref={notificationsRef}>
+          <button
+            type="button"
+            aria-expanded={isNotificationsOpen}
+            aria-label="Notifications"
+            className="ff-icon-button ff-notification-button"
+            onClick={() => setIsNotificationsOpen((isOpen) => !isOpen)}
+          >
+            <span className="ff-notification-mark" aria-hidden="true">N</span>
+            <span className="ff-notification-label">Notifications</span>
+            {notificationCount > 0 && <span className="ff-notification-badge">{notificationCount}</span>}
+          </button>
+          {isNotificationsOpen && (
+            <section className="ff-notifications-panel" aria-label="Notifications">
+              <div className="ff-notifications-panel-header">
+                <strong>Notifications</strong>
+                <span>{notificationCount} new</span>
+              </div>
+              <div className="ff-notifications-list">
+                {visibleNotifications.length > 0 ? visibleNotifications.map((activity) => (
+                  <article className="ff-notification-item" key={`${activity.name}-${activity.time}-${activity.action}`}>
+                    <span className="ff-avatar ff-avatar-small" style={{ background: activity.color }}>{activity.avatar}</span>
+                    <div>
+                      <p><strong>{activity.name}</strong> {activity.action}</p>
+                      <span>{activity.time}</span>
+                    </div>
+                    <span className={`ff-tag ${activity.tagTone}`}>{activity.tag}</span>
+                  </article>
+                )) : (
+                  <div className="ff-notification-empty">No notifications yet.</div>
+                )}
+              </div>
+            </section>
+          )}
+        </div>
         <button type="button" aria-label="Help" className="ff-icon-button">?</button>
         <div className="ff-header-user">
           <span className="ff-user-avatar">{userInitials}</span>

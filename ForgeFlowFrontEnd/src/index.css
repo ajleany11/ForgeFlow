@@ -303,6 +303,98 @@ a {
   font-weight: 700;
 }
 
+.ff-notifications-menu {
+  position: relative;
+  display: inline-flex;
+}
+
+.ff-notification-button {
+  gap: 8px;
+}
+
+.ff-notification-label {
+  display: none;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.ff-notifications-panel {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 12px);
+  right: 0;
+  width: min(380px, calc(100vw - 32px));
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  background: #ffffff;
+  box-shadow: 0 20px 55px rgba(26, 39, 74, 0.18);
+}
+
+.ff-notifications-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ff-notifications-panel-header strong {
+  color: var(--ff-text);
+  font-size: 14px;
+}
+
+.ff-notifications-panel-header span {
+  color: var(--ff-muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ff-notifications-list {
+  display: grid;
+  gap: 8px;
+}
+
+.ff-notification-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 10px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 7px;
+  background: #fbfcff;
+}
+
+.ff-notification-item div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.ff-notification-item p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #33405e;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.ff-notification-item div > span,
+.ff-notification-empty {
+  color: var(--ff-muted);
+  font-size: 12px;
+}
+
+.ff-notification-empty {
+  padding: 18px;
+  border: 1px dashed var(--ff-border);
+  border-radius: 7px;
+  background: #fbfcff;
+  text-align: center;
+}
+
 .ff-header-user {
   gap: 10px;
   padding-left: 14px;
@@ -393,6 +485,108 @@ a {
   gap: 10px;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+.ff-project-dialog-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+
+.ff-project-dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: rgba(16, 24, 45, 0.42);
+}
+
+.ff-project-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(500px, 100%);
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  background: #ffffff;
+  box-shadow: 0 24px 70px rgba(16, 24, 45, 0.22);
+}
+
+.ff-project-dialog h2 {
+  margin: 4px 0 0;
+  color: var(--ff-text);
+  font-size: 22px;
+  letter-spacing: 0;
+}
+
+.ff-project-dialog p {
+  margin: 7px 0 0;
+  color: var(--ff-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ff-project-dialog-kicker,
+.ff-project-dialog label span {
+  color: var(--ff-muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.ff-project-dialog label {
+  display: grid;
+  gap: 6px;
+}
+
+.ff-project-dialog input,
+.ff-project-dialog textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid var(--ff-border);
+  border-radius: 7px;
+  outline: 0;
+  color: var(--ff-text);
+  background: #ffffff;
+}
+
+.ff-project-dialog textarea {
+  min-height: 86px;
+  resize: vertical;
+}
+
+.ff-project-dialog input:focus,
+.ff-project-dialog textarea:focus {
+  border-color: var(--ff-primary);
+  box-shadow: 0 0 0 3px rgba(101, 70, 216, 0.1);
+}
+
+.ff-project-dialog input[aria-invalid="true"] {
+  border-color: var(--ff-red);
+}
+
+.ff-project-form-error {
+  padding: 10px 12px;
+  border: 1px solid #ffd5b5;
+  border-radius: 7px;
+  color: #9d3d12;
+  background: #fff7ed;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ff-project-dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .ff-button,
@@ -3072,6 +3266,36 @@ a {
 
   .ff-header-actions {
     justify-content: space-between;
+  }
+
+  .ff-notifications-menu {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .ff-notification-button {
+    width: 100%;
+    height: 40px;
+    justify-content: flex-start;
+    padding: 0 12px;
+    border: 1px solid var(--ff-border);
+    border-radius: 7px;
+    background: #ffffff;
+  }
+
+  .ff-notification-label {
+    display: inline;
+  }
+
+  .ff-notification-badge {
+    top: 11px;
+    right: 12px;
+  }
+
+  .ff-notifications-panel {
+    position: static;
+    width: 100%;
+    margin-top: 10px;
   }
 
   .ff-main-content {

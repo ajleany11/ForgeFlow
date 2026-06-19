@@ -25,6 +25,13 @@ export type ProjectSummary = {
   weeklyProgressChange?: number;
 };
 
+export type CreateProjectPayload = {
+  name: string;
+  slug: string;
+  description?: string;
+  settings?: Record<string, unknown>;
+};
+
 export type Activity = {
   avatar: string;
   color: string;
@@ -236,6 +243,11 @@ export const fallbackDashboardData: DashboardData = {
 
 export async function getProjects() {
   const response = await api.get<ProjectSummary[]>("/projects/");
+  return response.data;
+}
+
+export async function createProject(payload: CreateProjectPayload) {
+  const response = await api.post<ProjectSummary>("/projects/", payload);
   return response.data;
 }
 
