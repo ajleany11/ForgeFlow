@@ -1,7 +1,7 @@
 import React from 'react';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
-import type { SprintSummary } from '../../api/dashboardApi';
+import type { Activity, SprintSummary } from '../../api/dashboardApi';
 
 interface AppShellProps {
     children: React.ReactNode;
@@ -11,6 +11,7 @@ interface AppShellProps {
     userRole: string;
     userInitials: string;
     notificationCount: number;
+    notifications: Activity[];
     searchValue: string;
     sprint: SprintSummary;
     onSearchChange: (value: string) => void;
@@ -25,6 +26,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     userRole,
     userInitials,
     notificationCount,
+    notifications,
     searchValue,
     sprint,
     onSearchChange,
@@ -41,6 +43,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                         userRole={userRole}
                         userInitials={userInitials}
                         notificationCount={notificationCount}
+                        notifications={notifications}
                         searchValue={searchValue}
                         onSearchChange={onSearchChange}
                     />

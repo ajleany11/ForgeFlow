@@ -1,5 +1,5 @@
-import React from 'react';
-import type { DashboardData } from '../api/dashboardApi';
+import React, { useMemo, useState } from 'react';
+import type { CreateProjectPayload, DashboardData } from '../api/dashboardApi';
 
 type DashboardProps = {
   data: DashboardData;
@@ -7,6 +7,8 @@ type DashboardProps = {
   error: string | null;
   onRetry: () => void;
   onLogout: () => void;
+  onNavigate: (page: string) => void;
+  onCreateProject: (payload: CreateProjectPayload) => Promise<void>;
 };
 
 const Avatar: React.FC<{ label: string; color: string; small?: boolean }> = ({ label, color, small }) => (
@@ -39,8 +41,29 @@ const EmptyState: React.FC<{ message: string }> = ({ message }) => (
   <div className="ff-empty-state">{message}</div>
 );
 
-export const Dashboard: React.FC<DashboardProps> = ({ data, isLoading, error, onRetry, onLogout }) => {
+const slugifyProjectName = (value: string) => value
+  .toLowerCase()
+  .trim()
+  .replace(/[^a-z0-9]+/g, '-')
+  .replace(/^-+|-+$/g, '');
+
+export const Dashboard: React.FC<DashboardProps> = ({
+  data,
+  isLoading,
+  error,
+  onRetry,
+  onLogout,
+  onNavigate,
+  onCreateProject,
+}) => {
   const { project, stats } = data;
+  const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
+  const [projectName, setProjectName] = useState('');
+  const [projectSlug, setProjectSlug] = useState('');
+  const [projectDescription, setProjectDescription] = useState('');
+  const [hasEditedSlug, setHasEditedSlug] = useState(false);
+  const [isCreatingProject, setIsCreatingProject] = useState(false);
+  const [createProjectError, setCreateProjectError] = useState<string | null>(null);
   const displayName = data.user.displayName || data.user.firstName || data.user.username;
   const moreTeamMembers = Math.max(stats.activeTeamMembers - data.teamMembers.length, 0);
   const columnCount = (title: string) => data.kanbanColumns.find((column) => column.title === title)?.count || 0;
@@ -53,6 +76,62 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, isLoading, error, on
   const progressEnd = totalTasks ? todoEnd + (inProgressTasks / totalTasks) * 100 : 0;
   const reviewEnd = totalTasks ? progressEnd + (inReviewTasks / totalTasks) * 100 : 0;
   const donutBackground = `conic-gradient(#aeb5c5 0 ${todoEnd}%, #6a45d8 ${todoEnd}% ${progressEnd}%, #f7b538 ${progressEnd}% ${reviewEnd}%, #45b965 ${reviewEnd}% 100%)`;
+  const trimmedProjectName = useMemo(() => projectName.trim(), [projectName]);
+  const trimmedProjectSlug = useMemo(() => projectSlug.trim(), [projectSlug]);
+
+  const resetCreateProjectForm = () => {
+    setProjectName('');
+    setProjectSlug('');
+    setProjectDescription('');
+    setHasEditedSlug(false);
+    setCreateProjectError(null);
+  };
+
+  const openCreateProjectModal = () => {
+    resetCreateProjectForm();
+    setIsCreateProjectOpen(true);
+  };
+
+  const closeCreateProjectModal = () => {
+    if (isCreatingProject) return;
+    setIsCreateProjectOpen(false);
+    resetCreateProjectForm();
+  };
+
+  const handleProjectNameChange = (value: string) => {
+    setProjectName(value);
+    if (!hasEditedSlug) {
+      setProjectSlug(slugifyProjectName(value));
+    }
+  };
+
+  const handleCreateProjectSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setCreateProjectError(null);
+
+    if (!trimmedProjectName || !trimmedProjectSlug) {
+      setCreateProjectError('Project name and slug are required.');
+      return;
+    }
+
+    setIsCreatingProject(true);
+
+    try {
+      await onCreateProject({
+        name: trimmedProjectName,
+        slug: trimmedProjectSlug,
+        description: projectDescription.trim(),
+        settings: {},
+      });
+      setIsCreateProjectOpen(false);
+      resetCreateProjectForm();
+    } catch (createError) {
+      console.error('Unable to create project:', createError);
+      setCreateProjectError('Unable to create project. Check the name and slug, then try again.');
+    } finally {
+      setIsCreatingProject(false);
+    }
+  };
 
   return (
     <div className="ff-dashboard">
@@ -66,15 +145,76 @@ export const Dashboard: React.FC<DashboardProps> = ({ data, isLoading, error, on
 
       <div className="ff-dashboard-top">
         <div>
-          <h1>Good morning, {displayName}!</h1>
+          <h1>Hello, {displayName}!</h1>
           <p>Here's what's happening with {project.name || 'your project'} today.</p>
         </div>
         <div className="ff-dashboard-actions">
-          <button className="ff-button ff-button-secondary" type="button">Project Settings</button>
-          <button className="ff-button ff-button-primary" type="button">+ New</button>
+          <button className="ff-button ff-button-secondary" type="button" onClick={() => onNavigate('Project Settings')}>Project Settings</button>
+          <button className="ff-button ff-button-primary" type="button" onClick={openCreateProjectModal}>+ New</button>
           <button className="ff-button ff-button-danger" type="button" onClick={onLogout}>Log Out</button>
         </div>
       </div>
+
+      {isCreateProjectOpen && (
+        <div className="ff-project-dialog-layer" role="presentation">
+          <button
+            aria-label="Close project creation dialog"
+            className="ff-project-dialog-backdrop"
+            disabled={isCreatingProject}
+            type="button"
+            onClick={closeCreateProjectModal}
+          />
+          <form className="ff-project-dialog" onSubmit={handleCreateProjectSubmit}>
+            <div>
+              <span className="ff-project-dialog-kicker">New project</span>
+              <h2>Create project</h2>
+              <p>Set up a project workspace for models, tasks, timelines, and generated output.</p>
+            </div>
+            <label>
+              <span>Project name</span>
+              <input
+                aria-invalid={createProjectError && !trimmedProjectName ? 'true' : 'false'}
+                autoFocus
+                disabled={isCreatingProject}
+                placeholder="Inventory Automation"
+                required
+                value={projectName}
+                onChange={(event) => handleProjectNameChange(event.target.value)}
+              />
+            </label>
+            <label>
+              <span>Slug</span>
+              <input
+                aria-invalid={createProjectError && !trimmedProjectSlug ? 'true' : 'false'}
+                disabled={isCreatingProject}
+                placeholder="inventory-automation"
+                required
+                value={projectSlug}
+                onChange={(event) => {
+                  setHasEditedSlug(true);
+                  setProjectSlug(slugifyProjectName(event.target.value));
+                }}
+              />
+            </label>
+            <label>
+              <span>Description</span>
+              <textarea
+                disabled={isCreatingProject}
+                placeholder="Describe the business goal or delivery scope."
+                value={projectDescription}
+                onChange={(event) => setProjectDescription(event.target.value)}
+              />
+            </label>
+            {createProjectError && <div className="ff-project-form-error">{createProjectError}</div>}
+            <div className="ff-project-dialog-actions">
+              <button className="ff-button ff-button-secondary" disabled={isCreatingProject} type="button" onClick={closeCreateProjectModal}>Cancel</button>
+              <button className="ff-button ff-button-primary" disabled={isCreatingProject} type="submit">
+                {isCreatingProject ? 'Creating...' : 'Create project'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       <div className="ff-stats-grid">
         <StatCard

@@ -8,10 +8,12 @@ import { FeatureLandingPage } from './pages/FeatureLandingPage';
 import api from './api/api';
 import { getCurrentUser, refreshAccessToken } from './api/authApi';
 import {
+  createProject,
   fallbackDashboardData,
   getDashboardSummary,
   getProjectDashboard,
   getProjects,
+  type CreateProjectPayload,
   type DashboardData,
   type ProjectSummary,
 } from './api/dashboardApi';
@@ -218,6 +220,21 @@ const App: React.FC = () => {
 
   const handleLogout = resetAuth;
 
+  const handleCreateProject = useCallback(async (payload: CreateProjectPayload) => {
+    const createdProject = await createProject(payload);
+    const [user, nextDashboard] = await Promise.all([
+      getCurrentUser(),
+      getProjectDashboard(createdProject.slug),
+    ]);
+
+    setCurrentProject(createdProject);
+    setDashboardData(mergeUserIntoDashboard(nextDashboard, user));
+    setDashboardError(null);
+    setFeaturePageData(null);
+    setFeaturePageError(null);
+    setActivePage('Dashboard');
+  }, []);
+
   if (!token) {
     return <Login onLogin={handleLogin} />;
   }
@@ -230,6 +247,7 @@ const App: React.FC = () => {
       userRole={dashboardData.user.role}
       userInitials={dashboardData.user.initials}
       notificationCount={dashboardData.navigation.notificationCount}
+      notifications={dashboardData.activities}
       searchValue={searchValue}
       sprint={dashboardData.sprint}
       onSearchChange={setSearchValue}
@@ -242,6 +260,8 @@ const App: React.FC = () => {
           error={dashboardError}
           onRetry={loadDashboardData}
           onLogout={handleLogout}
+          onNavigate={setActivePage}
+          onCreateProject={handleCreateProject}
         />
       ) : activePage === 'Architecture' ? (
         <ArchitectureDesignerPage project={currentProject} />
