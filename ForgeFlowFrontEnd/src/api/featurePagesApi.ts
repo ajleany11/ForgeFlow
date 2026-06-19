@@ -4,6 +4,7 @@ export type FeatureMetadata = {
   page: string;
   status: string;
   description: string;
+  stats?: Record<string, number>;
 };
 
 export type FieldDefinition = {
