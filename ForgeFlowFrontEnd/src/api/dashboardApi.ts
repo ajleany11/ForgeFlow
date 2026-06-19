@@ -71,8 +71,15 @@ export type TimelineRow = {
 };
 
 export type TeamMember = {
+  id?: number;
+  user_id?: number;
+  username?: string;
+  email?: string;
+  full_name?: string;
   initials: string;
   color: string;
+  role?: string;
+  joined_at?: string;
 };
 
 export type SprintSummary = {

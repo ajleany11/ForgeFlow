@@ -2,6 +2,7 @@ import React from 'react';
 import type { FeaturePageData, ModelDefinition, RelationshipDefinition, RouteDefinition } from '../api/featurePagesApi';
 import type { DashboardData, ProjectSummary } from '../api/dashboardApi';
 import { ModelCatalog } from '../components/Models/ModelCatalog';
+import { WorkspaceLandingPage } from './WorkspaceLandingPage';
 
 type FeatureLandingPageProps = {
   page: string;
@@ -73,6 +74,18 @@ const fallbackCopy: PageCopy = {
   secondaryAction: 'Review Data',
   focus: ['Live data', 'Project context', 'Team activity'],
 };
+
+const workspaceLandingPages = new Set([
+  'UI Builder',
+  'Workflows',
+  'API Designer',
+  'Tasks',
+  'Kanban Board',
+  'Timeline',
+  'Milestones',
+  'Discussions',
+  'Team',
+]);
 
 const formatModelName = (model: ModelDefinition) => `${model.app_label}.${model.name}`;
 
@@ -250,6 +263,20 @@ export const FeatureLandingPage: React.FC<FeatureLandingPageProps> = ({
           </section>
         </div>
       </div>
+    );
+  }
+
+  if (workspaceLandingPages.has(page)) {
+    return (
+      <WorkspaceLandingPage
+        page={page}
+        data={data}
+        dashboardData={dashboardData}
+        project={project}
+        isLoading={isLoading}
+        error={error}
+        onRetry={onRetry}
+      />
     );
   }
 
