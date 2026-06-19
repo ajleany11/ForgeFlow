@@ -2287,6 +2287,392 @@ a {
   line-height: 1.4;
 }
 
+.ff-architecture-page {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+
+.ff-architecture-header,
+.ff-architecture-actions,
+.ff-architecture-toolbar,
+.ff-architecture-detail-actions,
+.ff-architecture-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ff-architecture-header {
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.ff-architecture-header h1 {
+  margin: 0;
+  color: var(--ff-text);
+  font-size: 34px;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+
+.ff-architecture-header p {
+  max-width: 760px;
+  margin: 8px 0 0;
+  color: var(--ff-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ff-architecture-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.ff-architecture-workspace {
+  overflow: hidden;
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  background: #ffffff;
+  box-shadow: var(--ff-shadow);
+}
+
+.ff-architecture-toolbar {
+  justify-content: flex-end;
+  min-height: 54px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--ff-border);
+  background: #fbfcff;
+}
+
+.ff-architecture-toolbar button {
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--ff-border);
+  border-radius: 6px;
+  color: #39435c;
+  background: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ff-architecture-toolbar span {
+  min-width: 48px;
+  color: var(--ff-muted);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: right;
+}
+
+.ff-architecture-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  min-height: 660px;
+}
+
+.ff-architecture-canvas {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  background-color: #f8faff;
+  background-image:
+    linear-gradient(rgba(101, 70, 216, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(101, 70, 216, 0.07) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.ff-architecture-stage {
+  position: relative;
+  width: 1800px;
+  height: 1100px;
+  transform-origin: 0 0;
+}
+
+.ff-architecture-edges {
+  position: absolute;
+  inset: 0;
+  width: 1800px;
+  height: 1100px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ff-architecture-edges path {
+  fill: none;
+  stroke: #7a86a3;
+  stroke-width: 2;
+}
+
+.ff-architecture-edges marker path {
+  fill: #7a86a3;
+}
+
+.ff-architecture-node {
+  position: absolute;
+  width: 190px;
+  min-height: 108px;
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  align-items: start;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid #cfd9ea;
+  border-radius: 8px;
+  color: var(--ff-text);
+  background: #ffffff;
+  box-shadow: 0 12px 28px rgba(26, 39, 74, 0.1);
+  text-align: left;
+  user-select: none;
+  touch-action: none;
+}
+
+.ff-architecture-node.selected {
+  border-color: var(--ff-primary);
+  box-shadow: 0 0 0 3px rgba(101, 70, 216, 0.16), 0 16px 32px rgba(26, 39, 74, 0.14);
+}
+
+.ff-architecture-node.connect-source {
+  border-color: #2cad5f;
+  box-shadow: 0 0 0 3px rgba(44, 173, 95, 0.18), 0 16px 32px rgba(26, 39, 74, 0.14);
+}
+
+.ff-architecture-node-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 7px;
+  color: #ffffff;
+  background: var(--ff-primary);
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.ff-architecture-node.frontend .ff-architecture-node-icon {
+  background: #3678dc;
+}
+
+.ff-architecture-node.api .ff-architecture-node-icon {
+  background: #6546d8;
+}
+
+.ff-architecture-node.service .ff-architecture-node-icon {
+  background: #2cad5f;
+}
+
+.ff-architecture-node.database .ff-architecture-node-icon {
+  background: #1d5f8f;
+}
+
+.ff-architecture-node.external .ff-architecture-node-icon {
+  background: #d48a1f;
+}
+
+.ff-architecture-node.worker .ff-architecture-node-icon {
+  background: #8f53b5;
+}
+
+.ff-architecture-node-copy {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.ff-architecture-node-copy strong {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.ff-architecture-node-copy small {
+  color: var(--ff-muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.ff-architecture-empty {
+  position: absolute;
+  left: 120px;
+  top: 120px;
+  width: 360px;
+  display: grid;
+  gap: 10px;
+  padding: 20px;
+  border: 1px dashed var(--ff-border);
+  border-radius: var(--ff-radius);
+  color: var(--ff-muted);
+  background: rgba(255, 255, 255, 0.88);
+}
+
+.ff-architecture-empty strong {
+  color: var(--ff-text);
+}
+
+.ff-architecture-empty p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ff-architecture-details {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 18px;
+  border-left: 1px solid var(--ff-border);
+  background: #ffffff;
+}
+
+.ff-architecture-connect-state {
+  padding: 12px;
+  border: 1px solid #ccebd8;
+  border-radius: 7px;
+  color: #14683d;
+  background: #f1fbf5;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.ff-architecture-detail-card,
+.ff-architecture-edge-list article {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 7px;
+  background: #fbfcff;
+}
+
+.ff-architecture-detail-card h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 18px;
+}
+
+.ff-architecture-detail-card p,
+.ff-architecture-edge-list p {
+  margin: 0;
+  color: var(--ff-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.ff-architecture-type {
+  justify-self: start;
+  padding: 4px 8px;
+  border-radius: 5px;
+  color: #44506a;
+  background: #eef4ff;
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.ff-architecture-detail-actions {
+  justify-content: flex-end;
+}
+
+.ff-architecture-detail-actions button,
+.ff-architecture-edge-list button {
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--ff-border);
+  border-radius: 5px;
+  color: var(--ff-text);
+  background: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ff-architecture-detail-actions button:last-child,
+.ff-architecture-edge-list button {
+  color: #a93535;
+  border-color: #f3c0c0;
+  background: #fff5f5;
+}
+
+.ff-architecture-edge-list {
+  display: grid;
+  gap: 10px;
+}
+
+.ff-architecture-dialog-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+
+.ff-architecture-dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: rgba(16, 24, 45, 0.42);
+}
+
+.ff-architecture-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(480px, 100%);
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  background: #ffffff;
+  box-shadow: 0 24px 70px rgba(16, 24, 45, 0.22);
+}
+
+.ff-architecture-dialog label {
+  display: grid;
+  gap: 6px;
+}
+
+.ff-architecture-dialog label span {
+  color: var(--ff-muted);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.ff-architecture-dialog input,
+.ff-architecture-dialog select,
+.ff-architecture-dialog textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 11px;
+  border: 1px solid var(--ff-border);
+  border-radius: 7px;
+  color: var(--ff-text);
+  background: #ffffff;
+}
+
+.ff-architecture-dialog textarea {
+  min-height: 86px;
+  resize: vertical;
+}
+
+.ff-architecture-dialog input:focus,
+.ff-architecture-dialog select:focus,
+.ff-architecture-dialog textarea:focus {
+  outline: 2px solid rgba(101, 70, 216, 0.22);
+  border-color: var(--ff-primary);
+}
+
+.ff-architecture-dialog-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
 @media (max-width: 1500px) {
   .ff-sidebar {
     width: 232px;
@@ -2385,6 +2771,26 @@ a {
   .ff-feature-hero {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .ff-architecture-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ff-architecture-actions,
+  .ff-architecture-toolbar {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .ff-architecture-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-architecture-details {
+    border-top: 1px solid var(--ff-border);
+    border-left: 0;
   }
 
   .ff-feature-actions {
