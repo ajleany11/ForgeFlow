@@ -44,4 +44,7 @@ urlpatterns = [
 
     # Generator API
     path('api/generator/', include('generator.urls')),
+
+    # Comments API
+    path('api/comments/', include('comments.urls')),
 ]
