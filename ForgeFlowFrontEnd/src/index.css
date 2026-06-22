@@ -1707,11 +1707,25 @@ a {
   font-size: 11px;
 }
 
+.ff-model-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .ff-model-manage-button {
   flex: 0 0 auto;
   min-height: 32px;
   padding: 0 10px;
   font-size: 12px;
+}
+
+.ff-model-delete-button {
+  color: #a93535;
+  border-color: #f3c0c0;
+  background: #fff5f5;
 }
 
 .ff-model-catalog-state {
@@ -3638,6 +3652,10 @@ a {
   .ff-model-card-footer {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .ff-model-card-actions {
+    justify-content: flex-start;
   }
 
   .ff-task-overview {
