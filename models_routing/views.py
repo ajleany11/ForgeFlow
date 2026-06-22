@@ -79,6 +79,11 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
     PATCH  /api/models-routing/models/{id}/
     DELETE /api/models-routing/models/{id}/
 
+    Filters on GET /models/
+    -----------------------
+    ?project=<id> — narrow to one project's models. Without this, the list
+                    includes every model in every project the user can access.
+
     Uses lookup_field = 'id' (matches the URL kwarg 'id' in nested actions).
 
     Nested field endpoints
@@ -116,11 +121,21 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
     lookup_field = 'id'
 
     def get_queryset(self):
-        """Return models belonging to the user's accessible projects."""
+        """
+        Return models belonging to the user's accessible projects.
+
+        ?project=<id> narrows to a single project — without this, every
+        project a user belongs to shows the exact same full model list,
+        since the access-control filter alone matches across all of them.
+        """
         user = self.request.user
-        return ModelDefinition.objects.filter(
+        qs = ModelDefinition.objects.filter(
             db_models.Q(project__created_by=user) | db_models.Q(project__members__user=user)
         ).distinct()
+        project_id = self.request.query_params.get('project')
+        if project_id:
+            qs = qs.filter(project_id=project_id)
+        return qs
 
     def perform_create(self, serializer):
         """Validate project access before creating a new model definition."""
@@ -381,6 +396,7 @@ class RelationshipDefinitionViewSet(viewsets.ModelViewSet):
 
     Filters on GET /relationships/
     -------------------------------
+    ?project=<id>              — narrow to one project's relationships
     ?from_model=<id>          — filter by source model ID
     ?to_model=<id>            — filter by target model ID
     ?relationship_type=<str>  — filter by type code (fk, oto, mtm)
@@ -405,17 +421,26 @@ class RelationshipDefinitionViewSet(viewsets.ModelViewSet):
         )
 
     def get_queryset(self):
-        """Return relationships where from_model is in the user's accessible projects."""
+        """
+        Return relationships where from_model is in the user's accessible projects.
+
+        ?project=<id> narrows to one project's relationships — same gap as
+        ModelDefinitionViewSet: without it, every project shows every
+        relationship the user can access anywhere.
+        """
         user = self.request.user
         qs = RelationshipDefinition.objects.filter(
             db_models.Q(from_model__project__created_by=user) |
             db_models.Q(from_model__project__members__user=user)
         ).select_related('from_model', 'to_model').distinct()
 
+        project_id = self.request.query_params.get('project')
         from_model_id = self.request.query_params.get('from_model')
         to_model_id = self.request.query_params.get('to_model')
         rel_type = self.request.query_params.get('relationship_type')
 
+        if project_id:
+            qs = qs.filter(from_model__project_id=project_id)
         if from_model_id:
             qs = qs.filter(from_model_id=from_model_id)
         if to_model_id:
