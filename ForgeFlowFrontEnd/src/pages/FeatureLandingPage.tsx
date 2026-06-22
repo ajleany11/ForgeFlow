@@ -138,6 +138,7 @@ export const FeatureLandingPage: React.FC<FeatureLandingPageProps> = ({
         models={models}
         relationships={relationships}
         routes={routes}
+        currentProject={project}
         isLoading={isLoading}
         error={error}
         onRetry={onRetry}

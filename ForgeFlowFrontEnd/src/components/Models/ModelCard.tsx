@@ -4,6 +4,8 @@ type ModelCardProps = {
   model: ModelDefinition;
   isSelected: boolean;
   onManageFields: (model: ModelDefinition, trigger: HTMLButtonElement) => void;
+  onEditModel: (model: ModelDefinition) => void;
+  onDeleteModel: (model: ModelDefinition) => void;
 };
 
 const formatUpdatedAt = (value?: string) => {
@@ -30,7 +32,7 @@ const getFieldTypeSummary = (model: ModelDefinition) => {
     .map(([fieldType, count]) => `${fieldType} ${count}`);
 };
 
-export function ModelCard({ model, isSelected, onManageFields }: ModelCardProps) {
+export function ModelCard({ model, isSelected, onManageFields, onEditModel, onDeleteModel }: ModelCardProps) {
   const requiredCount = model.fields.filter((field) => field.required).length;
   const uniqueCount = model.fields.filter((field) => field.unique).length;
   const fieldTypeSummary = getFieldTypeSummary(model);
@@ -75,15 +77,23 @@ export function ModelCard({ model, isSelected, onManageFields }: ModelCardProps)
 
       <footer className="ff-model-card-footer">
         <span>{formatUpdatedAt(model.updated_at)}</span>
-        <button
-          className="ff-button ff-model-manage-button"
-          type="button"
-          aria-haspopup="dialog"
-          aria-expanded={isSelected}
-          onClick={(event) => onManageFields(model, event.currentTarget)}
-        >
-          Manage fields
-        </button>
+        <div className="ff-model-card-actions">
+          <button
+            className="ff-button ff-model-manage-button"
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={isSelected}
+            onClick={(event) => onManageFields(model, event.currentTarget)}
+          >
+            Manage fields
+          </button>
+          <button className="ff-button ff-model-manage-button" type="button" onClick={() => onEditModel(model)}>
+            Edit
+          </button>
+          <button className="ff-button ff-model-manage-button ff-model-delete-button" type="button" onClick={() => onDeleteModel(model)}>
+            Delete
+          </button>
+        </div>
       </footer>
     </article>
   );
