@@ -20,6 +20,8 @@ import {
 import { getFeaturePageData, type FeaturePageData } from './api/featurePagesApi';
 import "./App.css";
 
+const selectedProjectStorageKey = 'forgeflow:selectedProjectSlug';
+
 const featurePages = new Set([
   'Architecture',
   'Models & Routing',
@@ -67,14 +69,19 @@ const mergeUserIntoDashboard = (data: DashboardData, user: Awaited<ReturnType<ty
   };
 };
 
-const fetchDashboardPayload = async () => {
+const fetchDashboardPayload = async (preferredProjectSlug?: string | null) => {
   const [user, projects, summary] = await Promise.all([
     getCurrentUser(),
     getProjects(),
     getDashboardSummary(),
   ]);
 
-  const selectedProject = projects[0] || null;
+  const selectedProject = (
+    projects.find((project) => project.slug === preferredProjectSlug)
+    || projects.find((project) => project.slug === summary.project.slug)
+    || projects[0]
+    || null
+  );
   const selectedProjectSlug = selectedProject?.slug || summary.project.slug;
   const projectDashboard = selectedProjectSlug === summary.project.slug
     ? summary
@@ -83,6 +90,7 @@ const fetchDashboardPayload = async () => {
   return {
     dashboard: mergeUserIntoDashboard(projectDashboard, user),
     project: selectedProject,
+    projects,
   };
 };
 
@@ -91,9 +99,11 @@ const App: React.FC = () => {
   const [refreshToken, setRefreshToken] = useState<string | null>(localStorage.getItem('refreshToken'));
   const [dashboardData, setDashboardData] = useState<DashboardData>(fallbackDashboardData);
   const [currentProject, setCurrentProject] = useState<ProjectSummary | null>(null);
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [activePage, setActivePage] = useState(fallbackDashboardData.navigation.activePage);
   const [searchValue, setSearchValue] = useState('');
   const [isDashboardLoading, setIsDashboardLoading] = useState(false);
+  const [isSwitchingProject, setIsSwitchingProject] = useState(false);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [featurePageData, setFeaturePageData] = useState<FeaturePageData | null>(null);
   const [isFeaturePageLoading, setIsFeaturePageLoading] = useState(false);
@@ -122,6 +132,7 @@ const App: React.FC = () => {
     setRefreshToken(null);
     setDashboardData(fallbackDashboardData);
     setCurrentProject(null);
+    setProjects([]);
     setDashboardError(null);
     setFeaturePageData(null);
     setFeaturePageError(null);
@@ -135,10 +146,15 @@ const App: React.FC = () => {
     setDashboardError(null);
 
     try {
-      const { dashboard: nextData, project: nextProject } = await fetchDashboardPayload();
+      const preferredProjectSlug = localStorage.getItem(selectedProjectStorageKey);
+      const { dashboard: nextData, project: nextProject, projects: nextProjects } = await fetchDashboardPayload(preferredProjectSlug);
 
       setDashboardData(nextData);
       setCurrentProject(nextProject);
+      setProjects(nextProjects);
+      if (nextProject?.slug) {
+        localStorage.setItem(selectedProjectStorageKey, nextProject.slug);
+      }
       setActivePage(nextData.navigation.activePage || 'Dashboard');
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 401 && refreshToken) {
@@ -148,10 +164,15 @@ const App: React.FC = () => {
           localStorage.setItem('authToken', nextToken);
           setToken(nextToken);
 
-          const { dashboard: nextData, project: nextProject } = await fetchDashboardPayload();
+          const preferredProjectSlug = localStorage.getItem(selectedProjectStorageKey);
+          const { dashboard: nextData, project: nextProject, projects: nextProjects } = await fetchDashboardPayload(preferredProjectSlug);
 
           setDashboardData(nextData);
           setCurrentProject(nextProject);
+          setProjects(nextProjects);
+          if (nextProject?.slug) {
+            localStorage.setItem(selectedProjectStorageKey, nextProject.slug);
+          }
           setActivePage(nextData.navigation.activePage || 'Dashboard');
           return;
         } catch (refreshError) {
@@ -222,18 +243,56 @@ const App: React.FC = () => {
 
   const handleCreateProject = useCallback(async (payload: CreateProjectPayload) => {
     const createdProject = await createProject(payload);
-    const [user, nextDashboard] = await Promise.all([
+    const [user, nextDashboard, nextProjects] = await Promise.all([
       getCurrentUser(),
       getProjectDashboard(createdProject.slug),
+      getProjects(),
     ]);
+    const selectedProject = nextProjects.find((project) => project.slug === createdProject.slug) || createdProject;
 
-    setCurrentProject(createdProject);
+    localStorage.setItem(selectedProjectStorageKey, createdProject.slug);
+    setProjects(nextProjects);
+    setCurrentProject(selectedProject);
     setDashboardData(mergeUserIntoDashboard(nextDashboard, user));
     setDashboardError(null);
     setFeaturePageData(null);
     setFeaturePageError(null);
     setActivePage('Dashboard');
   }, []);
+
+  const handleSwitchProject = useCallback(async (projectSlug: string) => {
+    if (!projectSlug || projectSlug === currentProject?.slug) return;
+
+    setIsSwitchingProject(true);
+    setIsDashboardLoading(true);
+    setDashboardError(null);
+
+    try {
+      const [user, nextDashboard] = await Promise.all([
+        getCurrentUser(),
+        getProjectDashboard(projectSlug),
+      ]);
+      const selectedProject = projects.find((project) => project.slug === projectSlug) || null;
+
+      localStorage.setItem(selectedProjectStorageKey, projectSlug);
+      setCurrentProject(selectedProject);
+      setDashboardData(mergeUserIntoDashboard(nextDashboard, user));
+      setFeaturePageData(null);
+      setFeaturePageError(null);
+      setActivePage('Dashboard');
+    } catch (switchError) {
+      const detail = axios.isAxiosError(switchError)
+        ? `${switchError.response?.status ?? 'Network'} ${switchError.config?.method?.toUpperCase() ?? 'GET'} ${switchError.config?.url ?? 'request'}`
+        : 'Unexpected project switch error';
+
+      console.error('Unable to switch project:', switchError);
+      setDashboardError(`Unable to switch projects (${detail}).`);
+      throw switchError;
+    } finally {
+      setIsSwitchingProject(false);
+      setIsDashboardLoading(false);
+    }
+  }, [currentProject?.slug, projects]);
 
   if (!token) {
     return <Login onLogin={handleLogin} />;
@@ -256,12 +315,16 @@ const App: React.FC = () => {
       {activePage === 'Dashboard' ? (
         <Dashboard
           data={dashboardData}
+          projects={projects}
+          currentProject={currentProject}
           isLoading={isDashboardLoading}
+          isSwitchingProject={isSwitchingProject}
           error={dashboardError}
           onRetry={loadDashboardData}
           onLogout={handleLogout}
           onNavigate={setActivePage}
           onCreateProject={handleCreateProject}
+          onSwitchProject={handleSwitchProject}
         />
       ) : activePage === 'Architecture' ? (
         <ArchitectureDesignerPage project={currentProject} />
