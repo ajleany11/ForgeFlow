@@ -1,14 +1,18 @@
-import React, { useMemo, useState } from 'react';
-import type { CreateProjectPayload, DashboardData } from '../api/dashboardApi';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import type { CreateProjectPayload, DashboardData, ProjectSummary } from '../api/dashboardApi';
 
 type DashboardProps = {
   data: DashboardData;
+  projects: ProjectSummary[];
+  currentProject: ProjectSummary | null;
   isLoading: boolean;
+  isSwitchingProject: boolean;
   error: string | null;
   onRetry: () => void;
   onLogout: () => void;
   onNavigate: (page: string) => void;
   onCreateProject: (payload: CreateProjectPayload) => Promise<void>;
+  onSwitchProject: (projectSlug: string) => Promise<void>;
 };
 
 const Avatar: React.FC<{ label: string; color: string; small?: boolean }> = ({ label, color, small }) => (
@@ -49,15 +53,21 @@ const slugifyProjectName = (value: string) => value
 
 export const Dashboard: React.FC<DashboardProps> = ({
   data,
+  projects,
+  currentProject,
   isLoading,
+  isSwitchingProject,
   error,
   onRetry,
   onLogout,
   onNavigate,
   onCreateProject,
+  onSwitchProject,
 }) => {
   const { project, stats } = data;
+  const projectSwitcherRef = useRef<HTMLDivElement | null>(null);
   const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
+  const [isProjectSwitcherOpen, setIsProjectSwitcherOpen] = useState(false);
   const [projectName, setProjectName] = useState('');
   const [projectSlug, setProjectSlug] = useState('');
   const [projectDescription, setProjectDescription] = useState('');
@@ -78,6 +88,30 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const donutBackground = `conic-gradient(#aeb5c5 0 ${todoEnd}%, #6a45d8 ${todoEnd}% ${progressEnd}%, #f7b538 ${progressEnd}% ${reviewEnd}%, #45b965 ${reviewEnd}% 100%)`;
   const trimmedProjectName = useMemo(() => projectName.trim(), [projectName]);
   const trimmedProjectSlug = useMemo(() => projectSlug.trim(), [projectSlug]);
+  const currentProjectSlug = currentProject?.slug || project.slug;
+
+  useEffect(() => {
+    if (!isProjectSwitcherOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (projectSwitcherRef.current?.contains(event.target as Node)) return;
+      setIsProjectSwitcherOpen(false);
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsProjectSwitcherOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isProjectSwitcherOpen]);
 
   const resetCreateProjectForm = () => {
     setProjectName('');
@@ -133,6 +167,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }
   };
 
+  const handleProjectSwitch = async (projectSlug: string) => {
+    if (!projectSlug || projectSlug === currentProjectSlug || isSwitchingProject) return;
+
+    try {
+      await onSwitchProject(projectSlug);
+      setIsProjectSwitcherOpen(false);
+    } catch {
+      // App owns the dashboard error banner for project switch failures.
+    }
+  };
+
   return (
     <div className="ff-dashboard">
       {isLoading && <div className="ff-state-banner">Loading dashboard data...</div>}
@@ -150,6 +195,51 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
         <div className="ff-dashboard-actions">
           <button className="ff-button ff-button-secondary" type="button" onClick={() => onNavigate('Project Settings')}>Project Settings</button>
+          <div className="ff-project-switcher" ref={projectSwitcherRef}>
+            <button
+              aria-expanded={isProjectSwitcherOpen}
+              className="ff-button ff-button-secondary ff-project-switcher-button"
+              disabled={isSwitchingProject}
+              type="button"
+              onClick={() => setIsProjectSwitcherOpen((isOpen) => !isOpen)}
+            >
+              {isSwitchingProject ? 'Switching...' : 'Switch Projects'}
+              <span aria-hidden="true">v</span>
+            </button>
+            {isProjectSwitcherOpen && (
+              <section className="ff-project-switcher-menu" aria-label="Switch projects">
+                <div className="ff-project-switcher-header">
+                  <strong>Switch projects</strong>
+                  <span>{projects.length} available</span>
+                </div>
+                <div className="ff-project-switcher-list">
+                  {projects.length > 0 ? projects.map((availableProject) => {
+                    const isActiveProject = availableProject.slug === currentProjectSlug;
+                    const secondaryText = availableProject.description || availableProject.slug;
+
+                    return (
+                      <button
+                        className={isActiveProject ? 'ff-project-switcher-item active' : 'ff-project-switcher-item'}
+                        disabled={isActiveProject || isSwitchingProject}
+                        key={availableProject.slug}
+                        type="button"
+                        onClick={() => void handleProjectSwitch(availableProject.slug)}
+                      >
+                        <span className="ff-project-switcher-initial">{availableProject.name.slice(0, 1).toUpperCase() || 'P'}</span>
+                        <span>
+                          <strong>{availableProject.name}</strong>
+                          <small>{secondaryText}</small>
+                        </span>
+                        {isActiveProject && <em>Current</em>}
+                      </button>
+                    );
+                  }) : (
+                    <div className="ff-project-switcher-empty">No projects available.</div>
+                  )}
+                </div>
+              </section>
+            )}
+          </div>
           <button className="ff-button ff-button-primary" type="button" onClick={openCreateProjectModal}>+ New</button>
           <button className="ff-button ff-button-danger" type="button" onClick={onLogout}>Log Out</button>
         </div>
