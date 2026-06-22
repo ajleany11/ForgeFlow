@@ -1,4 +1,5 @@
 import api from "./api";
+import type { ProjectSummary } from "./dashboardApi";
 
 export type FeatureMetadata = {
   page: string;
@@ -77,7 +78,38 @@ const metadataEndpoints: Record<string, string> = {
   "API Designer": "/api-designer/",
 };
 
-export async function getFeaturePageData(page: string): Promise<FeaturePageData> {
+const scopeFeatureDataToProject = (
+  data: Omit<FeaturePageData, "metadata">,
+  currentProject?: ProjectSummary | null,
+): Omit<FeaturePageData, "metadata"> => {
+  if (!currentProject?.id) {
+    return {
+      models: [],
+      relationships: [],
+      routes: [],
+    };
+  }
+
+  const models = data.models.filter((model) => model.project === currentProject.id);
+  const modelIds = new Set(models.map((model) => model.id));
+  const relationships = data.relationships.filter((relationship) => (
+    modelIds.has(relationship.from_model) && modelIds.has(relationship.to_model)
+  ));
+  const routes = data.routes.filter((route) => (
+    route.project === currentProject.id || modelIds.has(route.model)
+  ));
+
+  return {
+    models,
+    relationships,
+    routes,
+  };
+};
+
+export async function getFeaturePageData(
+  page: string,
+  currentProject?: ProjectSummary | null,
+): Promise<FeaturePageData> {
   const metadataEndpoint = metadataEndpoints[page] || "/architecture/";
   const [metadata, models, relationships, routes] = await Promise.all([
     api.get<FeatureMetadata>(metadataEndpoint),
@@ -85,11 +117,14 @@ export async function getFeaturePageData(page: string): Promise<FeaturePageData>
     api.get<RelationshipDefinition[]>("/models-routing/relationships/"),
     api.get<RouteDefinition[]>("/models-routing/routes/"),
   ]);
-
-  return {
-    metadata: metadata.data,
+  const scopedData = scopeFeatureDataToProject({
     models: models.data,
     relationships: relationships.data,
     routes: routes.data,
+  }, currentProject);
+
+  return {
+    metadata: metadata.data,
+    ...scopedData,
   };
 }

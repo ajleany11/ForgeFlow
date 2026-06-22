@@ -216,7 +216,7 @@ const App: React.FC = () => {
     setFeaturePageData(null);
 
     try {
-      const nextData = await getFeaturePageData(page);
+      const nextData = await getFeaturePageData(page, currentProject);
       setFeaturePageData(nextData);
     } catch {
       setFeaturePageData(null);
@@ -224,7 +224,7 @@ const App: React.FC = () => {
     } finally {
       setIsFeaturePageLoading(false);
     }
-  }, [token]);
+  }, [currentProject, token]);
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -266,6 +266,8 @@ const App: React.FC = () => {
     setIsSwitchingProject(true);
     setIsDashboardLoading(true);
     setDashboardError(null);
+    setFeaturePageData(null);
+    setFeaturePageError(null);
 
     try {
       const [user, nextDashboard] = await Promise.all([
@@ -277,8 +279,6 @@ const App: React.FC = () => {
       localStorage.setItem(selectedProjectStorageKey, projectSlug);
       setCurrentProject(selectedProject);
       setDashboardData(mergeUserIntoDashboard(nextDashboard, user));
-      setFeaturePageData(null);
-      setFeaturePageError(null);
       setActivePage('Dashboard');
     } catch (switchError) {
       const detail = axios.isAxiosError(switchError)
