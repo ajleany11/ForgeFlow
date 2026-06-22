@@ -24,6 +24,7 @@ nested/scoped resources.
 """
 
 from django.contrib.auth import get_user_model
+from django.utils.text import slugify
 from rest_framework import serializers
 
 from .models import (
@@ -54,7 +55,9 @@ class ProjectSerializer(serializers.ModelSerializer):
     ---------------
     name        — project display name.
     slug        — URL-safe identifier; used to look up projects in query params
-                  and dashboard routes.
+                  and dashboard routes.  Optional on input: if omitted or blank,
+                  it is auto-generated from 'name' (see validate()) so a
+                  create form only needs to collect a name.
     description — optional text description.
     settings    — JSON dict for project-level configuration (progress overrides,
                   estimated completion date, last build label, etc.).
@@ -62,6 +65,7 @@ class ProjectSerializer(serializers.ModelSerializer):
 
     created_by = serializers.PrimaryKeyRelatedField(read_only=True)
     created_by_username = serializers.CharField(source='created_by.username', read_only=True)
+    slug = serializers.SlugField(required=False, allow_blank=True)
 
     class Meta:
         model = Project
@@ -77,6 +81,42 @@ class ProjectSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
+
+    def _unique_slug(self, base):
+        """Append -2, -3, ... to base until it no longer collides with an existing project."""
+        base = slugify(base) or 'project'
+        candidate = base
+        suffix = 2
+        qs = Project.objects.all()
+        if self.instance:
+            qs = qs.exclude(pk=self.instance.pk)
+        while qs.filter(slug=candidate).exists():
+            candidate = f'{base}-{suffix}'
+            suffix += 1
+        return candidate
+
+    def validate(self, attrs):
+        """
+        Auto-generate a unique slug from 'name' whenever slug is omitted or blank.
+
+        Covers create (slug never sent) and update (slug explicitly cleared).
+        An explicitly-provided, non-blank slug is still checked for uniqueness
+        here too, since the field is no longer required=True and so loses
+        DRF's automatic UniqueValidator.
+        """
+        slug_provided = 'slug' in attrs
+        slug = attrs.get('slug', '').strip()
+        if (slug_provided and not slug) or (not slug_provided and self.instance is None):
+            name = attrs.get('name') or (self.instance.name if self.instance else '')
+            attrs['slug'] = self._unique_slug(name)
+        elif slug:
+            qs = Project.objects.filter(slug=slug)
+            if self.instance:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise serializers.ValidationError({'slug': f'A project with slug "{slug}" already exists.'})
+            attrs['slug'] = slug
+        return attrs
 
 
 class ProjectMemberSerializer(serializers.ModelSerializer):
