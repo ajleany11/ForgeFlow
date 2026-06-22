@@ -1,0 +1,191 @@
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getDatabaseErd, type DatabaseErdData } from '../api/databaseErdApi';
+import { DatabaseExplorerPage } from './DatabaseExplorerPage';
+
+vi.mock('../api/databaseErdApi', () => ({
+  getDatabaseErd: vi.fn(),
+}));
+
+const currentProject = {
+  id: 7,
+  name: 'Demo Project',
+  slug: 'demo-project',
+};
+
+const buildErdData = (overrides: Partial<DatabaseErdData> = {}): DatabaseErdData => ({
+  project: { id: 7, name: 'Demo Project', slug: 'demo-project' },
+  nodes: [
+    {
+      id: 'model-1',
+      type: 'modelNode',
+      position: { x: 0, y: 0 },
+      data: {
+        model_id: 1,
+        name: 'Customer',
+        app_label: 'crm',
+        description: 'Customer records.',
+        field_count: 2,
+        fields: [
+          {
+            id: 1,
+            name: 'id',
+            field_type: 'int',
+            field_type_display: 'IntegerField',
+            required: true,
+            unique: true,
+            default: '',
+            help_text: '',
+            order: 0,
+          },
+          {
+            id: 2,
+            name: 'email',
+            field_type: 'email',
+            field_type_display: 'EmailField',
+            required: true,
+            unique: true,
+            default: '',
+            help_text: '',
+            order: 1,
+          },
+        ],
+      },
+    },
+    {
+      id: 'model-2',
+      type: 'modelNode',
+      position: { x: 320, y: 0 },
+      data: {
+        model_id: 2,
+        name: 'Order',
+        app_label: 'commerce',
+        description: '',
+        field_count: 1,
+        fields: [
+          {
+            id: 3,
+            name: 'customer',
+            field_type: 'int',
+            field_type_display: 'IntegerField',
+            required: true,
+            unique: false,
+            default: '',
+            help_text: '',
+            order: 0,
+          },
+        ],
+      },
+    },
+  ],
+  edges: [
+    {
+      id: 'rel-1',
+      source: 'model-2',
+      target: 'model-1',
+      type: 'smoothstep',
+      animated: false,
+      label: 'ForeignKey',
+      data: {
+        relationship_id: 1,
+        relationship_type: 'fk',
+        relationship_type_display: 'ForeignKey',
+        field_name: 'customer',
+        required: true,
+      },
+    },
+    {
+      id: 'rel-2',
+      source: 'model-2',
+      target: 'model-1',
+      type: 'smoothstep',
+      animated: true,
+      label: 'ManyToManyField',
+      data: {
+        relationship_id: 2,
+        relationship_type: 'mtm',
+        relationship_type_display: 'ManyToManyField',
+        field_name: 'followers',
+        required: false,
+      },
+    },
+  ],
+  metadata: {
+    model_count: 2,
+    relationship_count: 2,
+    canvas_positions_applied: false,
+  },
+  ...overrides,
+});
+
+describe('DatabaseExplorerPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(getDatabaseErd).mockResolvedValue(buildErdData());
+  });
+
+  it('renders ERD model cards, fields, primary key indicator, and relationships', async () => {
+    render(<DatabaseExplorerPage project={currentProject} />);
+
+    expect(await screen.findByRole('heading', { name: 'Database Explorer' })).toBeInTheDocument();
+    expect(await screen.findByText('Customer')).toBeInTheDocument();
+    expect(screen.getByText('Order')).toBeInTheDocument();
+    expect(screen.getByText('Customer records.')).toBeInTheDocument();
+    expect(screen.getByText('EmailField')).toBeInTheDocument();
+    expect(screen.getByText('ForeignKey')).toBeInTheDocument();
+    expect(screen.getByText('ManyToManyField')).toBeInTheDocument();
+
+    const customerCard = screen.getByText('Customer').closest('article');
+    expect(customerCard).not.toBeNull();
+    expect(within(customerCard as HTMLElement).getByText('PK')).toBeInTheDocument();
+    expect(within(customerCard as HTMLElement).getByText('id')).toBeInTheDocument();
+  });
+
+  it('shows an empty state when the ERD has no models', async () => {
+    vi.mocked(getDatabaseErd).mockResolvedValueOnce(buildErdData({
+      nodes: [],
+      edges: [],
+      metadata: {
+        model_count: 0,
+        relationship_count: 0,
+        canvas_positions_applied: false,
+      },
+    }));
+
+    render(<DatabaseExplorerPage project={currentProject} />);
+
+    expect(await screen.findByText('No database models yet')).toBeInTheDocument();
+    expect(screen.getByText(/Create models and relationships/)).toBeInTheDocument();
+  });
+
+  it('shows a project-required state without calling the API', () => {
+    render(<DatabaseExplorerPage project={null} />);
+
+    expect(screen.getByText('Select a project before opening the Database Explorer.')).toBeInTheDocument();
+    expect(getDatabaseErd).not.toHaveBeenCalled();
+  });
+
+  it('refreshes the ERD endpoint from the toolbar', async () => {
+    render(<DatabaseExplorerPage project={currentProject} />);
+
+    await waitFor(() => expect(getDatabaseErd).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh ERD' }));
+
+    await waitFor(() => expect(getDatabaseErd).toHaveBeenCalledTimes(2));
+    expect(getDatabaseErd).toHaveBeenCalledWith(7);
+  });
+
+  it('shows backend errors and retries loading', async () => {
+    vi.mocked(getDatabaseErd)
+      .mockRejectedValueOnce(new Error('Backend unavailable'))
+      .mockResolvedValueOnce(buildErdData());
+
+    render(<DatabaseExplorerPage project={currentProject} />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load the database ERD from the backend.');
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    await waitFor(() => expect(getDatabaseErd).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('Customer')).toBeInTheDocument();
+  });
+});
