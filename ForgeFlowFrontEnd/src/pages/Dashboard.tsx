@@ -204,7 +204,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               onClick={() => setIsProjectSwitcherOpen((isOpen) => !isOpen)}
             >
               {isSwitchingProject ? 'Switching...' : 'Switch Projects'}
-              <span aria-hidden="true">v</span>
+              <span aria-hidden="true"></span>
             </button>
             {isProjectSwitcherOpen && (
               <section className="ff-project-switcher-menu" aria-label="Switch projects">
