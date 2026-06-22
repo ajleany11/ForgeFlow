@@ -32,6 +32,8 @@ const nodeTypeOptions: Array<{ value: ArchitectureNodeType; label: string; icon:
 ];
 
 const defaultViewport: CanvasViewport = { x: 0, y: 0, zoom: 1 };
+const emptyArchitectureNodes: ArchitectureNode[] = [];
+const emptyArchitectureEdges: ArchitectureEdge[] = [];
 const defaultForm: NodeFormState = {
   title: '',
   nodeType: 'service',
@@ -76,8 +78,8 @@ export function ArchitectureDesignerPage({ project }: ArchitectureDesignerPagePr
   const dragOffsetRef = useRef({ x: 0, y: 0 });
   const canvasRef = useRef<HTMLDivElement | null>(null);
 
-  const nodes = canvas?.nodes || [];
-  const edges = canvas?.edges || [];
+  const nodes = canvas?.nodes || emptyArchitectureNodes;
+  const edges = canvas?.edges || emptyArchitectureEdges;
   const selectedNode = nodes.find((node) => node.id === selectedNodeId) || null;
 
   const nodeMap = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
@@ -136,7 +138,11 @@ export function ArchitectureDesignerPage({ project }: ArchitectureDesignerPagePr
   }, [projectId]);
 
   useEffect(() => {
-    void loadCanvas();
+    const timeoutId = window.setTimeout(() => {
+      void loadCanvas();
+    }, 0);
+
+    return () => window.clearTimeout(timeoutId);
   }, [loadCanvas]);
 
   const openCreateDialog = () => {

@@ -4,6 +4,7 @@ import { AppShell } from './components/AppShell/AppShell';
 import { Login } from './components/Login';
 import { ArchitectureDesignerPage } from './pages/ArchitectureDesignerPage';
 import { Dashboard } from './pages/Dashboard';
+import { DatabaseExplorerPage } from './pages/DatabaseExplorerPage';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
 import api from './api/api';
 import { getCurrentUser, refreshAccessToken } from './api/authApi';
@@ -328,6 +329,8 @@ const App: React.FC = () => {
         />
       ) : activePage === 'Architecture' ? (
         <ArchitectureDesignerPage project={currentProject} />
+      ) : activePage === 'Database Explorer' ? (
+        <DatabaseExplorerPage project={currentProject} />
       ) : featurePages.has(activePage) ? (
         <FeatureLandingPage
           page={activePage}

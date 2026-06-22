@@ -3123,6 +3123,184 @@ a {
   flex-wrap: wrap;
 }
 
+.ff-database-page {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+
+.ff-database-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ff-database-summary div {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  background: #ffffff;
+  box-shadow: var(--ff-shadow);
+}
+
+.ff-database-summary span {
+  color: var(--ff-muted);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.ff-database-summary strong {
+  overflow-wrap: anywhere;
+  color: var(--ff-text);
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.ff-database-canvas {
+  position: relative;
+  min-height: 680px;
+  overflow: hidden;
+  background-color: #f8faff;
+  background-image:
+    linear-gradient(rgba(29, 95, 143, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(29, 95, 143, 0.08) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.ff-database-stage {
+  position: relative;
+  transform-origin: 0 0;
+}
+
+.ff-database-edges {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ff-database-edges path {
+  fill: none;
+  stroke: #647395;
+  stroke-width: 2;
+}
+
+.ff-database-edges g.animated path {
+  stroke-dasharray: 8 7;
+}
+
+.ff-database-edges marker path {
+  fill: #647395;
+}
+
+.ff-database-edges text {
+  paint-order: stroke;
+  stroke: #f8faff;
+  stroke-width: 5px;
+  fill: #39435c;
+  font-size: 12px;
+  font-weight: 900;
+  text-anchor: middle;
+}
+
+.ff-database-table {
+  position: absolute;
+  width: 280px;
+  overflow: hidden;
+  border: 1px solid #cfd9ea;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 14px 34px rgba(26, 39, 74, 0.12);
+}
+
+.ff-database-table header {
+  display: grid;
+  gap: 5px;
+  padding: 15px 16px;
+  border-bottom: 1px solid var(--ff-border-soft);
+  background: linear-gradient(180deg, #ffffff, #f6f9ff);
+}
+
+.ff-database-table header span {
+  color: var(--ff-primary);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.ff-database-table header strong {
+  overflow-wrap: anywhere;
+  color: var(--ff-text);
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.ff-database-table header p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--ff-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.ff-database-fields {
+  display: grid;
+}
+
+.ff-database-fields div {
+  min-height: 32px;
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--ff-border-soft);
+}
+
+.ff-database-fields div:last-child {
+  border-bottom: 0;
+}
+
+.ff-database-fields span {
+  color: #7a86a3;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.ff-database-fields strong {
+  overflow-wrap: anywhere;
+  color: var(--ff-text);
+  font-size: 13px;
+}
+
+.ff-database-fields em {
+  color: var(--ff-muted);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.ff-database-fields div.primary-key {
+  background: #f1fbf5;
+}
+
+.ff-database-fields div.primary-key span {
+  color: #14683d;
+}
+
+.ff-database-no-fields {
+  grid-template-columns: 1fr !important;
+  color: var(--ff-muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
 .ff-workspace-page {
   width: 100%;
   min-width: 0;
@@ -3474,6 +3652,7 @@ a {
   .ff-feature-grid,
   .ff-workspace-metrics,
   .ff-workspace-grid,
+  .ff-database-summary,
   .ff-settings-grid {
     grid-template-columns: repeat(2, minmax(220px, 1fr));
   }
@@ -3593,6 +3772,7 @@ a {
   .ff-workspace-strip,
   .ff-workspace-metrics,
   .ff-workspace-grid,
+  .ff-database-summary,
   .ff-model-grid,
   .ff-settings-grid {
     grid-template-columns: 1fr;

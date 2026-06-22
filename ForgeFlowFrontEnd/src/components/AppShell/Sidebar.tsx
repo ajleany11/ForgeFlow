@@ -26,6 +26,7 @@ const sections: NavSection[] = [
     links: [
       { icon: 'Arch', label: 'Architecture' },
       { icon: 'Data', label: 'Models & Routing' },
+      { icon: 'DB', label: 'Database Explorer' },
       { icon: 'UI', label: 'UI Builder' },
       { icon: 'Flow', label: 'Workflows' },
       { icon: 'API', label: 'API Designer' },
