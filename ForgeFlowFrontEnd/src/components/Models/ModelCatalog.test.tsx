@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getModelFields } from '../../api/fieldsApi';
+import { createModelDefinition } from '../../api/modelsApi';
 import type { ModelDefinition, RelationshipDefinition, RouteDefinition } from '../../api/featurePagesApi';
 import { ModelCatalog } from './ModelCatalog';
 
@@ -14,6 +15,10 @@ vi.mock('../../api/fieldsApi', async (importOriginal) => {
     deleteModelField: vi.fn(),
   };
 });
+
+vi.mock('../../api/modelsApi', () => ({
+  createModelDefinition: vi.fn(),
+}));
 
 const buildModel = (overrides: Partial<ModelDefinition> = {}): ModelDefinition => ({
   id: 1,
@@ -78,10 +83,17 @@ const route: RouteDefinition = {
   description: 'Order collection.',
 };
 
+const currentProject = {
+  id: 7,
+  name: 'Demo Project',
+  slug: 'demo-project',
+};
+
 describe('ModelCatalog', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(getModelFields).mockResolvedValue([]);
+    vi.mocked(createModelDefinition).mockResolvedValue(buildModel({ id: 99, name: 'Invoice', app_label: 'demo_project' }));
   });
 
   it('renders all models sorted by most recently updated', () => {
@@ -140,10 +152,11 @@ describe('ModelCatalog', () => {
   });
 
   it('shows an empty state when no models exist', () => {
-    render(<ModelCatalog models={[]} relationships={[]} routes={[]} isLoading={false} error={null} onRetry={vi.fn()} />);
+    render(<ModelCatalog models={[]} relationships={[]} routes={[]} currentProject={currentProject} isLoading={false} error={null} onRetry={vi.fn()} />);
 
     expect(screen.getByText('No models yet')).toBeInTheDocument();
     expect(screen.getByText(/Create a model definition/)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Add Model' })[0]).toBeEnabled();
   });
 
   it('shows an error and retries the request', () => {
@@ -199,5 +212,72 @@ describe('ModelCatalog', () => {
     expect(screen.getByRole('heading', { name: 'Routes' })).toBeInTheDocument();
     expect(screen.getByText('/orders/')).toBeInTheDocument();
     expect(screen.getByLabelText('Route definitions')).toBeInTheDocument();
+  });
+
+  it('opens and closes the add model dialog', () => {
+    render(<ModelCatalog models={[buildModel()]} relationships={[]} routes={[]} currentProject={currentProject} isLoading={false} error={null} onRetry={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add Model' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add model' });
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('App label')).toHaveValue('demo_project');
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog', { name: 'Add model' })).not.toBeInTheDocument();
+  });
+
+  it('validates required and invalid model fields', async () => {
+    render(<ModelCatalog models={[buildModel()]} relationships={[]} routes={[]} currentProject={currentProject} isLoading={false} error={null} onRetry={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add Model' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add model' });
+    fireEvent.change(within(dialog).getByLabelText('App label'), { target: { value: 'bad-label' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create model' }));
+
+    expect(await screen.findByText('Model name is required.')).toBeInTheDocument();
+    expect(screen.getByText('Use letters, numbers, and underscores. The first character cannot be a number.')).toBeInTheDocument();
+    expect(createModelDefinition).not.toHaveBeenCalled();
+  });
+
+  it('creates a model, refreshes data, and closes the dialog', async () => {
+    const onRetry = vi.fn().mockResolvedValue(undefined);
+
+    render(<ModelCatalog models={[buildModel()]} relationships={[]} routes={[]} currentProject={currentProject} isLoading={false} error={null} onRetry={onRetry} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add Model' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add model' });
+    fireEvent.change(within(dialog).getByLabelText('Model name'), { target: { value: 'Invoice' } });
+    fireEvent.change(within(dialog).getByLabelText('Description'), { target: { value: 'Billing records.' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create model' }));
+
+    await waitFor(() => expect(createModelDefinition).toHaveBeenCalledWith({
+      name: 'Invoice',
+      app_label: 'demo_project',
+      description: 'Billing records.',
+      project: 7,
+    }));
+    await waitFor(() => expect(onRetry).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog', { name: 'Add model' })).not.toBeInTheDocument();
+  });
+
+  it('shows backend errors and keeps the add model dialog open', async () => {
+    vi.mocked(createModelDefinition).mockRejectedValueOnce(new Error('Duplicate model'));
+
+    render(<ModelCatalog models={[buildModel()]} relationships={[]} routes={[]} currentProject={currentProject} isLoading={false} error={null} onRetry={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add Model' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add model' });
+    fireEvent.change(within(dialog).getByLabelText('Model name'), { target: { value: 'Order' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Create model' }));
+
+    expect(await screen.findByText(/Unable to create model/)).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Add model' })).toBeInTheDocument();
+  });
+
+  it('disables model creation without an active project id', () => {
+    render(<ModelCatalog models={[]} relationships={[]} routes={[]} currentProject={null} isLoading={false} error={null} onRetry={vi.fn()} />);
+
+    expect(screen.getByText('Select a project before adding model definitions.')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Add Model' })[0]).toBeDisabled();
   });
 });
