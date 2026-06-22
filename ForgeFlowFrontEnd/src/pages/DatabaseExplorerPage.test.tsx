@@ -1,3 +1,4 @@
+import type React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDatabaseErd, type DatabaseErdData } from '../api/databaseErdApi';
@@ -5,6 +6,30 @@ import { DatabaseExplorerPage } from './DatabaseExplorerPage';
 
 vi.mock('../api/databaseErdApi', () => ({
   getDatabaseErd: vi.fn(),
+}));
+
+vi.mock('@xyflow/react', () => ({
+  Background: () => <div data-testid="react-flow-background" />,
+  Controls: () => <div data-testid="react-flow-controls" />,
+  Handle: () => <span data-testid="react-flow-handle" />,
+  MarkerType: { ArrowClosed: 'arrowclosed' },
+  MiniMap: () => <div data-testid="react-flow-minimap" />,
+  Position: { Left: 'left', Right: 'right' },
+  ReactFlow: ({ children, edges, nodes, nodeTypes }: {
+    children: React.ReactNode;
+    edges: Array<{ id: string; label?: string }>;
+    nodes: Array<{ id: string; type?: string; data: unknown }>;
+    nodeTypes: Record<string, React.ComponentType<{ data: unknown }>>;
+  }) => (
+    <div data-testid="mock-react-flow">
+      {nodes.map((node) => {
+        const NodeComponent = nodeTypes[node.type || 'default'];
+        return NodeComponent ? <NodeComponent data={node.data} key={node.id} /> : null;
+      })}
+      {edges.map((edge) => <span key={edge.id}>{edge.label}</span>)}
+      {children}
+    </div>
+  ),
 }));
 
 const currentProject = {

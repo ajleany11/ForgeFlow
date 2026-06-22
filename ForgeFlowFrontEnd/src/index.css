@@ -3165,58 +3165,59 @@ a {
 .ff-database-canvas {
   position: relative;
   min-height: 680px;
+  height: min(780px, calc(100vh - 280px));
   overflow: hidden;
   background-color: #f8faff;
-  background-image:
-    linear-gradient(rgba(29, 95, 143, 0.08) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(29, 95, 143, 0.08) 1px, transparent 1px);
-  background-size: 28px 28px;
 }
 
-.ff-database-stage {
-  position: relative;
-  transform-origin: 0 0;
+.ff-database-canvas .react-flow {
+  background: #f8faff;
 }
 
-.ff-database-edges {
-  position: absolute;
-  inset: 0;
-  overflow: visible;
-  pointer-events: none;
+.ff-database-canvas .react-flow__node {
+  width: 280px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
-.ff-database-edges path {
-  fill: none;
-  stroke: #647395;
-  stroke-width: 2;
+.ff-database-canvas .react-flow__edge-textbg {
+  fill: #f8faff;
 }
 
-.ff-database-edges g.animated path {
-  stroke-dasharray: 8 7;
-}
-
-.ff-database-edges marker path {
-  fill: #647395;
-}
-
-.ff-database-edges text {
-  paint-order: stroke;
-  stroke: #f8faff;
-  stroke-width: 5px;
+.ff-database-canvas .react-flow__edge-text {
   fill: #39435c;
   font-size: 12px;
   font-weight: 900;
-  text-anchor: middle;
+}
+
+.ff-database-canvas .react-flow__controls {
+  overflow: hidden;
+  border: 1px solid var(--ff-border);
+  border-radius: 7px;
+  box-shadow: var(--ff-shadow);
+}
+
+.ff-database-canvas .react-flow__controls-button {
+  border-bottom-color: var(--ff-border-soft);
+}
+
+.ff-database-canvas .react-flow__minimap {
+  overflow: hidden;
+  border: 1px solid var(--ff-border);
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: var(--ff-shadow);
 }
 
 .ff-database-table {
-  position: absolute;
   width: 280px;
   overflow: hidden;
   border: 1px solid #cfd9ea;
   border-radius: 8px;
   background: #ffffff;
   box-shadow: 0 14px 34px rgba(26, 39, 74, 0.12);
+  cursor: default;
 }
 
 .ff-database-table header {
@@ -3299,6 +3300,13 @@ a {
   color: var(--ff-muted);
   font-size: 12px;
   font-weight: 800;
+}
+
+.ff-database-handle {
+  width: 10px;
+  height: 10px;
+  border: 2px solid #ffffff;
+  background: var(--ff-primary);
 }
 
 .ff-workspace-page {
