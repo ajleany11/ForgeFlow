@@ -119,8 +119,11 @@ class RouteDefinition(models.Model):
         self.sync_api_endpoints(previous_path=previous_path, previous_methods=previous_methods)
 
     def delete(self, *args, **kwargs):
+        original_pk = self.pk
         self.remove_api_endpoints()
-        super().delete(*args, **kwargs)
+        result = super().delete(*args, **kwargs)
+        self.pk = original_pk
+        return result
 
     def normalize_methods(self, methods):
         return [m.strip().upper() for m in (methods or []) if isinstance(m, str) and m.strip()]

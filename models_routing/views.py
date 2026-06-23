@@ -164,7 +164,10 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
                 model.fields.select_related('model').order_by('order', 'name'), many=True
             )
             return Response(serializer.data)
-        serializer = FieldDefinitionSerializer(data=request.data)
+        serializer = FieldDefinitionSerializer(
+            data=request.data,
+            context={**self.get_serializer_context(), 'model': model},
+        )
         if serializer.is_valid():
             serializer.save(model=model)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -357,6 +360,13 @@ class FieldDefinitionViewSet(viewsets.ModelViewSet):
         if model_id:
             return base.filter(model_id=model_id).order_by('order', 'name')
         return base
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        model_id = self.kwargs.get('model_id')
+        if model_id:
+            context['model'] = self._get_scoped_model(model_id)
+        return context
 
     def perform_create(self, serializer):
         """If called from the nested router, inject and validate the model."""

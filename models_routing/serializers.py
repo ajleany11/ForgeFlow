@@ -107,6 +107,18 @@ class FieldDefinitionSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 f'"{value}" is a reserved word and cannot be used as a field name.'
             )
+
+        model = self.context.get('model') or getattr(self.instance, 'model', None)
+        if model:
+            duplicate_fields = FieldDefinition.objects.filter(
+                model=model,
+                name__iexact=value,
+            )
+            if self.instance:
+                duplicate_fields = duplicate_fields.exclude(pk=self.instance.pk)
+            if duplicate_fields.exists():
+                raise serializers.ValidationError('A field with this name already exists on the model.')
+
         return value
 
     def validate_field_type(self, value):
@@ -116,6 +128,11 @@ class FieldDefinitionSerializer(serializers.ModelSerializer):
                 f'"{value}" is not a valid field type. '
                 f'Valid choices: {sorted(VALID_FIELD_TYPES)}'
             )
+        return value
+
+    def validate_order(self, value):
+        if value < 0:
+            raise serializers.ValidationError('Order must be zero or greater.')
         return value
 
 
