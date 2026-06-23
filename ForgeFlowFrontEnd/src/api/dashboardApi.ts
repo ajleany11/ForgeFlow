@@ -268,6 +268,18 @@ export async function addProjectMember(projectId: number, payload: AddProjectMem
   return response.data;
 }
 
+export async function updateProjectMemberRole(projectId: number, memberId: number, role: ProjectMemberRole) {
+  const response = await api.patch<AddProjectMemberResponse>(
+    `/projects/${projectId}/members/${memberId}/`,
+    { role }
+  );
+  return response.data;
+}
+
+export async function removeProjectMember(projectId: number, memberId: number) {
+  await api.delete(`/projects/${projectId}/members/${memberId}/`);
+}
+
 export async function getDashboardSummary() {
   const response = await api.get<DashboardData>("/projects/metrics/");
   return response.data;

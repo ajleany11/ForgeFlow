@@ -230,12 +230,17 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     # ==================== MEMBER ENDPOINTS ====================
 
+    def _is_owner(self, project, user):
+        """Whether `user` holds the 'owner' role on `project`."""
+        return project.members.filter(user=user, role='owner').exists()
+
     @action(detail=True, methods=['get', 'post'], url_path='members')
     def members(self, request, pk=None):
         """
         GET  — list all project members with computed initials and avatar colors.
         POST — upsert a member by user_id, or by identifier (username or email):
                creates if not present, updates role if the user is already a member.
+               Only existing project owners may assign the 'owner' role.
 
         Body (POST): { user_id: <int>, role: "owner"|"developer"|"reviewer" }
                   or  { identifier: "<username or email>", role: "..." }
@@ -252,6 +257,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
         valid_roles = ['owner', 'developer', 'reviewer']
         if role not in valid_roles:
             return Response({'error': f'role must be one of: {valid_roles}'}, status=status.HTTP_400_BAD_REQUEST)
+        if role == 'owner' and not self._is_owner(project, request.user):
+            return Response(
+                {'error': 'Only project owners can assign the owner role.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         if user_id:
             try:
                 user = User.objects.get(id=user_id)
@@ -283,8 +293,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
     def member_detail(self, request, pk=None, member_id=None):
         """
         GET    — retrieve a single project member.
-        PATCH  — update member role.  Body: { role: "..." }
-        DELETE — remove the member from the project.
+        PATCH  — update member role. Owners only. Body: { role: "..." }
+        DELETE — remove the member from the project. Owners only.
+
+        Both PATCH and DELETE refuse to leave a project with zero owners.
         """
         project = self.get_object()
         try:
@@ -293,15 +305,35 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Member not found in this project'}, status=status.HTTP_404_NOT_FOUND)
         if request.method == 'GET':
             return Response(ProjectMemberSerializer(member).data)
+
+        if not self._is_owner(project, request.user):
+            return Response(
+                {'error': 'Only project owners can manage team roles.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        is_last_owner = member.role == 'owner' and project.members.filter(role='owner').count() <= 1
+
         if request.method == 'DELETE':
+            if is_last_owner:
+                return Response(
+                    {'error': 'Cannot remove the only owner of this project.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             member.delete()
             return Response({'message': 'Member removed successfully'}, status=status.HTTP_204_NO_CONTENT)
+
         new_role = request.data.get('role')
         if not new_role:
             return Response({'error': 'role is required'}, status=status.HTTP_400_BAD_REQUEST)
         valid_roles = ['owner', 'developer', 'reviewer']
         if new_role not in valid_roles:
             return Response({'error': f'role must be one of: {valid_roles}'}, status=status.HTTP_400_BAD_REQUEST)
+        if is_last_owner and new_role != 'owner':
+            return Response(
+                {'error': 'Cannot change the role of the only owner of this project.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         member.role = new_role
         member.save()
         return Response({'message': 'Member role updated', 'member': ProjectMemberSerializer(member).data})

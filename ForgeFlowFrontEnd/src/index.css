@@ -1584,6 +1584,64 @@ a {
   gap: 16px;
 }
 
+.ff-manage-roles-dialog {
+  width: min(560px, 100%);
+}
+
+.ff-manage-roles-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.ff-manage-roles-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 8px;
+}
+
+.ff-manage-roles-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ff-manage-roles-info strong {
+  font-size: 13px;
+  color: var(--ff-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ff-manage-roles-info span {
+  font-size: 11px;
+  color: var(--ff-muted);
+}
+
+.ff-manage-roles-row select {
+  min-height: 34px;
+  padding: 4px 8px;
+  font-size: 12px;
+  border: 1px solid var(--ff-border);
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--ff-text);
+}
+
+.ff-manage-roles-row .ff-button-danger {
+  height: 34px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+
 .ff-model-card {
   min-width: 0;
   min-height: 280px;
