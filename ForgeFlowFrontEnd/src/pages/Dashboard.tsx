@@ -331,14 +331,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
           value={`${stats.activeTeamMembers}`}
           detail="active"
           footer={
-            data.teamMembers.length > 0 ? (
-              <div className="ff-avatar-stack">
-                {data.teamMembers.map((member) => <Avatar key={`${member.initials}-${member.color}`} label={member.initials} color={member.color} small />)}
-                {moreTeamMembers > 0 && <span className="ff-avatar ff-avatar-small ff-avatar-more">+{moreTeamMembers}</span>}
-              </div>
-            ) : (
-              <p className="ff-card-note">No team members yet</p>
-            )
+            <>
+              {data.teamMembers.length > 0 ? (
+                <div className="ff-avatar-stack">
+                  {data.teamMembers.map((member) => <Avatar key={`${member.initials}-${member.color}`} label={member.initials} color={member.color} small />)}
+                  {moreTeamMembers > 0 && <span className="ff-avatar ff-avatar-small ff-avatar-more">+{moreTeamMembers}</span>}
+                </div>
+              ) : (
+                <p className="ff-card-note">No team members yet</p>
+              )}
+              <a className="ff-link" href="#team" onClick={(e) => { e.preventDefault(); onNavigate('Team'); }}>View team {'->'}</a>
+            </>
           }
         />
         <StatCard

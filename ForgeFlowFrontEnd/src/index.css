@@ -1527,7 +1527,8 @@ a {
 }
 
 .ff-model-dialog input,
-.ff-model-dialog textarea {
+.ff-model-dialog textarea,
+.ff-model-dialog select {
   width: 100%;
   min-height: 40px;
   padding: 9px 11px;
@@ -1544,7 +1545,8 @@ a {
 }
 
 .ff-model-dialog input:focus,
-.ff-model-dialog textarea:focus {
+.ff-model-dialog textarea:focus,
+.ff-model-dialog select:focus {
   border-color: var(--ff-primary);
   box-shadow: 0 0 0 3px rgba(101, 70, 216, 0.1);
 }

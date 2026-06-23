@@ -342,6 +342,7 @@ const App: React.FC = () => {
           isLoading={activePage === 'Project Settings' ? isDashboardLoading : isFeaturePageLoading}
           error={activePage === 'Project Settings' ? dashboardError : featurePageError}
           onRetry={activePage === 'Project Settings' ? loadDashboardData : () => loadFeaturePageData(activePage)}
+          onMembersChanged={loadDashboardData}
         />
       ) : (
         <FeatureLandingPage

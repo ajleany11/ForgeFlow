@@ -251,6 +251,23 @@ export async function createProject(payload: CreateProjectPayload) {
   return response.data;
 }
 
+export type ProjectMemberRole = "owner" | "developer" | "reviewer";
+
+export type AddProjectMemberPayload = {
+  identifier: string;
+  role: ProjectMemberRole;
+};
+
+export type AddProjectMemberResponse = {
+  message: string;
+  member: TeamMember;
+};
+
+export async function addProjectMember(projectId: number, payload: AddProjectMemberPayload) {
+  const response = await api.post<AddProjectMemberResponse>(`/projects/${projectId}/members/`, payload);
+  return response.data;
+}
+
 export async function getDashboardSummary() {
   const response = await api.get<DashboardData>("/projects/metrics/");
   return response.data;

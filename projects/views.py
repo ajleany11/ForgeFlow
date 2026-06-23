@@ -234,10 +234,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
     def members(self, request, pk=None):
         """
         GET  — list all project members with computed initials and avatar colors.
-        POST — upsert a member by user_id: creates if not present, updates role
-               if the user is already a member.
+        POST — upsert a member by user_id, or by identifier (username or email):
+               creates if not present, updates role if the user is already a member.
 
         Body (POST): { user_id: <int>, role: "owner"|"developer"|"reviewer" }
+                  or  { identifier: "<username or email>", role: "..." }
         """
         project = self.get_object()
         if request.method == 'GET':
@@ -246,16 +247,27 @@ class ProjectViewSet(viewsets.ModelViewSet):
             )
             return Response(serializer.data)
         user_id = request.data.get('user_id')
+        identifier = (request.data.get('identifier') or '').strip()
         role = request.data.get('role', 'developer')
-        if not user_id:
-            return Response({'error': 'user_id is required'}, status=status.HTTP_400_BAD_REQUEST)
         valid_roles = ['owner', 'developer', 'reviewer']
         if role not in valid_roles:
             return Response({'error': f'role must be one of: {valid_roles}'}, status=status.HTTP_400_BAD_REQUEST)
-        try:
-            user = User.objects.get(id=user_id)
-        except User.DoesNotExist:
-            return Response({'error': f'User with id {user_id} does not exist'}, status=status.HTTP_404_NOT_FOUND)
+        if user_id:
+            try:
+                user = User.objects.get(id=user_id)
+            except User.DoesNotExist:
+                return Response({'error': f'User with id {user_id} does not exist'}, status=status.HTTP_404_NOT_FOUND)
+        elif identifier:
+            user = User.objects.filter(
+                models.Q(username__iexact=identifier) | models.Q(email__iexact=identifier)
+            ).first()
+            if not user:
+                return Response(
+                    {'error': f'No ForgeFlow user found with username or email "{identifier}".'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+        else:
+            return Response({'error': 'identifier (username or email) or user_id is required'}, status=status.HTTP_400_BAD_REQUEST)
         member, created = ProjectMember.objects.get_or_create(
             user=user, project=project, defaults={'role': role}
         )
