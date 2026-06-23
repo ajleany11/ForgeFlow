@@ -327,6 +327,12 @@ const App: React.FC = () => {
     return <Login onLogin={handleLogin} />;
   }
 
+  // Reviewers can view everything in the active project but can't create,
+  // edit, or delete anything — pages that allow editing must check this.
+  const isReviewer = dashboardData.teamMembers.some(
+    (member) => member.user_id === dashboardData.user.id && member.role === 'reviewer'
+  );
+
   return (
     <AppShell
       activePage={activePage}
@@ -358,11 +364,11 @@ const App: React.FC = () => {
           onSwitchProject={handleSwitchProject}
         />
       ) : activePage === 'Architecture' ? (
-        <ArchitectureDesignerPage project={currentProject} />
+        <ArchitectureDesignerPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Database Explorer' ? (
         <DatabaseExplorerPage project={currentProject} />
       ) : activePage === 'Workflows' ? (
-        <WorkflowDesignerPage project={currentProject} />
+        <WorkflowDesignerPage project={currentProject} isReviewer={isReviewer} />
       ) : featurePages.has(activePage) ? (
         <FeatureLandingPage
           page={activePage}
@@ -373,6 +379,7 @@ const App: React.FC = () => {
           error={activePage === 'Project Settings' ? dashboardError : featurePageError}
           onRetry={activePage === 'Project Settings' ? loadDashboardData : () => loadFeaturePageData(activePage)}
           onMembersChanged={loadDashboardData}
+          isReviewer={isReviewer}
         />
       ) : (
         <FeatureLandingPage

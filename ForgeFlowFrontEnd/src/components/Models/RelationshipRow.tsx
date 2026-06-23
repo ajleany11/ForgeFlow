@@ -8,6 +8,7 @@ type RelationshipRowProps = {
   onRequestDelete: (relationshipId: number) => void;
   onCancelDelete: () => void;
   onConfirmDelete: (relationship: RelationshipDefinition) => void;
+  isReviewer?: boolean;
 };
 
 const typeLabel: Record<string, string> = {
@@ -24,6 +25,7 @@ export function RelationshipRow({
   onRequestDelete,
   onCancelDelete,
   onConfirmDelete,
+  isReviewer = false,
 }: RelationshipRowProps) {
   return (
     <article className="ff-relationship-row">
@@ -44,19 +46,21 @@ export function RelationshipRow({
         {relationship.required && <span>Required</span>}
       </div>
 
-      {isConfirmingDelete ? (
-        <div className="ff-relationship-delete-confirm" role="alert">
-          <span>Delete this relationship?</span>
-          <button type="button" onClick={onCancelDelete} disabled={isDeleting}>Cancel</button>
-          <button type="button" onClick={() => onConfirmDelete(relationship)} disabled={isDeleting}>
-            {isDeleting ? 'Deleting...' : 'Confirm'}
-          </button>
-        </div>
-      ) : (
-        <div className="ff-relationship-row-actions">
-          <button type="button" onClick={() => onEdit(relationship)}>Edit</button>
-          <button type="button" onClick={() => onRequestDelete(relationship.id)}>Delete</button>
-        </div>
+      {!isReviewer && (
+        isConfirmingDelete ? (
+          <div className="ff-relationship-delete-confirm" role="alert">
+            <span>Delete this relationship?</span>
+            <button type="button" onClick={onCancelDelete} disabled={isDeleting}>Cancel</button>
+            <button type="button" onClick={() => onConfirmDelete(relationship)} disabled={isDeleting}>
+              {isDeleting ? 'Deleting...' : 'Confirm'}
+            </button>
+          </div>
+        ) : (
+          <div className="ff-relationship-row-actions">
+            <button type="button" onClick={() => onEdit(relationship)}>Edit</button>
+            <button type="button" onClick={() => onRequestDelete(relationship.id)}>Delete</button>
+          </div>
+        )
       )}
     </article>
   );

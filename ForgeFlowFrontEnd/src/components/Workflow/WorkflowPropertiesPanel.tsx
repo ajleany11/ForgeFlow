@@ -15,6 +15,8 @@ type WorkflowPropertiesPanelProps = {
   onDeleteEdge: (edgeId: string) => void;
   onSelect: (nodeId: string | null, edgeId: string | null) => void;
   onUpdateWorkflow: (data: { name?: string; description?: string; status?: WorkflowStatus }) => void;
+  /** Reviewers can browse tabs and outgoing paths, but can't edit or delete anything. */
+  readOnly?: boolean;
 };
 
 type PropertyTab = 'general' | 'assignments' | 'actions' | 'conditions';
@@ -58,6 +60,7 @@ export function WorkflowPropertiesPanel({
   onDeleteEdge,
   onSelect,
   onUpdateWorkflow,
+  readOnly = false,
 }: WorkflowPropertiesPanelProps) {
   const [activeTab, setActiveTab] = useState<PropertyTab>('general');
 
@@ -85,7 +88,7 @@ export function WorkflowPropertiesPanel({
   const [workflowStatus, setWorkflowStatus] = useState<WorkflowStatus>(workflow?.status || 'draft');
 
   const persistNode = (overrides: Partial<CanvasNodeData['config']> = {}) => {
-    if (!selectedNode) return;
+    if (!selectedNode || readOnly) return;
     onUpdateNode(selectedNode.id, {
       title: title.trim() || selectedNode.data.title,
       description: description.trim(),
@@ -112,7 +115,7 @@ export function WorkflowPropertiesPanel({
 
   const handleEdgeSave = (event: FormEvent) => {
     event.preventDefault();
-    if (!selectedEdge) return;
+    if (!selectedEdge || readOnly) return;
     onUpdateEdge(selectedEdge.id, {
       label: edgeLabel.trim() || undefined,
     });
@@ -120,6 +123,7 @@ export function WorkflowPropertiesPanel({
 
   const handleWorkflowSave = (event: FormEvent) => {
     event.preventDefault();
+    if (readOnly) return;
     onUpdateWorkflow({
       name: workflowName.trim() || workflow?.name,
       description: workflowDescription.trim(),
@@ -143,6 +147,7 @@ export function WorkflowPropertiesPanel({
               value={workflowName}
               onChange={(e) => setWorkflowName(e.target.value)}
               placeholder="Workflow name"
+              disabled={readOnly}
             />
           </label>
 
@@ -153,6 +158,7 @@ export function WorkflowPropertiesPanel({
               value={workflowDescription}
               onChange={(e) => setWorkflowDescription(e.target.value)}
               placeholder="Workflow description"
+              disabled={readOnly}
             />
           </label>
 
@@ -161,6 +167,7 @@ export function WorkflowPropertiesPanel({
             <select
               value={workflowStatus}
               onChange={(e) => setWorkflowStatus(e.target.value as WorkflowStatus)}
+              disabled={readOnly}
             >
               {statusOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -168,11 +175,13 @@ export function WorkflowPropertiesPanel({
             </select>
           </label>
 
-          <div className="ff-workflow-properties-actions">
-            <button className="ff-button ff-button-primary" type="submit">
-              Save Settings
-            </button>
-          </div>
+          {!readOnly && (
+            <div className="ff-workflow-properties-actions">
+              <button className="ff-button ff-button-primary" type="submit">
+                Save Settings
+              </button>
+            </div>
+          )}
         </form>
 
         <div className="ff-workflow-node-metadata">
@@ -250,6 +259,7 @@ export function WorkflowPropertiesPanel({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Enter node label"
+                  disabled={readOnly}
                 />
               </label>
 
@@ -265,6 +275,7 @@ export function WorkflowPropertiesPanel({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Describe what this node does"
+                  disabled={readOnly}
                 />
               </label>
 
@@ -276,6 +287,7 @@ export function WorkflowPropertiesPanel({
                     value={notifyMessage}
                     onChange={(e) => setNotifyMessage(e.target.value)}
                     placeholder="Message sent to recipients"
+                    disabled={readOnly}
                   />
                 </label>
               )}
@@ -290,6 +302,7 @@ export function WorkflowPropertiesPanel({
                   value={assignee}
                   onChange={(e) => setAssignee(e.target.value)}
                   placeholder="Person or role responsible"
+                  disabled={readOnly}
                 />
               </label>
 
@@ -301,8 +314,9 @@ export function WorkflowPropertiesPanel({
                     min={0}
                     value={dueInValue}
                     onChange={(e) => setDueInValue(Number(e.target.value))}
+                    disabled={readOnly}
                   />
-                  <select value={dueInUnit} onChange={(e) => setDueInUnit(e.target.value)}>
+                  <select value={dueInUnit} onChange={(e) => setDueInUnit(e.target.value)} disabled={readOnly}>
                     <option value="hours">Hours</option>
                     <option value="days">Days</option>
                   </select>
@@ -311,7 +325,7 @@ export function WorkflowPropertiesPanel({
 
               <label>
                 <span>Priority</span>
-                <select value={priority} onChange={(e) => setPriority(e.target.value)}>
+                <select value={priority} onChange={(e) => setPriority(e.target.value)} disabled={readOnly}>
                   {priorityOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>{opt.label}</option>
                   ))}
@@ -335,6 +349,7 @@ export function WorkflowPropertiesPanel({
                     type="checkbox"
                     checked={allowRejection}
                     onChange={(e) => setAllowRejection(e.target.checked)}
+                    disabled={readOnly}
                   />
                   <span className="ff-toggle-track" />
                 </span>
@@ -347,6 +362,7 @@ export function WorkflowPropertiesPanel({
                     type="checkbox"
                     checked={allowReassignment}
                     onChange={(e) => setAllowReassignment(e.target.checked)}
+                    disabled={readOnly}
                   />
                   <span className="ff-toggle-track" />
                 </span>
@@ -359,6 +375,7 @@ export function WorkflowPropertiesPanel({
                     type="checkbox"
                     checked={requireComment}
                     onChange={(e) => setRequireComment(e.target.checked)}
+                    disabled={readOnly}
                   />
                   <span className="ff-toggle-track" />
                 </span>
@@ -376,6 +393,7 @@ export function WorkflowPropertiesPanel({
                     value={conditionExpression}
                     onChange={(e) => setConditionExpression(e.target.value)}
                     placeholder="e.g. request.amount > 1000"
+                    disabled={readOnly}
                   />
                 </label>
               )}
@@ -404,21 +422,23 @@ export function WorkflowPropertiesPanel({
             </>
           )}
 
-          <div className="ff-workflow-properties-actions">
-            <button className="ff-button ff-button-primary" type="submit">
-              Save
-            </button>
-            <button
-              className="ff-button ff-button-danger"
-              type="button"
-              onClick={() => {
-                onDeleteNode(selectedNode.id);
-                onSelect(null, null);
-              }}
-            >
-              Delete Node
-            </button>
-          </div>
+          {!readOnly && (
+            <div className="ff-workflow-properties-actions">
+              <button className="ff-button ff-button-primary" type="submit">
+                Save
+              </button>
+              <button
+                className="ff-button ff-button-danger"
+                type="button"
+                onClick={() => {
+                  onDeleteNode(selectedNode.id);
+                  onSelect(null, null);
+                }}
+              >
+                Delete Node
+              </button>
+            </div>
+          )}
         </form>
 
         <div className="ff-workflow-node-metadata">
@@ -452,37 +472,42 @@ export function WorkflowPropertiesPanel({
             value={edgeLabel}
             onChange={(e) => setEdgeLabel(e.target.value)}
             placeholder="Label this connection"
+            disabled={readOnly}
           />
         </label>
 
-        <div className="ff-preset-chips">
-          {presetLabels.map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              className="ff-preset-chip"
-              onClick={() => setEdgeLabel(preset)}
-            >
-              {preset}
-            </button>
-          ))}
-        </div>
+        {!readOnly && (
+          <div className="ff-preset-chips">
+            {presetLabels.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                className="ff-preset-chip"
+                onClick={() => setEdgeLabel(preset)}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+        )}
 
-        <div className="ff-workflow-properties-actions">
-          <button className="ff-button ff-button-primary" type="submit">
-            Save
-          </button>
-          <button
-            className="ff-button ff-button-danger"
-            type="button"
-            onClick={() => {
-              onDeleteEdge(edge.id);
-              onSelect(null, null);
-            }}
-          >
-            Delete Connection
-          </button>
-        </div>
+        {!readOnly && (
+          <div className="ff-workflow-properties-actions">
+            <button className="ff-button ff-button-primary" type="submit">
+              Save
+            </button>
+            <button
+              className="ff-button ff-button-danger"
+              type="button"
+              onClick={() => {
+                onDeleteEdge(edge.id);
+                onSelect(null, null);
+              }}
+            >
+              Delete Connection
+            </button>
+          </div>
+        )}
       </form>
 
       <div className="ff-workflow-node-metadata">

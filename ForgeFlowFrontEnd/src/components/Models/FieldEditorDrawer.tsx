@@ -15,6 +15,7 @@ type FieldEditorDrawerProps = {
   model: ModelDefinition;
   onClose: () => void;
   onModelsChanged: () => void | Promise<void>;
+  isReviewer?: boolean;
 };
 
 const getServerErrors = (error: unknown): FieldFormErrors => {
@@ -45,7 +46,7 @@ const getServerErrors = (error: unknown): FieldFormErrors => {
   return Object.keys(errors).length > 0 ? errors : { form: 'Unable to save the field. Please try again.' };
 };
 
-export function FieldEditorDrawer({ model, onClose, onModelsChanged }: FieldEditorDrawerProps) {
+export function FieldEditorDrawer({ model, onClose, onModelsChanged, isReviewer = false }: FieldEditorDrawerProps) {
   const [fields, setFields] = useState<FieldDefinition[]>([]);
   const [editingField, setEditingField] = useState<FieldDefinition | null>(null);
   const [confirmingDeleteId, setConfirmingDeleteId] = useState<number | null>(null);
@@ -212,13 +213,14 @@ export function FieldEditorDrawer({ model, onClose, onModelsChanged }: FieldEdit
                     onRequestDelete={setConfirmingDeleteId}
                     onCancelDelete={() => setConfirmingDeleteId(null)}
                     onConfirmDelete={(nextField) => void handleDelete(nextField)}
+                    isReviewer={isReviewer}
                   />
                 ))}
               </div>
             )}
           </section>
 
-          {!isLoading && !loadError && (
+          {!isLoading && !loadError && !isReviewer && (
             <FieldForm
               key={`${editingField?.id || 'new'}-${formVersion}`}
               field={editingField}

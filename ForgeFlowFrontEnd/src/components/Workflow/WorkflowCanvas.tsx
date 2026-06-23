@@ -38,6 +38,8 @@ type WorkflowCanvasProps = {
   onEdgeClick?: EdgeMouseHandler<CanvasEdge>;
   onPaneClick?: () => void;
   onDropNode: (nodeType: WorkflowNodeType, position: { x: number; y: number }) => void;
+  /** False for reviewers: blocks dragging, connecting, and deleting; viewing/selecting still works. */
+  editable?: boolean;
   children?: React.ReactNode;
 };
 
@@ -51,6 +53,7 @@ function WorkflowCanvasInner({
   onEdgeClick,
   onPaneClick,
   onDropNode,
+  editable = true,
   children,
 }: WorkflowCanvasProps) {
   const { screenToFlowPosition, fitView } = useReactFlow();
@@ -73,6 +76,7 @@ function WorkflowCanvasInner({
 
   const handleDrop = useCallback((event: DragEvent) => {
     event.preventDefault();
+    if (!editable) return;
     try {
       const { nodeType } = JSON.parse(event.dataTransfer.getData('application/json'));
       const position = screenToFlowPosition({ x: event.clientX, y: event.clientY });
@@ -80,7 +84,7 @@ function WorkflowCanvasInner({
     } catch {
       // Ignore invalid drops
     }
-  }, [screenToFlowPosition, onDropNode]);
+  }, [screenToFlowPosition, onDropNode, editable]);
 
   return (
     <div className="ff-workflow-canvas" onDragOver={handleDragOver} onDrop={handleDrop}>
@@ -95,6 +99,9 @@ function WorkflowCanvasInner({
         onNodeClick={onNodeClick}
         onEdgeClick={onEdgeClick}
         onPaneClick={onPaneClick}
+        nodesDraggable={editable}
+        nodesConnectable={editable}
+        deleteKeyCode={editable ? undefined : null}
         minZoom={0.3}
         maxZoom={1.8}
       >

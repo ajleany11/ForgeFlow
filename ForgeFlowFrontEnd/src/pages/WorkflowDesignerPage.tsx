@@ -38,6 +38,7 @@ import type { CanvasNode, CanvasEdge } from '../components/Workflow/workflowType
 
 type WorkflowDesignerPageProps = {
   project: ProjectSummary | null;
+  isReviewer?: boolean;
 };
 
 // Convert backend node to canvas node format
@@ -84,7 +85,7 @@ const defaultNodePosition = (count: number) => ({
   y: 100 + Math.floor(count / 4) * 160,
 });
 
-export function WorkflowDesignerPage({ project }: WorkflowDesignerPageProps) {
+export function WorkflowDesignerPage({ project, isReviewer = false }: WorkflowDesignerPageProps) {
   const projectId = project?.id;
   const [workflow, setWorkflow] = useState<Workflow | null>(null);
   const [nodes, setNodes] = useState<CanvasNode[]>([]);
@@ -246,6 +247,7 @@ export function WorkflowDesignerPage({ project }: WorkflowDesignerPageProps) {
 
   // Add node (palette click-to-add)
   const addNode = useCallback((nodeType: WorkflowNodeType) => {
+    if (isReviewer) return;
     const id = generateNodeId();
     const newNode: CanvasNode = {
       id,
@@ -261,10 +263,11 @@ export function WorkflowDesignerPage({ project }: WorkflowDesignerPageProps) {
     const nextNodes = [...nodes, newNode];
     setNodes(nextNodes);
     void saveWorkflow(nextNodes, edges, `Added ${NODE_TYPE_LABELS[nodeType]} node.`);
-  }, [nodes, edges, saveWorkflow]);
+  }, [nodes, edges, saveWorkflow, isReviewer]);
 
   // Add node (palette drag-and-drop onto the canvas)
   const handlePaletteDrop = useCallback((nodeType: WorkflowNodeType, position: { x: number; y: number }) => {
+    if (isReviewer) return;
     const id = generateNodeId();
     const newNode: CanvasNode = {
       id,
@@ -280,53 +283,62 @@ export function WorkflowDesignerPage({ project }: WorkflowDesignerPageProps) {
     const nextNodes = [...nodes, newNode];
     setNodes(nextNodes);
     void saveWorkflow(nextNodes, edges, `Added ${NODE_TYPE_LABELS[nodeType]} node.`);
-  }, [nodes, edges, saveWorkflow]);
+  }, [nodes, edges, saveWorkflow, isReviewer]);
 
   const handleDragStart = (nodeType: WorkflowNodeType, event: React.DragEvent) => {
+    if (isReviewer) return;
     event.dataTransfer.setData('application/json', JSON.stringify({ nodeType }));
     event.dataTransfer.effectAllowed = 'copy';
   };
 
   // Update node
   const updateNode = useCallback((nodeId: string, data: Partial<CanvasNode['data']>) => {
+    if (isReviewer) return;
     const nextNodes = nodes.map((node) =>
       node.id === nodeId ? { ...node, data: { ...node.data, ...data } } : node
     );
     setNodes(nextNodes);
     void saveWorkflow(nextNodes, edges, 'Node updated.');
-  }, [nodes, edges, saveWorkflow]);
+  }, [nodes, edges, saveWorkflow, isReviewer]);
 
   // Delete node
   const deleteNode = useCallback((nodeId: string) => {
+    if (isReviewer) return;
     const nextNodes = nodes.filter((n) => n.id !== nodeId);
     const nextEdges = edges.filter((e) => e.source !== nodeId && e.target !== nodeId);
     setNodes(nextNodes);
     setEdges(nextEdges);
     void saveWorkflow(nextNodes, nextEdges, 'Node deleted.');
-  }, [nodes, edges, saveWorkflow]);
+  }, [nodes, edges, saveWorkflow, isReviewer]);
 
   // Update edge
   const updateEdge = useCallback((edgeId: string, data: Partial<CanvasEdge>) => {
+    if (isReviewer) return;
     const nextEdges = edges.map((edge) =>
       edge.id === edgeId ? { ...edge, ...data } : edge
     );
     setEdges(nextEdges);
     void saveWorkflow(nodes, nextEdges, 'Connection updated.');
-  }, [nodes, edges, saveWorkflow]);
+  }, [nodes, edges, saveWorkflow, isReviewer]);
 
   // Delete edge
   const deleteEdge = useCallback((edgeId: string) => {
+    if (isReviewer) return;
     const nextEdges = edges.filter((e) => e.id !== edgeId);
     setEdges(nextEdges);
     void saveWorkflow(nodes, nextEdges, 'Connection deleted.');
-  }, [nodes, edges, saveWorkflow]);
+  }, [nodes, edges, saveWorkflow, isReviewer]);
 
   // React Flow change handlers
   const onNodesChange: OnNodesChange<CanvasNode> = useCallback((changes) => {
+    // Reviewers can still select nodes to view their properties — just not move/remove them.
+    const allowedChanges = isReviewer ? changes.filter((c) => c.type === 'select') : changes;
+    if (allowedChanges.length === 0) return;
+
     setNodes((current) => {
-      const next = applyNodeChanges(changes, current);
-      const dragEnded = changes.some((c) => c.type === 'position' && c.dragging === false);
-      const removedIds = changes.filter((c) => c.type === 'remove').map((c) => c.id);
+      const next = applyNodeChanges(allowedChanges, current);
+      const dragEnded = allowedChanges.some((c) => c.type === 'position' && c.dragging === false);
+      const removedIds = allowedChanges.filter((c) => c.type === 'remove').map((c) => c.id);
 
       if (removedIds.length > 0) {
         const removedSet = new Set(removedIds);
@@ -339,20 +351,24 @@ export function WorkflowDesignerPage({ project }: WorkflowDesignerPageProps) {
 
       return next;
     });
-  }, [edges, saveWorkflow]);
+  }, [edges, saveWorkflow, isReviewer]);
 
   const onEdgesChange: OnEdgesChange<CanvasEdge> = useCallback((changes) => {
+    const allowedChanges = isReviewer ? changes.filter((c) => c.type === 'select') : changes;
+    if (allowedChanges.length === 0) return;
+
     setEdges((current) => {
-      const next = applyEdgeChanges(changes, current);
-      const removed = changes.some((c) => c.type === 'remove');
+      const next = applyEdgeChanges(allowedChanges, current);
+      const removed = allowedChanges.some((c) => c.type === 'remove');
       if (removed) {
         void saveWorkflow(nodes, next, 'Connection deleted.');
       }
       return next;
     });
-  }, [nodes, saveWorkflow]);
+  }, [nodes, saveWorkflow, isReviewer]);
 
   const onConnect: OnConnect = useCallback((connection) => {
+    if (isReviewer) return;
     if (!connection.source || !connection.target) return;
 
     const edgeExists = edges.some((e) => e.source === connection.source && e.target === connection.target);
@@ -373,7 +389,7 @@ export function WorkflowDesignerPage({ project }: WorkflowDesignerPageProps) {
     const nextEdges = [...edges, newEdge];
     setEdges(nextEdges);
     void saveWorkflow(nodes, nextEdges, 'Connection created.');
-  }, [nodes, edges, saveWorkflow]);
+  }, [nodes, edges, saveWorkflow, isReviewer]);
 
   const onNodeClick: NodeMouseHandler<CanvasNode> = useCallback((_event, node) => {
     selectNode(node.id);
@@ -429,7 +445,7 @@ export function WorkflowDesignerPage({ project }: WorkflowDesignerPageProps) {
 
   // Auto-arrange nodes into columns by BFS distance from the start node(s)
   const autoArrange = useCallback(() => {
-    if (nodes.length === 0) return;
+    if (isReviewer || nodes.length === 0) return;
 
     const outgoing = new Map<string, string[]>();
     nodes.forEach((node) => outgoing.set(node.id, []));
@@ -476,7 +492,7 @@ export function WorkflowDesignerPage({ project }: WorkflowDesignerPageProps) {
 
     setNodes(nextNodes);
     void saveWorkflow(nextNodes, edges, 'Layout auto-arranged.');
-  }, [nodes, edges, saveWorkflow]);
+  }, [nodes, edges, saveWorkflow, isReviewer]);
 
   // Export the current graph as a downloadable JSON file
   const exportWorkflow = useCallback(() => {
@@ -527,14 +543,16 @@ export function WorkflowDesignerPage({ project }: WorkflowDesignerPageProps) {
             Export
           </button>
           <button className="ff-button" type="button" onClick={loadWorkflow}>Refresh</button>
-          <button
-            className="ff-button ff-button-primary"
-            type="button"
-            onClick={() => void saveWorkflow(nodes, edges, 'Workflow saved.')}
-            disabled={isSaving || !workflow}
-          >
-            Save Workflow
-          </button>
+          {!isReviewer && (
+            <button
+              className="ff-button ff-button-primary"
+              type="button"
+              onClick={() => void saveWorkflow(nodes, edges, 'Workflow saved.')}
+              disabled={isSaving || !workflow}
+            >
+              Save Workflow
+            </button>
+          )}
         </div>
       </div>
 
@@ -552,24 +570,34 @@ export function WorkflowDesignerPage({ project }: WorkflowDesignerPageProps) {
         </div>
       )}
 
-      <div className="ff-workflow-layout">
-        <WorkflowNodePalette
-          onDragStart={handleDragStart}
-          onAddNode={addNode}
-        />
+      {isReviewer && (
+        <div className="ff-state-banner">
+          <span>You have read-only access to this workflow. Switch to an owner or developer to make changes.</span>
+        </div>
+      )}
+
+      <div className={`ff-workflow-layout ${isReviewer ? 'no-palette' : ''}`}>
+        {!isReviewer && (
+          <WorkflowNodePalette
+            onDragStart={handleDragStart}
+            onAddNode={addNode}
+          />
+        )}
 
         <div className="ff-workflow-canvas-wrapper">
           <div className="ff-workflow-toolbar" aria-label="Workflow toolbar">
             <div className="ff-toolbar-actions">
-              <button
-                className="ff-button ff-button-small"
-                type="button"
-                onClick={autoArrange}
-                disabled={nodes.length === 0}
-                title="Auto-arrange nodes into columns"
-              >
-                Auto Arrange
-              </button>
+              {!isReviewer && (
+                <button
+                  className="ff-button ff-button-small"
+                  type="button"
+                  onClick={autoArrange}
+                  disabled={nodes.length === 0}
+                  title="Auto-arrange nodes into columns"
+                >
+                  Auto Arrange
+                </button>
+              )}
             </div>
             <div className="ff-toolbar-group">
               <span className="ff-workflow-status">
@@ -588,20 +616,27 @@ export function WorkflowDesignerPage({ project }: WorkflowDesignerPageProps) {
             onEdgeClick={onEdgeClick}
             onPaneClick={clearSelection}
             onDropNode={handlePaletteDrop}
+            editable={!isReviewer}
           >
             {nodes.length === 0 && !isLoading && (
               <div className="ff-workflow-empty-state">
                 <div className="ff-empty-icon">⚡</div>
                 <strong>No workflow nodes yet</strong>
-                <p>Drag nodes from the palette or click "Add Node" to start building your workflow.</p>
-                <div className="ff-empty-actions">
-                  <button className="ff-button ff-button-primary" type="button" onClick={() => addNode('start')}>
-                    Add Start Node
-                  </button>
-                  <button className="ff-button" type="button" onClick={() => addNode('task')}>
-                    Add Task
-                  </button>
-                </div>
+                {isReviewer ? (
+                  <p>This workflow doesn't have any nodes yet.</p>
+                ) : (
+                  <>
+                    <p>Drag nodes from the palette or click "Add Node" to start building your workflow.</p>
+                    <div className="ff-empty-actions">
+                      <button className="ff-button ff-button-primary" type="button" onClick={() => addNode('start')}>
+                        Add Start Node
+                      </button>
+                      <button className="ff-button" type="button" onClick={() => addNode('task')}>
+                        Add Task
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </WorkflowCanvas>
@@ -630,6 +665,7 @@ export function WorkflowDesignerPage({ project }: WorkflowDesignerPageProps) {
           onDeleteEdge={deleteEdge}
           onUpdateWorkflow={updateWorkflowMeta}
           onSelect={handlePropertiesSelect}
+          readOnly={isReviewer}
         />
       </div>
     </section>

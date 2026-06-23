@@ -6,6 +6,7 @@ type ModelCardProps = {
   onManageFields: (model: ModelDefinition, trigger: HTMLButtonElement) => void;
   onEditModel: (model: ModelDefinition) => void;
   onDeleteModel: (model: ModelDefinition) => void;
+  isReviewer?: boolean;
 };
 
 const formatUpdatedAt = (value?: string) => {
@@ -32,7 +33,7 @@ const getFieldTypeSummary = (model: ModelDefinition) => {
     .map(([fieldType, count]) => `${fieldType} ${count}`);
 };
 
-export function ModelCard({ model, isSelected, onManageFields, onEditModel, onDeleteModel }: ModelCardProps) {
+export function ModelCard({ model, isSelected, onManageFields, onEditModel, onDeleteModel, isReviewer = false }: ModelCardProps) {
   const requiredCount = model.fields.filter((field) => field.required).length;
   const uniqueCount = model.fields.filter((field) => field.unique).length;
   const fieldTypeSummary = getFieldTypeSummary(model);
@@ -87,12 +88,16 @@ export function ModelCard({ model, isSelected, onManageFields, onEditModel, onDe
           >
             Manage fields
           </button>
-          <button className="ff-button ff-model-manage-button" type="button" onClick={() => onEditModel(model)}>
-            Edit
-          </button>
-          <button className="ff-button ff-model-manage-button ff-model-delete-button" type="button" onClick={() => onDeleteModel(model)}>
-            Delete
-          </button>
+          {!isReviewer && (
+            <>
+              <button className="ff-button ff-model-manage-button" type="button" onClick={() => onEditModel(model)}>
+                Edit
+              </button>
+              <button className="ff-button ff-model-manage-button ff-model-delete-button" type="button" onClick={() => onDeleteModel(model)}>
+                Delete
+              </button>
+            </>
+          )}
         </div>
       </footer>
     </article>

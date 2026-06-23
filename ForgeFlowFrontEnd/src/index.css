@@ -1897,6 +1897,10 @@ a {
   align-items: start;
 }
 
+.ff-relationship-layout.no-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .ff-relationship-workbench {
   min-width: 0;
   display: grid;
@@ -2231,6 +2235,10 @@ a {
   grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
   gap: 18px;
   align-items: start;
+}
+
+.ff-route-layout.no-form {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .ff-route-list {
@@ -2931,6 +2939,11 @@ a {
   fill: #7a86a3;
 }
 
+.ff-architecture-node.read-only {
+  cursor: default;
+  touch-action: auto;
+}
+
 .ff-architecture-node {
   position: absolute;
   width: 190px;
@@ -3421,6 +3434,10 @@ a {
   grid-template-columns: 220px 1fr 320px;
   gap: 16px;
   min-height: 700px;
+}
+
+.ff-workflow-layout.no-palette {
+  grid-template-columns: 1fr 320px;
 }
 
 /* Node Palette */
@@ -4704,6 +4721,10 @@ a {
   .ff-workflow-layout {
     grid-template-columns: 200px 1fr 280px;
   }
+
+  .ff-workflow-layout.no-palette {
+    grid-template-columns: 1fr 280px;
+  }
 }
 
 @media (max-width: 1280px) {
@@ -4823,6 +4844,10 @@ a {
   .ff-workflow-layout {
     grid-template-columns: 1fr 280px;
     grid-template-rows: auto 1fr;
+  }
+
+  .ff-workflow-layout.no-palette {
+    grid-template-rows: 1fr;
   }
 
   .ff-workflow-palette {

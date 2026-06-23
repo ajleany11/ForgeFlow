@@ -16,6 +16,7 @@ type RoutePanelProps = {
   isLoading: boolean;
   error: string | null;
   onRoutesChanged: () => void | Promise<void>;
+  isReviewer?: boolean;
 };
 
 const getServerErrors = (error: unknown): RouteFormErrors => {
@@ -52,6 +53,7 @@ export function RoutePanel({
   isLoading,
   error,
   onRoutesChanged,
+  isReviewer = false,
 }: RoutePanelProps) {
   const sortedRoutes = useMemo(() => sortRoutes(routes), [routes]);
   const [editingRoute, setEditingRoute] = useState<RouteDefinition | null>(null);
@@ -121,7 +123,7 @@ export function RoutePanel({
       )}
 
       {!isLoading && !error && (
-        <div className="ff-route-layout">
+        <div className={`ff-route-layout ${isReviewer ? 'no-form' : ''}`}>
           <div className="ff-route-list" aria-label="Route definitions">
             {sortedRoutes.length > 0 ? sortedRoutes.map((route) => (
               <RouteRow
@@ -137,6 +139,7 @@ export function RoutePanel({
                 onRequestDelete={setConfirmingDeleteId}
                 onCancelDelete={() => setConfirmingDeleteId(null)}
                 onConfirmDelete={(nextRoute) => void handleDelete(nextRoute)}
+                isReviewer={isReviewer}
               />
             )) : (
               <div className="ff-route-state">No routes have been added yet.</div>
@@ -144,16 +147,18 @@ export function RoutePanel({
             {deleteError && <div className="ff-route-form-error" role="alert">{deleteError}</div>}
           </div>
 
-          <RouteForm
-            key={`${editingRoute?.id || 'new'}-${formVersion}`}
-            route={editingRoute}
-            routes={sortedRoutes}
-            models={models}
-            isSaving={isSaving}
-            serverErrors={formErrors}
-            onCancel={resetForm}
-            onSubmit={handleSubmit}
-          />
+          {!isReviewer && (
+            <RouteForm
+              key={`${editingRoute?.id || 'new'}-${formVersion}`}
+              route={editingRoute}
+              routes={sortedRoutes}
+              models={models}
+              isSaving={isSaving}
+              serverErrors={formErrors}
+              onCancel={resetForm}
+              onSubmit={handleSubmit}
+            />
+          )}
         </div>
       )}
     </section>
