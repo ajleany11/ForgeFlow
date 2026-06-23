@@ -3301,6 +3301,1087 @@ a {
   font-weight: 800;
 }
 
+/* ============================================
+   WORKFLOW DESIGNER STYLES
+   ============================================ */
+
+/* Workflow Page Layout */
+.ff-workflow-page {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+
+.ff-workflow-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.ff-workflow-header h1 {
+  margin: 0;
+  color: var(--ff-text);
+  font-size: 34px;
+  line-height: 1.1;
+  letter-spacing: 0;
+}
+
+.ff-workflow-header p {
+  max-width: 760px;
+  margin: 8px 0 0;
+  color: var(--ff-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ff-workflow-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Workflow Layout - 3 columns */
+.ff-workflow-layout {
+  display: grid;
+  grid-template-columns: 220px 1fr 320px;
+  gap: 16px;
+  min-height: 700px;
+}
+
+/* Node Palette */
+.ff-workflow-palette {
+  background: var(--ff-surface);
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 700px;
+  overflow-y: auto;
+}
+
+.ff-workflow-palette-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ff-border-soft);
+}
+
+.ff-workflow-palette-header h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ff-text);
+}
+
+.ff-palette-count {
+  font-size: 11px;
+  color: var(--ff-muted);
+  font-weight: 600;
+}
+
+.ff-workflow-palette-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ff-palette-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 6px;
+  background: var(--ff-surface);
+  cursor: grab;
+  transition: all 0.15s ease;
+  text-align: left;
+  width: 100%;
+}
+
+.ff-palette-item:hover {
+  border-color: var(--ff-primary);
+  background: #f8f6ff;
+  transform: translateY(-1px);
+}
+
+.ff-palette-item:active {
+  cursor: grabbing;
+}
+
+.ff-palette-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.ff-palette-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ff-palette-info strong {
+  font-size: 13px;
+  color: var(--ff-text);
+}
+
+.ff-palette-info span {
+  font-size: 11px;
+  color: var(--ff-muted);
+}
+
+.ff-palette-hint {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--ff-border-soft);
+  font-size: 11px;
+  color: var(--ff-subtle);
+  text-align: center;
+}
+
+/* Canvas Wrapper */
+.ff-workflow-canvas-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ff-workflow-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--ff-surface);
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ff-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ff-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ff-workflow-status {
+  font-size: 12px;
+  color: var(--ff-muted);
+}
+
+.ff-workflow-status strong {
+  color: var(--ff-text);
+}
+
+/* Canvas */
+.ff-workflow-canvas {
+  flex: 1;
+  min-height: 500px;
+  background: var(--ff-surface);
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  overflow: hidden;
+  position: relative;
+}
+
+.ff-workflow-canvas .react-flow__attribution {
+  font-size: 9px;
+}
+
+/* Workflow Nodes (rendered inside a React Flow node wrapper, which handles
+   absolute positioning/translation — this element stays in normal flow) */
+.ff-workflow-node {
+  min-width: 160px;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: var(--ff-surface);
+  box-shadow: 0 4px 12px rgba(26, 39, 74, 0.08);
+  transition: box-shadow 0.15s ease;
+  text-align: left;
+  user-select: none;
+}
+
+.ff-workflow-node:hover {
+  box-shadow: 0 6px 20px rgba(26, 39, 74, 0.14);
+}
+
+.ff-workflow-node.selected {
+  border-color: var(--ff-primary);
+  box-shadow: 0 0 0 3px rgba(101, 70, 216, 0.15), 0 8px 24px rgba(26, 39, 74, 0.12);
+}
+
+.ff-workflow-node .react-flow__handle {
+  width: 9px;
+  height: 9px;
+  background: var(--ff-muted);
+  border: 2px solid var(--ff-surface);
+}
+
+.ff-workflow-node .react-flow__handle:hover {
+  background: var(--ff-primary);
+}
+
+.ff-workflow-node.start {
+  border-left: 4px solid #45b965;
+}
+
+.ff-workflow-node.end {
+  border-left: 4px solid #ef476f;
+}
+
+.ff-workflow-node.task {
+  border-left: 4px solid #6546d8;
+}
+
+.ff-workflow-node.approval {
+  border-left: 4px solid #3678dc;
+}
+
+.ff-workflow-node.condition {
+  border-left: 4px solid #f7b538;
+}
+
+.ff-workflow-node.notification {
+  border-left: 4px solid #d48a1f;
+}
+
+.ff-workflow-node-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+
+.ff-workflow-node-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ff-workflow-node-content strong {
+  font-size: 13px;
+  color: var(--ff-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ff-workflow-node-content span {
+  font-size: 11px;
+  color: var(--ff-muted);
+}
+
+/* Empty State */
+.ff-workflow-empty-state {
+  position: absolute;
+  z-index: 5;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  padding: 40px;
+  max-width: 420px;
+}
+
+.ff-empty-icon {
+  font-size: 48px;
+  margin-bottom: 16px;
+  display: block;
+}
+
+.ff-workflow-empty-state strong {
+  display: block;
+  font-size: 20px;
+  color: var(--ff-text);
+  margin-bottom: 8px;
+}
+
+.ff-workflow-empty-state p {
+  color: var(--ff-muted);
+  font-size: 14px;
+  margin-bottom: 20px;
+  line-height: 1.5;
+}
+
+.ff-empty-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+/* Properties Panel */
+.ff-workflow-properties {
+  background: var(--ff-surface);
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-height: 700px;
+  overflow-y: auto;
+}
+
+.ff-workflow-properties-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  color: var(--ff-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.ff-workflow-properties-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ff-border-soft);
+}
+
+.ff-workflow-properties-header h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ff-text);
+}
+
+.ff-workflow-status-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 12px;
+  border-radius: 12px;
+  text-transform: uppercase;
+}
+
+.ff-workflow-status-badge.active {
+  background: #e4f7e9;
+  color: #178449;
+}
+
+.ff-workflow-status-badge.draft {
+  background: #edf1f7;
+  color: #65708a;
+}
+
+.ff-workflow-status-badge.archived {
+  background: #ffe7ec;
+  color: #c5324e;
+}
+
+.ff-node-type-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 12px;
+  text-transform: uppercase;
+}
+
+.ff-node-type-badge.start {
+  background: #e4f7e9;
+  color: #178449;
+}
+
+.ff-node-type-badge.end {
+  background: #ffe7ec;
+  color: #c5324e;
+}
+
+.ff-node-type-badge.task {
+  background: #eee9ff;
+  color: #5b3dcc;
+}
+
+.ff-node-type-badge.approval {
+  background: #e8f1ff;
+  color: #2864bd;
+}
+
+.ff-node-type-badge.condition {
+  background: #fff3d5;
+  color: #9b650d;
+}
+
+.ff-node-type-badge.notification {
+  background: #fef3e0;
+  color: #9b6f1f;
+}
+
+.ff-connection-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: #edf1f7;
+  color: #65708a;
+  text-transform: uppercase;
+}
+
+.ff-workflow-properties-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ff-workflow-properties-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ff-workflow-properties-form label span {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ff-text);
+}
+
+.ff-workflow-properties-form input,
+.ff-workflow-properties-form textarea,
+.ff-workflow-properties-form select {
+  padding: 8px 12px;
+  border: 1px solid var(--ff-border);
+  border-radius: 6px;
+  font-size: 13px;
+  background: var(--ff-surface);
+  color: var(--ff-text);
+  transition: border-color 0.15s ease;
+  width: 100%;
+}
+
+.ff-workflow-properties-form input:focus,
+.ff-workflow-properties-form textarea:focus,
+.ff-workflow-properties-form select:focus {
+  outline: none;
+  border-color: var(--ff-primary);
+  box-shadow: 0 0 0 3px rgba(101, 70, 216, 0.1);
+}
+
+.ff-workflow-properties-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.ff-workflow-properties-actions .ff-button {
+  flex: 1;
+  min-width: 80px;
+}
+
+.ff-workflow-node-metadata {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--ff-border-soft);
+}
+
+.ff-workflow-node-metadata dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  font-size: 12px;
+}
+
+.ff-workflow-node-metadata dt {
+  color: var(--ff-muted);
+  font-weight: 600;
+}
+
+.ff-workflow-node-metadata dd {
+  margin: 0;
+  color: var(--ff-text);
+  font-family: monospace;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Validation Panel */
+.ff-workflow-validation {
+  background: var(--ff-surface);
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  overflow: hidden;
+}
+
+.ff-workflow-validation.valid {
+  border-color: #45b965;
+}
+
+.ff-workflow-validation.invalid {
+  border-color: #ef476f;
+}
+
+.ff-validation-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.ff-validation-header:hover {
+  background: var(--ff-bg);
+}
+
+.ff-validation-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ff-validation-badge {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 12px;
+  border-radius: 12px;
+}
+
+.ff-validation-badge.pass {
+  background: #e4f7e9;
+  color: #178449;
+}
+
+.ff-validation-badge.fail {
+  background: #ffe7ec;
+  color: #c5324e;
+}
+
+.ff-validation-summary {
+  font-size: 12px;
+  color: var(--ff-muted);
+}
+
+.ff-validation-toggle {
+  background: none;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 4px;
+  width: 24px;
+  height: 24px;
+  font-size: 14px;
+  color: var(--ff-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ff-validation-body {
+  padding: 12px 16px 16px;
+  border-top: 1px solid var(--ff-border-soft);
+}
+
+/* Validation Tabs */
+.ff-validation-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--ff-border-soft);
+}
+
+.ff-validation-tab {
+  padding: 6px 14px;
+  border: none;
+  background: transparent;
+  color: var(--ff-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.15s ease;
+}
+
+.ff-validation-tab:hover {
+  color: var(--ff-text);
+}
+
+.ff-validation-tab.active {
+  color: var(--ff-primary);
+  border-bottom-color: var(--ff-primary);
+}
+
+.ff-validation-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.ff-metric-item {
+  text-align: center;
+  padding: 8px;
+  background: var(--ff-bg);
+  border-radius: 6px;
+}
+
+.ff-metric-item strong {
+  display: block;
+  font-size: 20px;
+  color: var(--ff-text);
+}
+
+.ff-metric-item span {
+  font-size: 11px;
+  color: var(--ff-muted);
+}
+
+.ff-metric-item.warning strong {
+  color: #f7b538;
+}
+
+.ff-validation-issues {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.ff-issue-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.ff-issue-item.error {
+  background: #fff7ed;
+  border-left: 3px solid #ef476f;
+}
+
+.ff-issue-item.warning {
+  background: #fffaf0;
+  border-left: 3px solid #f7b538;
+}
+
+.ff-issue-item.info {
+  background: #f4f8ff;
+  border-left: 3px solid #3678dc;
+}
+
+.ff-issue-icon {
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.ff-issue-message {
+  flex: 1;
+  color: var(--ff-text);
+}
+
+.ff-issue-locate {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 10px;
+  border: 1px solid var(--ff-border);
+  border-radius: 4px;
+  background: var(--ff-surface);
+  color: var(--ff-text);
+  cursor: pointer;
+}
+
+.ff-issue-locate:hover {
+  background: var(--ff-bg);
+}
+
+/* Simulation Results */
+.ff-simulation-results {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ff-simulation-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.ff-simulation-path {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 8px;
+  background: var(--ff-bg);
+  border-radius: 6px;
+}
+
+.ff-simulation-path > strong {
+  font-size: 12px;
+  color: var(--ff-muted);
+  margin-bottom: 4px;
+}
+
+.ff-simulation-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  font-size: 13px;
+}
+
+.ff-simulation-step:hover {
+  background: var(--ff-border-soft);
+}
+
+.ff-simulation-step.start {
+  border-left: 3px solid #45b965;
+}
+
+.ff-simulation-step.end {
+  border-left: 3px solid #ef476f;
+}
+
+.ff-simulation-step.task {
+  border-left: 3px solid #6546d8;
+}
+
+.ff-simulation-step.approval {
+  border-left: 3px solid #3678dc;
+}
+
+.ff-simulation-step.condition {
+  border-left: 3px solid #f7b538;
+}
+
+.ff-simulation-step.notification {
+  border-left: 3px solid #d48a1f;
+}
+
+.ff-step-number {
+  font-weight: 700;
+  color: var(--ff-muted);
+  font-size: 11px;
+  min-width: 24px;
+}
+
+.ff-step-label {
+  flex: 1;
+  color: var(--ff-text);
+}
+
+.ff-step-type {
+  font-size: 10px;
+  color: var(--ff-muted);
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.ff-step-edge {
+  font-size: 11px;
+  color: var(--ff-primary);
+  font-style: italic;
+}
+
+.ff-simulation-unvisited {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  background: #fff7ed;
+  border-radius: 6px;
+  border: 1px solid #ffd5b5;
+}
+
+.ff-simulation-unvisited > strong {
+  font-size: 12px;
+  color: #9d3d12;
+}
+
+.ff-unvisited-node {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 8px;
+  font-size: 13px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.ff-unvisited-node:hover {
+  background: rgba(255, 213, 181, 0.3);
+}
+
+.ff-unvisited-node .ff-node-type {
+  font-size: 10px;
+  color: var(--ff-muted);
+  text-transform: uppercase;
+}
+
+.ff-validation-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ff-validation-empty,
+.ff-validation-error,
+.ff-validation-loading {
+  padding: 16px;
+  text-align: center;
+  color: var(--ff-muted);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.ff-validation-error {
+  color: #c5324e;
+}
+
+.ff-metric-item.error strong {
+  color: #ef476f;
+}
+
+/* Node Palette - search + empty state */
+.ff-palette-search {
+  padding: 8px 10px;
+  border: 1px solid var(--ff-border);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--ff-text);
+  background: var(--ff-surface);
+}
+
+.ff-palette-search:focus {
+  outline: none;
+  border-color: var(--ff-primary);
+  box-shadow: 0 0 0 2px rgba(101, 70, 216, 0.12);
+}
+
+.ff-palette-empty {
+  padding: 16px 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ff-muted);
+}
+
+/* Toolbar small button variant (e.g. Auto Arrange) */
+.ff-button-small {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+  width: auto;
+}
+
+/* Node Properties - tabs */
+.ff-properties-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--ff-border-soft);
+  margin-bottom: 4px;
+}
+
+.ff-properties-tab {
+  flex: 1;
+  padding: 8px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ff-muted);
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.ff-properties-tab:hover {
+  color: var(--ff-text);
+}
+
+.ff-properties-tab.active {
+  color: var(--ff-primary);
+  border-bottom-color: var(--ff-primary);
+}
+
+.ff-properties-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--ff-muted);
+  line-height: 1.4;
+}
+
+.ff-inline-fields {
+  display: flex;
+  gap: 8px;
+}
+
+.ff-inline-fields input {
+  flex: 1;
+}
+
+.ff-inline-fields select {
+  flex: 1;
+}
+
+/* Toggle switch rows (Allow Rejection, Allow Reassignment, Require Comment) */
+.ff-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: row;
+}
+
+.ff-toggle-row > span:first-child {
+  font-size: 13px;
+  color: var(--ff-text);
+  font-weight: 500;
+}
+
+.ff-toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.ff-toggle-switch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.ff-toggle-track {
+  position: absolute;
+  inset: 0;
+  background: var(--ff-border);
+  border-radius: 999px;
+  transition: background 0.15s ease;
+}
+
+.ff-toggle-track::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background: var(--ff-surface);
+  border-radius: 50%;
+  transition: transform 0.15s ease;
+  box-shadow: 0 1px 2px rgba(17, 25, 54, 0.25);
+}
+
+.ff-toggle-switch input:checked + .ff-toggle-track {
+  background: var(--ff-primary);
+}
+
+.ff-toggle-switch input:checked + .ff-toggle-track::before {
+  transform: translateX(16px);
+}
+
+/* Outgoing paths list (Conditions tab) */
+.ff-outgoing-paths {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ff-outgoing-paths-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ff-muted);
+}
+
+.ff-outgoing-path-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 6px;
+  background: var(--ff-surface);
+  font-size: 12px;
+  color: var(--ff-text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.ff-outgoing-path-item:hover {
+  border-color: var(--ff-primary);
+  background: #f8f6ff;
+}
+
+.ff-outgoing-path-target {
+  color: var(--ff-muted);
+  font-size: 11px;
+}
+
+/* Edge label presets (Yes/No/Approved/Rejected) */
+.ff-preset-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: -4px;
+}
+
+.ff-preset-chip {
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--ff-border);
+  border-radius: 999px;
+  background: var(--ff-bg);
+  color: var(--ff-muted);
+  cursor: pointer;
+}
+
+.ff-preset-chip:hover {
+  border-color: var(--ff-primary);
+  color: var(--ff-primary);
+}
+
+/* ============================================
+   END WORKFLOW DESIGNER STYLES
+   ============================================ */
+
 .ff-workspace-page {
   width: 100%;
   min-width: 0;
@@ -3547,6 +4628,11 @@ a {
   .ff-kanban-card {
     grid-column: span 1;
   }
+
+  /* Workflow responsive */
+  .ff-workflow-layout {
+    grid-template-columns: 200px 1fr 280px;
+  }
 }
 
 @media (max-width: 1280px) {
@@ -3563,7 +4649,7 @@ a {
   }
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
   .ff-header {
     flex-wrap: wrap;
     gap: 12px;
@@ -3660,6 +4746,47 @@ a {
   .ff-timeline-card,
   .ff-kanban-card {
     grid-column: auto;
+  }
+
+  /* Workflow responsive */
+  .ff-workflow-layout {
+    grid-template-columns: 1fr 280px;
+    grid-template-rows: auto 1fr;
+  }
+
+  .ff-workflow-palette {
+    grid-row: 1;
+    grid-column: 1;
+    max-height: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+  }
+
+  .ff-workflow-palette-header {
+    width: 100%;
+  }
+
+  .ff-workflow-palette-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .ff-palette-item {
+    width: auto;
+    min-width: 120px;
+    flex: 1;
+  }
+
+  .ff-workflow-canvas-wrapper {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .ff-workflow-properties {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    max-height: none;
   }
 }
 
@@ -3763,7 +4890,7 @@ a {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .ff-sidebar-nav,
   .ff-stats-grid,
   .ff-feature-strip,
@@ -3879,5 +5006,124 @@ a {
     position: static;
     width: 100%;
     margin-top: 10px;
+  }
+
+  /* Workflow responsive */
+  .ff-workflow-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .ff-workflow-palette {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .ff-workflow-palette-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .ff-palette-item {
+    min-width: 100px;
+    flex: 0 0 auto;
+  }
+
+  .ff-workflow-canvas-wrapper {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .ff-workflow-properties {
+    grid-row: 3;
+    grid-column: 1;
+    max-height: 400px;
+  }
+
+  .ff-workflow-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ff-workflow-header-actions {
+    width: 100%;
+  }
+
+  .ff-workflow-node {
+    min-width: 120px;
+    min-height: 54px;
+    padding: 8px 12px;
+  }
+
+  .ff-workflow-node-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+
+  .ff-workflow-node-content strong {
+    font-size: 12px;
+  }
+
+  .ff-validation-metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .ff-simulation-metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .ff-workflow-node {
+    min-width: 100px;
+    min-height: 48px;
+    padding: 6px 10px;
+    gap: 8px;
+  }
+
+  .ff-workflow-node-icon {
+    width: 24px;
+    height: 24px;
+    font-size: 10px;
+  }
+
+  .ff-workflow-node-content strong {
+    font-size: 11px;
+  }
+
+  .ff-workflow-node-content span {
+    font-size: 9px;
+  }
+
+  .ff-palette-item {
+    min-width: 80px;
+    padding: 6px 10px;
+  }
+
+  .ff-palette-icon {
+    width: 24px;
+    height: 24px;
+    font-size: 10px;
+  }
+
+  .ff-palette-info strong {
+    font-size: 11px;
+  }
+
+  .ff-palette-info span {
+    font-size: 9px;
+  }
+
+  .ff-workflow-toolbar {
+    padding: 6px 8px;
+  }
+
+  .ff-validation-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ff-simulation-metrics {
+    grid-template-columns: 1fr 1fr;
   }
 }
