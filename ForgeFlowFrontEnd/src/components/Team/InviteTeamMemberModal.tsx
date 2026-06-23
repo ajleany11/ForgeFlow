@@ -1,7 +1,7 @@
 // components/Team/InviteTeamMemberModal.tsx
 import { useState, type FormEvent } from 'react';
 import axios from 'axios';
-import { addProjectMember, type ProjectMemberRole } from '../../api/dashboardApi';
+import { inviteProjectMember, type ProjectMemberRole } from '../../api/dashboardApi';
 
 type InviteTeamMemberModalProps = {
   projectId: number;
@@ -20,6 +20,7 @@ export function InviteTeamMemberModal({ projectId, onClose, onInvited }: InviteT
   const [role, setRole] = useState<ProjectMemberRole>('developer');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sentMessage, setSentMessage] = useState<string | null>(null);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -33,15 +34,15 @@ export function InviteTeamMemberModal({ projectId, onClose, onInvited }: InviteT
     setError(null);
 
     try {
-      await addProjectMember(projectId, { identifier: trimmed, role });
+      const { invitation } = await inviteProjectMember(projectId, { identifier: trimmed, role });
+      setSentMessage(`Invitation sent to ${invitation.invited_username}. They'll need to accept it before joining.`);
       onInvited();
-      onClose();
     } catch (submitError) {
-      console.error('Unable to add team member:', submitError);
+      console.error('Unable to send invitation:', submitError);
       const serverMessage = axios.isAxiosError(submitError)
         ? (submitError.response?.data as { error?: string } | undefined)?.error
         : undefined;
-      setError(serverMessage || 'Unable to add this team member. Check the username/email and try again.');
+      setError(serverMessage || 'Unable to send this invitation. Check the username/email and try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -56,53 +57,66 @@ export function InviteTeamMemberModal({ projectId, onClose, onInvited }: InviteT
         type="button"
         onClick={onClose}
       />
-      <form
-        aria-labelledby="invite-member-title"
-        className="ff-model-dialog"
-        role="dialog"
-        onSubmit={handleSubmit}
-      >
-        <div>
-          <span className="ff-model-dialog-kicker">Team</span>
-          <h2 id="invite-member-title">Invite Team Member</h2>
-          <p>Add an existing ForgeFlow user to this project by their username or email.</p>
-        </div>
+      {sentMessage ? (
+        <section aria-labelledby="invite-sent-title" className="ff-model-dialog" role="dialog">
+          <div>
+            <span className="ff-model-dialog-kicker">Team</span>
+            <h2 id="invite-sent-title">Invitation Sent</h2>
+            <p>{sentMessage}</p>
+          </div>
+          <div className="ff-model-dialog-actions">
+            <button className="ff-button ff-button-primary" type="button" onClick={onClose}>Done</button>
+          </div>
+        </section>
+      ) : (
+        <form
+          aria-labelledby="invite-member-title"
+          className="ff-model-dialog"
+          role="dialog"
+          onSubmit={handleSubmit}
+        >
+          <div>
+            <span className="ff-model-dialog-kicker">Team</span>
+            <h2 id="invite-member-title">Invite Team Member</h2>
+            <p>Send an invite to an existing ForgeFlow user by username or email. They join the project once they accept.</p>
+          </div>
 
-        <label>
-          <span>Username or email</span>
-          <input
-            autoFocus
-            disabled={isSubmitting}
-            placeholder="jane@company.com"
-            value={identifier}
-            onChange={(event) => setIdentifier(event.target.value)}
-          />
-        </label>
+          <label>
+            <span>Username or email</span>
+            <input
+              autoFocus
+              disabled={isSubmitting}
+              placeholder="jane@company.com"
+              value={identifier}
+              onChange={(event) => setIdentifier(event.target.value)}
+            />
+          </label>
 
-        <label>
-          <span>Role</span>
-          <select
-            disabled={isSubmitting}
-            value={role}
-            onChange={(event) => setRole(event.target.value as ProjectMemberRole)}
-          >
-            {roleOptions.map((opt) => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
-        </label>
+          <label>
+            <span>Role</span>
+            <select
+              disabled={isSubmitting}
+              value={role}
+              onChange={(event) => setRole(event.target.value as ProjectMemberRole)}
+            >
+              {roleOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
+            </select>
+          </label>
 
-        {error && <div className="ff-model-form-error" role="alert">{error}</div>}
+          {error && <div className="ff-model-form-error" role="alert">{error}</div>}
 
-        <div className="ff-model-dialog-actions">
-          <button className="ff-button ff-button-secondary" disabled={isSubmitting} type="button" onClick={onClose}>
-            Cancel
-          </button>
-          <button className="ff-button ff-button-primary" disabled={isSubmitting} type="submit">
-            {isSubmitting ? 'Adding...' : 'Add Member'}
-          </button>
-        </div>
-      </form>
+          <div className="ff-model-dialog-actions">
+            <button className="ff-button ff-button-secondary" disabled={isSubmitting} type="button" onClick={onClose}>
+              Cancel
+            </button>
+            <button className="ff-button ff-button-primary" disabled={isSubmitting} type="submit">
+              {isSubmitting ? 'Sending...' : 'Send Invite'}
+            </button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }

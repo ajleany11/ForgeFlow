@@ -387,6 +387,17 @@ a {
   font-size: 12px;
 }
 
+.ff-invite-item {
+  background: #f8f6ff;
+  border-color: rgba(101, 70, 216, 0.25);
+}
+
+.ff-invite-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
 .ff-notification-empty {
   padding: 18px;
   border: 1px dashed var(--ff-border);

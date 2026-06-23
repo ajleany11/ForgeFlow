@@ -28,6 +28,7 @@ from rest_framework.views import APIView
 
 from models_routing.models import ModelDefinition, RelationshipDefinition
 from projects.models import Project
+from projects.permissions import assert_project_write_access
 
 from .models import CanvasState
 from .serializers import (
@@ -373,6 +374,7 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         except (TypeError, ValueError):
             raise ValidationError({'project': 'Must be a valid integer project ID.'})
         project = self._resolve_project(project_id)
+        assert_project_write_access(project, self.request.user)
         name = serializer.validated_data.get('name', 'Untitled Canvas')
         if CanvasState.objects.filter(project=project, name=name).exists():
             raise ValidationError(
@@ -383,7 +385,14 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         """Re-check canvas access on every update to prevent IDOR on stale tokens."""
         self._check_canvas_access(serializer.instance)
+        assert_project_write_access(serializer.instance.project, self.request.user)
         serializer.save()
+
+    def perform_destroy(self, instance):
+        """Reviewers may not delete canvases."""
+        self._check_canvas_access(instance)
+        assert_project_write_access(instance.project, self.request.user)
+        instance.delete()
 
     def update(self, request, *args, **kwargs):
         """Handle both PUT (full) and PATCH (partial) via the partial kwarg."""
@@ -409,6 +418,7 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         if request.method == 'GET':
             return Response(node_list)
 
+        assert_project_write_access(canvas.project, request.user)
         serializer = CanvasNodeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         node = serializer.validated_data
@@ -442,6 +452,7 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         if request.method == 'GET':
             return Response(node_list[idx])
 
+        assert_project_write_access(canvas.project, request.user)
         if request.method == 'DELETE':
             node_list.pop(idx)
             canvas.nodes = node_list
@@ -472,6 +483,7 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         if request.method == 'GET':
             return Response(edge_list)
 
+        assert_project_write_access(canvas.project, request.user)
         serializer = CanvasEdgeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         edge = serializer.validated_data
@@ -505,6 +517,7 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         if request.method == 'GET':
             return Response(edge_list[idx])
 
+        assert_project_write_access(canvas.project, request.user)
         if request.method == 'DELETE':
             edge_list.pop(idx)
             canvas.edges = edge_list
@@ -537,6 +550,7 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
         if request.method == 'GET':
             return Response(canvas.viewport or {})
 
+        assert_project_write_access(canvas.project, request.user)
         serializer = CanvasViewportSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         canvas.viewport = serializer.validated_data

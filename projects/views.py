@@ -31,6 +31,7 @@ STATUS_TONES     — maps task status codes to tone strings for kanban columns.
 from django.contrib.auth import get_user_model
 from django.db import models, transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -40,15 +41,18 @@ from .models import (
     Activity,
     Milestone,
     Project,
+    ProjectInvitation,
     ProjectMember,
     Sprint,
     Task,
     TimelineEvent,
 )
+from .permissions import assert_project_write_access
 from .serializers import (
     ActivitySerializer,
     GraphChangeSerializer,
     MilestoneSerializer,
+    ProjectInvitationSerializer,
     ProjectMemberSerializer,
     ProjectSerializer,
     SprintSerializer,
@@ -228,19 +232,56 @@ class ProjectViewSet(viewsets.ModelViewSet):
             defaults={'role': 'owner'},
         )
 
+    def perform_update(self, serializer):
+        """Reviewers may not edit project settings."""
+        assert_project_write_access(serializer.instance, self.request.user)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        """Reviewers may not delete the project."""
+        assert_project_write_access(instance, self.request.user)
+        instance.delete()
+
     # ==================== MEMBER ENDPOINTS ====================
 
     def _is_owner(self, project, user):
         """Whether `user` holds the 'owner' role on `project`."""
         return project.members.filter(user=user, role='owner').exists()
 
+    def _resolve_user(self, request):
+        """
+        Look up a User from the request body by `user_id` or `identifier`
+        (username or email, case-insensitive). Returns (user, None) on success,
+        or (None, Response) with an appropriate error to return immediately.
+        """
+        user_id = request.data.get('user_id')
+        identifier = (request.data.get('identifier') or '').strip()
+        if user_id:
+            try:
+                return User.objects.get(id=user_id), None
+            except User.DoesNotExist:
+                return None, Response({'error': f'User with id {user_id} does not exist'}, status=status.HTTP_404_NOT_FOUND)
+        if identifier:
+            user = User.objects.filter(
+                models.Q(username__iexact=identifier) | models.Q(email__iexact=identifier)
+            ).first()
+            if not user:
+                return None, Response(
+                    {'error': f'No ForgeFlow user found with username or email "{identifier}".'},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+            return user, None
+        return None, Response({'error': 'identifier (username or email) or user_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+
     @action(detail=True, methods=['get', 'post'], url_path='members')
     def members(self, request, pk=None):
         """
         GET  — list all project members with computed initials and avatar colors.
-        POST — upsert a member by user_id, or by identifier (username or email):
-               creates if not present, updates role if the user is already a member.
-               Only existing project owners may assign the 'owner' role.
+        POST — invite a user by user_id, or by identifier (username or email), to
+               join with the given role. This does NOT add them directly — it
+               creates a pending ProjectInvitation; membership is only granted
+               once the invited user accepts it (see InvitationRespondView).
+               Only existing project owners may invite someone as 'owner'.
 
         Body (POST): { user_id: <int>, role: "owner"|"developer"|"reviewer" }
                   or  { identifier: "<username or email>", role: "..." }
@@ -251,43 +292,60 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 project.members.select_related('user').all(), many=True
             )
             return Response(serializer.data)
-        user_id = request.data.get('user_id')
-        identifier = (request.data.get('identifier') or '').strip()
+
         role = request.data.get('role', 'developer')
         valid_roles = ['owner', 'developer', 'reviewer']
         if role not in valid_roles:
             return Response({'error': f'role must be one of: {valid_roles}'}, status=status.HTTP_400_BAD_REQUEST)
         if role == 'owner' and not self._is_owner(project, request.user):
             return Response(
-                {'error': 'Only project owners can assign the owner role.'},
+                {'error': 'Only project owners can invite someone as an owner.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        if user_id:
-            try:
-                user = User.objects.get(id=user_id)
-            except User.DoesNotExist:
-                return Response({'error': f'User with id {user_id} does not exist'}, status=status.HTTP_404_NOT_FOUND)
-        elif identifier:
-            user = User.objects.filter(
-                models.Q(username__iexact=identifier) | models.Q(email__iexact=identifier)
-            ).first()
-            if not user:
-                return Response(
-                    {'error': f'No ForgeFlow user found with username or email "{identifier}".'},
-                    status=status.HTTP_404_NOT_FOUND,
-                )
-        else:
-            return Response({'error': 'identifier (username or email) or user_id is required'}, status=status.HTTP_400_BAD_REQUEST)
-        member, created = ProjectMember.objects.get_or_create(
-            user=user, project=project, defaults={'role': role}
+
+        user, error_response = self._resolve_user(request)
+        if error_response:
+            return error_response
+
+        if project.members.filter(user=user).exists():
+            return Response(
+                {'error': f'{user.username} is already a member of this project.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        invitation, created = ProjectInvitation.objects.get_or_create(
+            project=project, invited_user=user,
+            defaults={'role': role, 'invited_by': request.user, 'status': 'pending'},
         )
         if not created:
-            member.role = role
-            member.save()
-            message, status_code = 'Member role updated', status.HTTP_200_OK
-        else:
-            message, status_code = 'Member added successfully', status.HTTP_201_CREATED
-        return Response({'message': message, 'member': ProjectMemberSerializer(member).data}, status=status_code)
+            if invitation.status == 'pending':
+                return Response(
+                    {'error': f'{user.username} already has a pending invitation to this project.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            # A prior invitation was declined — re-send it with the current role/inviter.
+            invitation.role = role
+            invitation.invited_by = request.user
+            invitation.status = 'pending'
+            invitation.responded_at = None
+            invitation.save()
+
+        return Response(
+            {
+                'message': f'Invitation sent to {user.username}.',
+                'invitation': ProjectInvitationSerializer(invitation).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(detail=True, methods=['get'], url_path='invitations')
+    def invitations(self, request, pk=None):
+        """GET — list this project's invitations (pending and resolved)."""
+        project = self.get_object()
+        serializer = ProjectInvitationSerializer(
+            project.invitations.select_related('invited_user', 'invited_by').all(), many=True
+        )
+        return Response(serializer.data)
 
     @action(detail=True, methods=['get', 'patch', 'delete'], url_path='members/(?P<member_id>[^/.]+)')
     def member_detail(self, request, pk=None, member_id=None):
@@ -369,6 +427,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if request.method == 'GET':
             serializer = TaskSerializer(project.tasks.select_related('owner').all(), many=True)
             return Response(serializer.data)
+        assert_project_write_access(project, request.user)
         serializer = TaskSerializer(data=request.data)
         if serializer.is_valid():
             owner_error = self._validate_task_owner(
@@ -403,6 +462,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Task not found in this project'}, status=status.HTTP_404_NOT_FOUND)
         if request.method == 'GET':
             return Response(TaskSerializer(task).data)
+        assert_project_write_access(project, request.user)
         if request.method == 'DELETE':
             task_title = task.title
             task.delete()
@@ -478,6 +538,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         (0 = top).  If omitted, the task is appended to the end of the column.
         """
         project = self.get_object()
+        assert_project_write_access(project, request.user)
         task_id = request.data.get('task_id')
         new_status = request.data.get('status')
         target_position = request.data.get('position')
@@ -551,6 +612,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         column, in their new order; positions are assigned by list index.
         """
         project = self.get_object()
+        assert_project_write_access(project, request.user)
         column_status = request.data.get('status')
         task_ids = request.data.get('task_ids')
 
@@ -591,6 +653,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project = self.get_object()
         if request.method == 'GET':
             return Response(MilestoneSerializer(project.milestones.all(), many=True).data)
+        assert_project_write_access(project, request.user)
         serializer = MilestoneSerializer(data=request.data)
         if serializer.is_valid():
             milestone = serializer.save(project=project)
@@ -617,6 +680,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Milestone not found in this project'}, status=status.HTTP_404_NOT_FOUND)
         if request.method == 'GET':
             return Response(MilestoneSerializer(milestone).data)
+        assert_project_write_access(project, request.user)
         if request.method == 'DELETE':
             title = milestone.title
             milestone.delete()
@@ -656,6 +720,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project = self.get_object()
         if request.method == 'GET':
             return Response(SprintSerializer(project.sprints.all(), many=True).data)
+        assert_project_write_access(project, request.user)
         serializer = SprintSerializer(data=request.data)
         if serializer.is_valid():
             sprint = serializer.save(project=project)
@@ -682,6 +747,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Sprint not found in this project'}, status=status.HTTP_404_NOT_FOUND)
         if request.method == 'GET':
             return Response(SprintSerializer(sprint).data)
+        assert_project_write_access(project, request.user)
         if request.method == 'DELETE':
             name = sprint.name
             sprint.delete()
@@ -713,6 +779,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project = self.get_object()
         if request.method == 'GET':
             return Response(TimelineEventSerializer(project.timeline_rows.all(), many=True).data)
+        assert_project_write_access(project, request.user)
         serializer = TimelineEventSerializer(data=request.data)
         if serializer.is_valid():
             serializer.save(project=project)
@@ -729,6 +796,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Timeline event not found in this project'}, status=status.HTTP_404_NOT_FOUND)
         if request.method == 'GET':
             return Response(TimelineEventSerializer(event).data)
+        assert_project_write_access(project, request.user)
         if request.method == 'DELETE':
             event.delete()
             return Response({'message': 'Timeline event deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
@@ -751,6 +819,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if request.method == 'GET':
             qs = project.activities.select_related('user').order_by('-created_at')
             return Response(ActivitySerializer(qs, many=True).data)
+        assert_project_write_access(project, request.user)
         serializer = ActivitySerializer(data=request.data)
         if serializer.is_valid():
             serializer.save(project=project, user=request.user)
@@ -770,6 +839,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return Response({'error': 'Activity not found in this project'}, status=status.HTTP_404_NOT_FOUND)
         if request.method == 'GET':
             return Response(ActivitySerializer(activity).data)
+        assert_project_write_access(project, request.user)
         activity.delete()
         return Response({'message': 'Activity deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
 
@@ -784,11 +854,69 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project = self.get_object()
         if request.method == 'GET':
             return Response(GraphChangeSerializer(project.graph_changes.all(), many=True).data)
+        assert_project_write_access(project, request.user)
         serializer = GraphChangeSerializer(data=request.data)
         if serializer.is_valid():
             serializer.save(project=project)
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class MyInvitationsView(APIView):
+    """
+    GET /api/invitations/
+
+    Lists the requesting user's own pending project invitations, across all
+    projects, so the frontend can show them as actionable notifications.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        invitations = ProjectInvitation.objects.filter(
+            invited_user=request.user, status='pending'
+        ).select_related('project', 'invited_by')
+        return Response(ProjectInvitationSerializer(invitations, many=True).data)
+
+
+class InvitationRespondView(APIView):
+    """
+    POST /api/invitations/{invitation_id}/respond/
+    Body: { action: "accept" | "decline" }
+
+    Accepting creates (or updates) the ProjectMember row with the invited
+    role; declining just marks the invitation resolved. Either way, this is
+    the *only* path that grants membership from an invitation — there is no
+    way to be added to a project without going through this.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, invitation_id):
+        response_action = request.data.get('action')
+        if response_action not in ('accept', 'decline'):
+            return Response({'error': "action must be 'accept' or 'decline'"}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            invitation = ProjectInvitation.objects.get(
+                id=invitation_id, invited_user=request.user, status='pending'
+            )
+        except (ProjectInvitation.DoesNotExist, ValueError, TypeError):
+            return Response({'error': 'Invitation not found'}, status=status.HTTP_404_NOT_FOUND)
+
+        if response_action == 'accept':
+            ProjectMember.objects.update_or_create(
+                project=invitation.project, user=request.user,
+                defaults={'role': invitation.role},
+            )
+            invitation.status = 'accepted'
+        else:
+            invitation.status = 'declined'
+        invitation.responded_at = timezone.now()
+        invitation.save()
+
+        return Response({
+            'message': f'Invitation {invitation.status}.',
+            'invitation': ProjectInvitationSerializer(invitation).data,
+        })
 
 
 class DashboardMetricsView(APIView):

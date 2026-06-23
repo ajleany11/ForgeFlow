@@ -253,23 +253,13 @@ export async function createProject(payload: CreateProjectPayload) {
 
 export type ProjectMemberRole = "owner" | "developer" | "reviewer";
 
-export type AddProjectMemberPayload = {
-  identifier: string;
-  role: ProjectMemberRole;
-};
-
-export type AddProjectMemberResponse = {
+export type MemberRoleUpdateResponse = {
   message: string;
   member: TeamMember;
 };
 
-export async function addProjectMember(projectId: number, payload: AddProjectMemberPayload) {
-  const response = await api.post<AddProjectMemberResponse>(`/projects/${projectId}/members/`, payload);
-  return response.data;
-}
-
 export async function updateProjectMemberRole(projectId: number, memberId: number, role: ProjectMemberRole) {
-  const response = await api.patch<AddProjectMemberResponse>(
+  const response = await api.patch<MemberRoleUpdateResponse>(
     `/projects/${projectId}/members/${memberId}/`,
     { role }
   );
@@ -278,6 +268,55 @@ export async function updateProjectMemberRole(projectId: number, memberId: numbe
 
 export async function removeProjectMember(projectId: number, memberId: number) {
   await api.delete(`/projects/${projectId}/members/${memberId}/`);
+}
+
+export type InvitationStatus = "pending" | "accepted" | "declined";
+
+export type ProjectInvitation = {
+  id: number;
+  project: number;
+  project_name: string;
+  invited_user: number;
+  invited_username: string;
+  invited_email: string;
+  invited_by: number | null;
+  invited_by_username: string | null;
+  role: ProjectMemberRole;
+  role_display: string;
+  status: InvitationStatus;
+  status_display: string;
+  created_at: string;
+  responded_at: string | null;
+};
+
+export type InviteProjectMemberPayload = {
+  identifier: string;
+  role: ProjectMemberRole;
+};
+
+export type InviteProjectMemberResponse = {
+  message: string;
+  invitation: ProjectInvitation;
+};
+
+// Sends a pending invitation — does NOT add the user to the project. They
+// must accept it (see respondToInvitation) before becoming a ProjectMember.
+export async function inviteProjectMember(projectId: number, payload: InviteProjectMemberPayload) {
+  const response = await api.post<InviteProjectMemberResponse>(`/projects/${projectId}/members/`, payload);
+  return response.data;
+}
+
+export async function getMyInvitations() {
+  const response = await api.get<ProjectInvitation[]>("/invitations/");
+  return response.data;
+}
+
+export async function respondToInvitation(invitationId: number, action: "accept" | "decline") {
+  const response = await api.post<{ message: string; invitation: ProjectInvitation }>(
+    `/invitations/${invitationId}/respond/`,
+    { action }
+  );
+  return response.data;
 }
 
 export async function getDashboardSummary() {

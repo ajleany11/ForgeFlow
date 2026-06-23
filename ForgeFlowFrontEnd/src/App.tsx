@@ -13,10 +13,13 @@ import {
   createProject,
   fallbackDashboardData,
   getDashboardSummary,
+  getMyInvitations,
   getProjectDashboard,
   getProjects,
+  respondToInvitation,
   type CreateProjectPayload,
   type DashboardData,
+  type ProjectInvitation,
   type ProjectSummary,
 } from './api/dashboardApi';
 import { getFeaturePageData, type FeaturePageData } from './api/featurePagesApi';
@@ -107,6 +110,7 @@ const App: React.FC = () => {
   const [isSwitchingProject, setIsSwitchingProject] = useState(false);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [featurePageData, setFeaturePageData] = useState<FeaturePageData | null>(null);
+  const [pendingInvitations, setPendingInvitations] = useState<ProjectInvitation[]>([]);
   const [isFeaturePageLoading, setIsFeaturePageLoading] = useState(false);
   const [featurePageError, setFeaturePageError] = useState<string | null>(null);
 
@@ -137,6 +141,7 @@ const App: React.FC = () => {
     setDashboardError(null);
     setFeaturePageData(null);
     setFeaturePageError(null);
+    setPendingInvitations([]);
     setActivePage(fallbackDashboardData.navigation.activePage);
   }, []);
 
@@ -201,13 +206,36 @@ const App: React.FC = () => {
     }
   }, [refreshToken, resetAuth, token]);
 
+  const loadInvitations = useCallback(async () => {
+    if (!token) return;
+    try {
+      const invitations = await getMyInvitations();
+      setPendingInvitations(invitations);
+    } catch (error) {
+      console.error('Unable to load pending invitations:', error);
+    }
+  }, [token]);
+
+  const handleRespondInvitation = useCallback(async (invitationId: number, responseAction: 'accept' | 'decline') => {
+    try {
+      await respondToInvitation(invitationId, responseAction);
+      setPendingInvitations((current) => current.filter((invitation) => invitation.id !== invitationId));
+      if (responseAction === 'accept') {
+        await loadDashboardData();
+      }
+    } catch (error) {
+      console.error(`Unable to ${responseAction} invitation:`, error);
+    }
+  }, [loadDashboardData]);
+
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       void loadDashboardData();
+      void loadInvitations();
     }, 0);
 
     return () => window.clearTimeout(timeoutId);
-  }, [loadDashboardData]);
+  }, [loadDashboardData, loadInvitations]);
 
   const loadFeaturePageData = useCallback(async (page: string) => {
     if (!token || page === 'Dashboard' || page === 'Project Settings' || !featurePages.has(page)) return;
@@ -308,6 +336,8 @@ const App: React.FC = () => {
       userInitials={dashboardData.user.initials}
       notificationCount={dashboardData.navigation.notificationCount}
       notifications={dashboardData.activities}
+      pendingInvitations={pendingInvitations}
+      onRespondInvitation={handleRespondInvitation}
       searchValue={searchValue}
       sprint={dashboardData.sprint}
       onSearchChange={setSearchValue}

@@ -32,6 +32,7 @@ from .models import (
     GraphChange,
     Milestone,
     Project,
+    ProjectInvitation,
     ProjectMember,
     Sprint,
     Task,
@@ -182,6 +183,37 @@ class ProjectMemberSerializer(serializers.ModelSerializer):
         from .views import get_color_for_value
         value = obj.user.get_full_name() or obj.user.username
         return get_color_for_value(value)
+
+
+class ProjectInvitationSerializer(serializers.ModelSerializer):
+    """Serializes a pending/resolved invite to join a project."""
+
+    project_name = serializers.CharField(source='project.name', read_only=True)
+    invited_username = serializers.CharField(source='invited_user.username', read_only=True)
+    invited_email = serializers.CharField(source='invited_user.email', read_only=True)
+    invited_by_username = serializers.CharField(source='invited_by.username', read_only=True, default=None)
+    role_display = serializers.CharField(source='get_role_display', read_only=True)
+    status_display = serializers.CharField(source='get_status_display', read_only=True)
+
+    class Meta:
+        model = ProjectInvitation
+        fields = [
+            'id',
+            'project',
+            'project_name',
+            'invited_user',
+            'invited_username',
+            'invited_email',
+            'invited_by',
+            'invited_by_username',
+            'role',
+            'role_display',
+            'status',
+            'status_display',
+            'created_at',
+            'responded_at',
+        ]
+        read_only_fields = ['id', 'project', 'invited_user', 'invited_by', 'status', 'created_at', 'responded_at']
 
 
 class TaskSerializer(serializers.ModelSerializer):

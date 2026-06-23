@@ -44,6 +44,36 @@ class ProjectMember(models.Model):
         return f"{self.user.username} - {self.project.name} ({self.role})"
 
 
+class ProjectInvitation(models.Model):
+    """
+    A pending invite to join a project. Inviting a user no longer creates a
+    ProjectMember directly — it creates one of these, which the invited user
+    must accept (via /invitations/{id}/respond/) before membership is granted.
+    """
+    STATUS_CHOICES = [
+        ('pending', 'Pending'),
+        ('accepted', 'Accepted'),
+        ('declined', 'Declined'),
+    ]
+
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='invitations')
+    invited_user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='project_invitations')
+    invited_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='sent_invitations')
+    role = models.CharField(max_length=20, choices=ProjectMember.ROLE_CHOICES, default='developer')
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    created_at = models.DateTimeField(auto_now_add=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ('project', 'invited_user')
+        ordering = ['-created_at']
+        verbose_name = 'project invitation'
+        verbose_name_plural = 'project invitations'
+
+    def __str__(self):
+        return f"{self.invited_user.username} -> {self.project.name} ({self.status})"
+
+
 class Activity(models.Model):
     ACTIVITY_TYPES = [
         ('created', 'Created'),
