@@ -6,6 +6,7 @@ import { ArchitectureDesignerPage } from './pages/ArchitectureDesignerPage';
 import { Dashboard } from './pages/Dashboard';
 import { DatabaseExplorerPage } from './pages/DatabaseExplorerPage';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
+import { WorkflowDesignerPage } from './pages/WorkflowDesignerPage';
 import api from './api/api';
 import { getCurrentUser, refreshAccessToken } from './api/authApi';
 import {
@@ -27,7 +28,6 @@ const featurePages = new Set([
   'Architecture',
   'Models & Routing',
   'UI Builder',
-  'Workflows',
   'API Designer',
   'Tasks',
   'Kanban Board',
@@ -331,6 +331,8 @@ const App: React.FC = () => {
         <ArchitectureDesignerPage project={currentProject} />
       ) : activePage === 'Database Explorer' ? (
         <DatabaseExplorerPage project={currentProject} />
+      ) : activePage === 'Workflows' ? (
+        <WorkflowDesignerPage project={currentProject} />
       ) : featurePages.has(activePage) ? (
         <FeatureLandingPage
           page={activePage}
