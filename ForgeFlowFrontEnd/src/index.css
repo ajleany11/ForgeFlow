@@ -3162,61 +3162,75 @@ a {
   line-height: 1.1;
 }
 
+.ff-database-explorer-layout {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+  gap: 16px;
+  align-items: stretch;
+}
+
 .ff-database-canvas {
   position: relative;
   min-height: 680px;
+  height: min(780px, calc(100vh - 280px));
   overflow: hidden;
   background-color: #f8faff;
-  background-image:
-    linear-gradient(rgba(29, 95, 143, 0.08) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(29, 95, 143, 0.08) 1px, transparent 1px);
-  background-size: 28px 28px;
 }
 
-.ff-database-stage {
-  position: relative;
-  transform-origin: 0 0;
+.ff-database-canvas .react-flow {
+  background: #f8faff;
 }
 
-.ff-database-edges {
-  position: absolute;
-  inset: 0;
-  overflow: visible;
-  pointer-events: none;
+.ff-database-canvas .react-flow__node {
+  width: 280px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
-.ff-database-edges path {
-  fill: none;
-  stroke: #647395;
-  stroke-width: 2;
+.ff-database-canvas .react-flow__node.selected .ff-database-table {
+  border-color: var(--ff-primary);
+  box-shadow: 0 0 0 3px rgba(101, 70, 216, 0.16), 0 18px 38px rgba(26, 39, 74, 0.16);
 }
 
-.ff-database-edges g.animated path {
-  stroke-dasharray: 8 7;
+.ff-database-canvas .react-flow__edge-textbg {
+  fill: #f8faff;
 }
 
-.ff-database-edges marker path {
-  fill: #647395;
-}
-
-.ff-database-edges text {
-  paint-order: stroke;
-  stroke: #f8faff;
-  stroke-width: 5px;
+.ff-database-canvas .react-flow__edge-text {
   fill: #39435c;
   font-size: 12px;
   font-weight: 900;
-  text-anchor: middle;
+}
+
+.ff-database-canvas .react-flow__controls {
+  overflow: hidden;
+  border: 1px solid var(--ff-border);
+  border-radius: 7px;
+  box-shadow: var(--ff-shadow);
+}
+
+.ff-database-canvas .react-flow__controls-button {
+  border-bottom-color: var(--ff-border-soft);
+}
+
+.ff-database-canvas .react-flow__minimap {
+  overflow: hidden;
+  border: 1px solid var(--ff-border);
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: var(--ff-shadow);
 }
 
 .ff-database-table {
-  position: absolute;
   width: 280px;
   overflow: hidden;
   border: 1px solid #cfd9ea;
   border-radius: 8px;
   background: #ffffff;
   box-shadow: 0 14px 34px rgba(26, 39, 74, 0.12);
+  cursor: default;
 }
 
 .ff-database-table header {
@@ -3299,6 +3313,170 @@ a {
   color: var(--ff-muted);
   font-size: 12px;
   font-weight: 800;
+}
+
+.ff-database-handle {
+  width: 10px;
+  height: 10px;
+  border: 2px solid #ffffff;
+  background: var(--ff-primary);
+}
+
+.ff-database-detail-panel {
+  min-width: 0;
+  max-height: 780px;
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  background: #ffffff;
+  box-shadow: var(--ff-shadow);
+}
+
+.ff-database-detail-panel.collapsed {
+  align-content: center;
+}
+
+.ff-database-detail-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
+}
+
+.ff-database-detail-header span,
+.ff-database-detail-section .ff-section-header span,
+.ff-database-detail-metrics span {
+  color: var(--ff-muted);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.ff-database-detail-header h2 {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--ff-text);
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.ff-database-detail-header p {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--ff-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ff-database-detail-header button {
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--ff-border);
+  border-radius: 7px;
+  color: #44506a;
+  background: #ffffff;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+.ff-database-detail-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.ff-database-detail-metrics div {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 7px;
+  background: #fbfcff;
+}
+
+.ff-database-detail-metrics strong {
+  color: var(--ff-text);
+  font-size: 22px;
+  line-height: 1;
+}
+
+.ff-database-detail-section {
+  display: grid;
+  gap: 10px;
+}
+
+.ff-database-detail-fields,
+.ff-database-detail-relationships {
+  display: grid;
+  gap: 10px;
+}
+
+.ff-database-detail-fields article,
+.ff-database-detail-relationships article,
+.ff-database-detail-empty {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 7px;
+  background: #fbfcff;
+}
+
+.ff-database-detail-fields article > div:first-child,
+.ff-database-detail-relationships article > div:first-child {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.ff-database-detail-fields strong,
+.ff-database-detail-relationships strong,
+.ff-database-detail-empty strong {
+  overflow-wrap: anywhere;
+  color: var(--ff-text);
+  font-size: 13px;
+}
+
+.ff-database-detail-fields article > div:first-child span,
+.ff-database-detail-relationships article > div:first-child span {
+  flex: 0 0 auto;
+  color: var(--ff-muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.ff-database-detail-fields p,
+.ff-database-detail-relationships p,
+.ff-database-detail-empty p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--ff-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ff-database-detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ff-database-detail-badges span {
+  padding: 4px 7px;
+  border-radius: 5px;
+  color: #39435c;
+  background: #eef4ff;
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
 }
 
 .ff-workspace-page {
@@ -3622,6 +3800,14 @@ a {
     grid-template-columns: 1fr;
   }
 
+  .ff-database-explorer-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-database-detail-panel {
+    max-height: none;
+  }
+
   .ff-architecture-details {
     border-top: 1px solid var(--ff-border);
     border-left: 0;
@@ -3760,6 +3946,10 @@ a {
     right: auto;
     left: 0;
     width: min(360px, calc(100vw - 32px));
+  }
+
+  .ff-database-detail-metrics {
+    grid-template-columns: 1fr;
   }
 }
 
