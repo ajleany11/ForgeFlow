@@ -331,11 +331,8 @@ const App: React.FC = () => {
         <ArchitectureDesignerPage project={currentProject} />
       ) : activePage === 'Database Explorer' ? (
         <DatabaseExplorerPage project={currentProject} />
-<<<<<<< HEAD
       ) : activePage === 'Workflows' ? (
         <WorkflowDesignerPage project={currentProject} />
-=======
->>>>>>> origin/T-032DatabaseExplorerERDUI
       ) : featurePages.has(activePage) ? (
         <FeatureLandingPage
           page={activePage}

@@ -3162,7 +3162,6 @@ a {
   line-height: 1.1;
 }
 
-<<<<<<< HEAD
 .ff-database-canvas {
   position: relative;
   min-height: 680px;
@@ -3212,7 +3211,6 @@ a {
 
 .ff-database-table {
   position: absolute;
-=======
 .ff-database-explorer-layout {
   min-width: 0;
   display: grid;
@@ -3275,17 +3273,13 @@ a {
 }
 
 .ff-database-table {
->>>>>>> origin/T-032DatabaseExplorerERDUI
   width: 280px;
   overflow: hidden;
   border: 1px solid #cfd9ea;
   border-radius: 8px;
   background: #ffffff;
   box-shadow: 0 14px 34px rgba(26, 39, 74, 0.12);
-<<<<<<< HEAD
-=======
   cursor: default;
->>>>>>> origin/T-032DatabaseExplorerERDUI
 }
 
 .ff-database-table header {
@@ -3370,7 +3364,6 @@ a {
   font-weight: 800;
 }
 
-<<<<<<< HEAD
 /* ============================================
    WORKFLOW DESIGNER STYLES
    ============================================ */
@@ -4452,7 +4445,6 @@ a {
    END WORKFLOW DESIGNER STYLES
    ============================================ */
 
-=======
 .ff-database-handle {
   width: 10px;
   height: 10px;
@@ -4617,7 +4609,6 @@ a {
   text-transform: uppercase;
 }
 
->>>>>>> origin/T-032DatabaseExplorerERDUI
 .ff-workspace-page {
   width: 100%;
   min-width: 0;
@@ -4944,8 +4935,6 @@ a {
     grid-template-columns: 1fr;
   }
 
-<<<<<<< HEAD
-=======
   .ff-database-explorer-layout {
     grid-template-columns: 1fr;
   }
@@ -4954,7 +4943,6 @@ a {
     max-height: none;
   }
 
->>>>>>> origin/T-032DatabaseExplorerERDUI
   .ff-architecture-details {
     border-top: 1px solid var(--ff-border);
     border-left: 0;
@@ -5135,13 +5123,10 @@ a {
     left: 0;
     width: min(360px, calc(100vw - 32px));
   }
-<<<<<<< HEAD
-=======
 
   .ff-database-detail-metrics {
     grid-template-columns: 1fr;
   }
->>>>>>> origin/T-032DatabaseExplorerERDUI
 }
 
 @media (max-width: 768px) {
@@ -5261,7 +5246,6 @@ a {
     width: 100%;
     margin-top: 10px;
   }
-<<<<<<< HEAD
 
   /* Workflow responsive */
   .ff-workflow-layout {
@@ -5327,8 +5311,6 @@ a {
   .ff-simulation-metrics {
     grid-template-columns: repeat(2, 1fr);
   }
-=======
->>>>>>> origin/T-032DatabaseExplorerERDUI
 }
 
 @media (max-width: 480px) {
