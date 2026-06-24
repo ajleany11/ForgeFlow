@@ -422,7 +422,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <span><i className="square done" />{doneTasks} Done</span>
             </div>
           </div>
-          <a className="ff-link" href="#tasks">View all tasks {'->'}</a>
+          <a className="ff-link" href="#tasks" onClick={(e) => { e.preventDefault(); onNavigate('Tasks'); }}>View all tasks {'->'}</a>
         </section>
 
         <section className="ff-card ff-kanban-card">
@@ -440,7 +440,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
             )) : <EmptyState message="No kanban columns yet." />}
           </div>
-          <a className="ff-link" href="#kanban">View full board {'->'}</a>
+          <a className="ff-link" href="#kanban" onClick={(e) => { e.preventDefault(); onNavigate('Tasks'); }}>View full board {'->'}</a>
         </section>
 
         <section className="ff-card ff-graph-card">

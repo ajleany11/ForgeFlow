@@ -102,7 +102,9 @@ export function KanbanBoardPage({ project, isReviewer = false }: KanbanBoardPage
         <div>
           <span className="ff-feature-kicker">Delivery board</span>
           <h1 id="kanban-title">Tasks</h1>
-          <p>Create tasks and track them across statuses for {project?.name || 'this project'}.</p>
+          <p>
+            Create tasks and track them across statuses for {project?.name || 'this project'}.
+          </p>
         </div>
         <div className="ff-taskboard-actions">
           <button className="ff-button" type="button" onClick={loadBoard} disabled={isLoading}>

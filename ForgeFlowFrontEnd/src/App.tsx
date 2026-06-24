@@ -371,7 +371,7 @@ const App: React.FC = () => {
         <ApiDesignerPage project={currentProject} />
       ) : activePage === 'Workflows' ? (
         <WorkflowDesignerPage project={currentProject} isReviewer={isReviewer} />
-      ) : activePage === 'Tasks' || activePage === 'Kanban Board' ? (
+      ) : activePage === 'Tasks' ? (
         <KanbanBoardPage project={currentProject} isReviewer={isReviewer} />
       ) : featurePages.has(activePage) ? (
         <FeatureLandingPage

@@ -36,7 +36,6 @@ const sections: NavSection[] = [
     label: 'Collaboration',
     links: [
       { icon: 'Task', label: 'Tasks' },
-      { icon: 'Board', label: 'Kanban Board' },
       { icon: 'Time', label: 'Timeline' },
       { icon: 'Mil', label: 'Milestones' },
       { icon: 'Chat', label: 'Discussions' },

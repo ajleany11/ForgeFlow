@@ -58,13 +58,6 @@ const pageConfigs: Record<string, PageConfig> = {
     primaryAction: 'Create Task',
     secondaryAction: 'Review Sprint',
   },
-  'Kanban Board': {
-    kicker: 'Flow of work',
-    title: 'Kanban Board',
-    summary: 'Scan work by status and spot bottlenecks across To Do, In Progress, Review, and Done.',
-    primaryAction: 'Add Card',
-    secondaryAction: 'Review Flow',
-  },
   Timeline: {
     kicker: 'Delivery calendar',
     title: 'Timeline',
@@ -141,12 +134,6 @@ function getMetrics(page: string, data: FeaturePageData | null, dashboardData: D
         { label: 'Medium', value: dashboardData.stats.mediumTasks, detail: 'medium priority' },
         { label: 'Low', value: dashboardData.stats.lowTasks, detail: 'low priority' },
       ];
-    case 'Kanban Board':
-      return dashboardData.kanbanColumns.map((column) => ({
-        label: column.title,
-        value: column.count,
-        detail: `${column.cards.length} preview cards`,
-      }));
     case 'Timeline':
       return [
         { label: 'Phases', value: dashboardData.timelineRows.length, detail: 'timeline rows' },
@@ -215,36 +202,6 @@ function CompactList<T>({
       </div>
       <div className="ff-workspace-list">
         {items.length > 0 ? items.map(renderItem) : <div className="ff-empty-state">{emptyText}</div>}
-      </div>
-    </section>
-  );
-}
-
-function KanbanPreview({ dashboardData }: { dashboardData: DashboardData }) {
-  return (
-    <section className="ff-card ff-workspace-panel ff-workspace-panel-wide">
-      <div className="ff-section-header">
-        <h2>Board Preview</h2>
-        <span>{dashboardData.stats.totalTasks}</span>
-      </div>
-      <div className="ff-workspace-kanban">
-        {dashboardData.kanbanColumns.map((column) => (
-          <div className={`ff-kanban-column ${column.tone}`} key={column.title}>
-            <div className="ff-kanban-head">
-              <strong>{column.title}</strong>
-              <span>{column.count}</span>
-            </div>
-            {column.cards.length > 0 ? column.cards.map((card) => (
-              <article className="ff-kanban-item" key={`${column.title}-${card.title}`}>
-                <strong>{card.title}</strong>
-                <div>
-                  <span className={`ff-priority ${card.tone}`}>{card.priority}</span>
-                  <span>{card.owner}</span>
-                </div>
-              </article>
-            )) : <div className="ff-workspace-empty-column">No cards</div>}
-          </div>
-        ))}
       </div>
     </section>
   );
@@ -466,12 +423,6 @@ function renderWorkspaceContent(page: string, data: FeaturePageData | null, dash
               </article>
             )}
           />
-        </div>
-      );
-    case 'Kanban Board':
-      return (
-        <div className="ff-workspace-grid">
-          <KanbanPreview dashboardData={dashboardData} />
         </div>
       );
     case 'Timeline':
