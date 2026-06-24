@@ -331,6 +331,8 @@ const App: React.FC = () => {
         <ArchitectureDesignerPage project={currentProject} />
       ) : activePage === 'Database Explorer' ? (
         <DatabaseExplorerPage project={currentProject} />
+      ) : activePage === 'Workflows' ? (
+        <WorkflowDesignerPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'API Designer' ? (
         <ApiDesignerPage project={currentProject} />
       ) : featurePages.has(activePage) ? (
