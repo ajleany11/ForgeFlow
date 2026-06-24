@@ -3123,6 +3123,341 @@ a {
   flex-wrap: wrap;
 }
 
+.ff-api-designer-page {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  gap: 18px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+.ff-api-designer-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(180px, 1fr));
+  gap: 14px;
+}
+
+.ff-api-designer-summary > div {
+  display: grid;
+  gap: 8px;
+  min-height: 92px;
+  padding: 16px;
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  background: #ffffff;
+  box-shadow: var(--ff-shadow);
+}
+
+.ff-api-designer-summary span,
+.ff-api-panel-header span,
+.ff-api-detail-heading span,
+.ff-api-detail-form label > span,
+.ff-api-readonly-grid span {
+  color: var(--ff-muted);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.ff-api-designer-summary strong {
+  overflow: hidden;
+  color: var(--ff-text);
+  font-size: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ff-api-designer-layout {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.8fr) minmax(0, 1.5fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.ff-api-panel {
+  min-width: 0;
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  background: #ffffff;
+  box-shadow: var(--ff-shadow);
+}
+
+.ff-api-list-panel {
+  align-content: start;
+}
+
+.ff-api-panel-header,
+.ff-api-detail-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ff-api-panel-header strong {
+  display: inline-grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--ff-primary-dark);
+  background: #edf0ff;
+  font-size: 12px;
+}
+
+.ff-api-endpoint-list {
+  display: grid;
+  gap: 9px;
+}
+
+.ff-api-endpoint-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 11px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 7px;
+  color: var(--ff-text);
+  background: #fbfcff;
+  text-align: left;
+}
+
+.ff-api-endpoint-item:hover,
+.ff-api-endpoint-item.selected {
+  border-color: rgba(101, 70, 216, 0.34);
+  background: #f4f1ff;
+}
+
+.ff-api-endpoint-item > span:last-child {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.ff-api-endpoint-item strong,
+.ff-api-endpoint-item small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ff-api-endpoint-item strong {
+  font-size: 13px;
+}
+
+.ff-api-endpoint-item small {
+  color: var(--ff-muted);
+  font-size: 12px;
+}
+
+.ff-api-method {
+  display: inline-grid;
+  place-items: center;
+  min-width: 58px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: #2f3a56;
+  background: #edf1f8;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.ff-api-method-get {
+  color: #1d6b43;
+  background: #e2f7eb;
+}
+
+.ff-api-method-post {
+  color: #2b62b3;
+  background: #e7f0ff;
+}
+
+.ff-api-method-put,
+.ff-api-method-patch {
+  color: #8a5b0f;
+  background: #fff2d0;
+}
+
+.ff-api-method-delete {
+  color: #a22f46;
+  background: #ffe4ea;
+}
+
+.ff-api-empty-state {
+  display: grid;
+  gap: 8px;
+  padding: 24px 18px;
+  border: 1px dashed var(--ff-border);
+  border-radius: 7px;
+  color: var(--ff-muted);
+  background: #fbfcff;
+  text-align: center;
+}
+
+.ff-api-empty-state strong {
+  color: var(--ff-text);
+  font-size: 15px;
+}
+
+.ff-api-empty-state p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.ff-api-loading-list {
+  display: grid;
+  gap: 10px;
+}
+
+.ff-api-loading-list span {
+  height: 68px;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #f3f6fb, #e9eef8, #f3f6fb);
+  background-size: 200% 100%;
+  animation: ff-loading-pulse 1.4s ease-in-out infinite;
+}
+
+.ff-api-detail-panel {
+  align-content: start;
+}
+
+.ff-api-detail-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ff-border-soft);
+}
+
+.ff-api-detail-heading h2,
+.ff-api-detail-heading p {
+  margin: 0;
+}
+
+.ff-api-detail-heading h2 {
+  margin-top: 5px;
+  color: var(--ff-text);
+  font-size: 24px;
+  line-height: 1.16;
+}
+
+.ff-api-detail-heading p {
+  margin-top: 5px;
+  color: var(--ff-muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.ff-api-detail-form {
+  display: grid;
+  gap: 14px;
+}
+
+.ff-api-detail-form label {
+  display: grid;
+  gap: 7px;
+}
+
+.ff-api-detail-form input,
+.ff-api-detail-form select,
+.ff-api-detail-form textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--ff-border);
+  border-radius: 7px;
+  outline: 0;
+  color: var(--ff-text);
+  background: #ffffff;
+}
+
+.ff-api-detail-form textarea {
+  min-height: 108px;
+  resize: vertical;
+}
+
+.ff-api-detail-form input:focus,
+.ff-api-detail-form select:focus,
+.ff-api-detail-form textarea:focus {
+  border-color: var(--ff-primary);
+  box-shadow: 0 0 0 3px rgba(101, 70, 216, 0.1);
+}
+
+.ff-api-detail-form input[aria-invalid="true"] {
+  border-color: var(--ff-red);
+}
+
+.ff-api-form-grid,
+.ff-api-readonly-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ff-api-readonly-grid > div {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 7px;
+  background: #fbfcff;
+}
+
+.ff-api-readonly-grid strong {
+  overflow-wrap: anywhere;
+  color: var(--ff-text);
+  font-size: 13px;
+}
+
+.ff-api-deferred-note {
+  padding: 12px;
+  border: 1px solid #dce4f4;
+  border-radius: 7px;
+  color: #4d5b78;
+  background: #f8fbff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@keyframes ff-loading-pulse {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@media (max-width: 980px) {
+  .ff-api-designer-layout,
+  .ff-api-designer-summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .ff-api-form-grid,
+  .ff-api-readonly-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-api-detail-heading {
+    align-items: stretch;
+    flex-direction: column;
+  }
+}
+
 .ff-database-page {
   width: 100%;
   max-width: 1600px;

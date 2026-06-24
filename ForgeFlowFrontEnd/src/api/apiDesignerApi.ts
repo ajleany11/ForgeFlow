@@ -1,0 +1,51 @@
+import api from './api';
+
+export const API_HTTP_METHOD_OPTIONS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
+
+export type HttpMethod = typeof API_HTTP_METHOD_OPTIONS[number];
+
+export type ApiEndpoint = {
+  id: number | string;
+  name: string;
+  path: string;
+  method: HttpMethod;
+  method_display?: string;
+  description?: string;
+  request_schema?: number | string | null;
+  request_schema_name?: string | null;
+  response_schema?: number | string | null;
+  response_schema_name?: string | null;
+  route_definition?: number | string | null;
+  route_path?: string | null;
+  project?: number | string | null;
+  project_name?: string | null;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type UpdateApiEndpointPayload = Partial<Pick<ApiEndpoint, 'name' | 'method' | 'path' | 'description'>>;
+
+const endpointsPath = '/api-designer/endpoints/';
+const endpointPath = (endpointId: number | string) => `${endpointsPath}${endpointId}/`;
+
+export async function getApiEndpoints(projectId: number | string): Promise<ApiEndpoint[]> {
+  const response = await api.get<ApiEndpoint[]>(endpointsPath, {
+    params: {
+      project: projectId,
+    },
+  });
+  return response.data;
+}
+
+export async function getApiEndpoint(endpointId: number | string): Promise<ApiEndpoint> {
+  const response = await api.get<ApiEndpoint>(endpointPath(endpointId));
+  return response.data;
+}
+
+export async function updateApiEndpoint(
+  endpointId: number | string,
+  payload: UpdateApiEndpointPayload,
+): Promise<ApiEndpoint> {
+  const response = await api.patch<ApiEndpoint>(endpointPath(endpointId), payload);
+  return response.data;
+}

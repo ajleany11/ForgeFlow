@@ -3,6 +3,7 @@ import axios from 'axios';
 import { AppShell } from './components/AppShell/AppShell';
 import { Login } from './components/Login';
 import { ArchitectureDesignerPage } from './pages/ArchitectureDesignerPage';
+import { ApiDesignerPage } from './pages/ApiDesignerPage';
 import { Dashboard } from './pages/Dashboard';
 import { DatabaseExplorerPage } from './pages/DatabaseExplorerPage';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
@@ -28,7 +29,6 @@ const featurePages = new Set([
   'Models & Routing',
   'UI Builder',
   'Workflows',
-  'API Designer',
   'Tasks',
   'Kanban Board',
   'Timeline',
@@ -331,6 +331,8 @@ const App: React.FC = () => {
         <ArchitectureDesignerPage project={currentProject} />
       ) : activePage === 'Database Explorer' ? (
         <DatabaseExplorerPage project={currentProject} />
+      ) : activePage === 'API Designer' ? (
+        <ApiDesignerPage project={currentProject} />
       ) : featurePages.has(activePage) ? (
         <FeatureLandingPage
           page={activePage}
