@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { Activity, ProjectInvitation } from '../../api/dashboardApi';
+import type { Activity } from '../../api/dashboardApi';
 
 type HeaderProps = {
   projectName: string;
@@ -8,8 +8,6 @@ type HeaderProps = {
   userInitials: string;
   notificationCount: number;
   notifications: Activity[];
-  pendingInvitations: ProjectInvitation[];
-  onRespondInvitation: (invitationId: number, action: 'accept' | 'decline') => void;
   searchValue: string;
   onSearchChange: (value: string) => void;
 };
@@ -21,15 +19,12 @@ export const Header: React.FC<HeaderProps> = ({
   userInitials,
   notificationCount,
   notifications,
-  pendingInvitations,
-  onRespondInvitation,
   searchValue,
   onSearchChange,
 }) => {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationsRef = useRef<HTMLDivElement | null>(null);
   const visibleNotifications = notifications.slice(0, 6);
-  const totalNotificationCount = notificationCount + pendingInvitations.length;
 
   useEffect(() => {
     if (!isNotificationsOpen) return;
@@ -84,44 +79,15 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <span className="ff-notification-mark" aria-hidden="true">N</span>
             <span className="ff-notification-label">Notifications</span>
-            {totalNotificationCount > 0 && <span className="ff-notification-badge">{totalNotificationCount}</span>}
+            {notificationCount > 0 && <span className="ff-notification-badge">{notificationCount}</span>}
           </button>
           {isNotificationsOpen && (
             <section className="ff-notifications-panel" aria-label="Notifications">
               <div className="ff-notifications-panel-header">
                 <strong>Notifications</strong>
-                <span>{totalNotificationCount} new</span>
+                <span>{notificationCount} new</span>
               </div>
               <div className="ff-notifications-list">
-                {pendingInvitations.map((invitation) => (
-                  <article className="ff-notification-item ff-invite-item" key={`invite-${invitation.id}`}>
-                    <span className="ff-avatar ff-avatar-small" style={{ background: '#6546d8' }}>
-                      {invitation.project_name.slice(0, 2).toUpperCase()}
-                    </span>
-                    <div>
-                      <p>
-                        <strong>{invitation.invited_by_username || 'Someone'}</strong> invited you to{' '}
-                        <strong>{invitation.project_name}</strong> as {invitation.role_display}
-                      </p>
-                      <div className="ff-invite-actions">
-                        <button
-                          type="button"
-                          className="ff-button ff-button-primary ff-button-small"
-                          onClick={() => onRespondInvitation(invitation.id, 'accept')}
-                        >
-                          Accept
-                        </button>
-                        <button
-                          type="button"
-                          className="ff-button ff-button-small"
-                          onClick={() => onRespondInvitation(invitation.id, 'decline')}
-                        >
-                          Decline
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                ))}
                 {visibleNotifications.length > 0 ? visibleNotifications.map((activity) => (
                   <article className="ff-notification-item" key={`${activity.name}-${activity.time}-${activity.action}`}>
                     <span className="ff-avatar ff-avatar-small" style={{ background: activity.color }}>{activity.avatar}</span>
@@ -131,7 +97,7 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
                     <span className={`ff-tag ${activity.tagTone}`}>{activity.tag}</span>
                   </article>
-                )) : pendingInvitations.length === 0 && (
+                )) : (
                   <div className="ff-notification-empty">No notifications yet.</div>
                 )}
               </div>

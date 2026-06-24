@@ -1,25 +1,29 @@
 import api from './api';
 import type { ModelDefinition } from './featurePagesApi';
 
-export type CreateModelDefinitionPayload = {
+export type ModelDefinitionPayload = {
   name: string;
   app_label: string;
-  description?: string;
+  description: string;
   project: number;
 };
 
-export type UpdateModelDefinitionPayload = Partial<CreateModelDefinitionPayload>;
+const modelsPath = '/models-routing/models/';
+const modelPath = (modelId: number) => `${modelsPath}${modelId}/`;
 
-export async function createModelDefinition(payload: CreateModelDefinitionPayload) {
-  const response = await api.post<ModelDefinition>('/models-routing/models/', payload);
+export async function createModelDefinition(payload: ModelDefinitionPayload): Promise<ModelDefinition> {
+  const response = await api.post<ModelDefinition>(modelsPath, payload);
   return response.data;
 }
 
-export async function updateModelDefinition(modelId: number, payload: UpdateModelDefinitionPayload) {
-  const response = await api.patch<ModelDefinition>(`/models-routing/models/${modelId}/`, payload);
+export async function updateModelDefinition(
+  modelId: number,
+  payload: ModelDefinitionPayload,
+): Promise<ModelDefinition> {
+  const response = await api.patch<ModelDefinition>(modelPath(modelId), payload);
   return response.data;
 }
 
-export async function deleteModelDefinition(modelId: number) {
-  await api.delete(`/models-routing/models/${modelId}/`);
+export async function deleteModelDefinition(modelId: number): Promise<void> {
+  await api.delete(modelPath(modelId));
 }

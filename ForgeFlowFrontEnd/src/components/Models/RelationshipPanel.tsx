@@ -17,7 +17,6 @@ type RelationshipPanelProps = {
   isLoading: boolean;
   error: string | null;
   onRelationshipsChanged: () => void | Promise<void>;
-  isReviewer?: boolean;
 };
 
 const getServerErrors = (error: unknown): RelationshipFormErrors => {
@@ -57,7 +56,6 @@ export function RelationshipPanel({
   isLoading,
   error,
   onRelationshipsChanged,
-  isReviewer = false,
 }: RelationshipPanelProps) {
   const sortedRelationships = useMemo(() => sortRelationships(relationships), [relationships]);
   const [editingRelationship, setEditingRelationship] = useState<RelationshipDefinition | null>(null);
@@ -127,7 +125,7 @@ export function RelationshipPanel({
       )}
 
       {!isLoading && !error && (
-        <div className={`ff-relationship-layout ${isReviewer ? 'no-form' : ''}`}>
+        <div className="ff-relationship-layout">
           <div className="ff-relationship-workbench">
             <RelationshipGraph models={models} relationships={sortedRelationships} />
 
@@ -146,7 +144,6 @@ export function RelationshipPanel({
                   onRequestDelete={setConfirmingDeleteId}
                   onCancelDelete={() => setConfirmingDeleteId(null)}
                   onConfirmDelete={(nextRelationship) => void handleDelete(nextRelationship)}
-                  isReviewer={isReviewer}
                 />
               )) : (
                 <div className="ff-relationship-state">No relationships have been added yet.</div>
@@ -155,18 +152,16 @@ export function RelationshipPanel({
             </div>
           </div>
 
-          {!isReviewer && (
-            <RelationshipForm
-              key={`${editingRelationship?.id || 'new'}-${formVersion}`}
-              relationship={editingRelationship}
-              relationships={sortedRelationships}
-              models={models}
-              isSaving={isSaving}
-              serverErrors={formErrors}
-              onCancel={resetForm}
-              onSubmit={handleSubmit}
-            />
-          )}
+          <RelationshipForm
+            key={`${editingRelationship?.id || 'new'}-${formVersion}`}
+            relationship={editingRelationship}
+            relationships={sortedRelationships}
+            models={models}
+            isSaving={isSaving}
+            serverErrors={formErrors}
+            onCancel={resetForm}
+            onSubmit={handleSubmit}
+          />
         </div>
       )}
     </section>

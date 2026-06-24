@@ -8,7 +8,6 @@ type RouteRowProps = {
   onRequestDelete: (routeId: number) => void;
   onCancelDelete: () => void;
   onConfirmDelete: (route: RouteDefinition) => void;
-  isReviewer?: boolean;
 };
 
 export function RouteRow({
@@ -19,7 +18,6 @@ export function RouteRow({
   onRequestDelete,
   onCancelDelete,
   onConfirmDelete,
-  isReviewer = false,
 }: RouteRowProps) {
   return (
     <article className="ff-route-row">
@@ -37,21 +35,19 @@ export function RouteRow({
         {route.methods.map((method) => <span key={method}>{method}</span>)}
       </div>
 
-      {!isReviewer && (
-        isConfirmingDelete ? (
-          <div className="ff-route-delete-confirm" role="alert">
-            <span>Delete this route?</span>
-            <button type="button" onClick={onCancelDelete} disabled={isDeleting}>Cancel</button>
-            <button type="button" onClick={() => onConfirmDelete(route)} disabled={isDeleting}>
-              {isDeleting ? 'Deleting...' : 'Confirm'}
-            </button>
-          </div>
-        ) : (
-          <div className="ff-route-row-actions">
-            <button type="button" onClick={() => onEdit(route)}>Edit</button>
-            <button type="button" onClick={() => onRequestDelete(route.id)}>Delete</button>
-          </div>
-        )
+      {isConfirmingDelete ? (
+        <div className="ff-route-delete-confirm" role="alert">
+          <span>Delete this route?</span>
+          <button type="button" onClick={onCancelDelete} disabled={isDeleting}>Cancel</button>
+          <button type="button" onClick={() => onConfirmDelete(route)} disabled={isDeleting}>
+            {isDeleting ? 'Deleting...' : 'Confirm'}
+          </button>
+        </div>
+      ) : (
+        <div className="ff-route-row-actions">
+          <button type="button" onClick={() => onEdit(route)}>Edit</button>
+          <button type="button" onClick={() => onRequestDelete(route.id)}>Delete</button>
+        </div>
       )}
     </article>
   );

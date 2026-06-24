@@ -1,7 +1,7 @@
 import React from 'react';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
-import type { Activity, ProjectInvitation, SprintSummary } from '../../api/dashboardApi';
+import type { Activity, SprintSummary } from '../../api/dashboardApi';
 
 interface AppShellProps {
     children: React.ReactNode;
@@ -12,8 +12,6 @@ interface AppShellProps {
     userInitials: string;
     notificationCount: number;
     notifications: Activity[];
-    pendingInvitations: ProjectInvitation[];
-    onRespondInvitation: (invitationId: number, action: 'accept' | 'decline') => void;
     searchValue: string;
     sprint: SprintSummary;
     onSearchChange: (value: string) => void;
@@ -29,8 +27,6 @@ export const AppShell: React.FC<AppShellProps> = ({
     userInitials,
     notificationCount,
     notifications,
-    pendingInvitations,
-    onRespondInvitation,
     searchValue,
     sprint,
     onSearchChange,
@@ -48,8 +44,6 @@ export const AppShell: React.FC<AppShellProps> = ({
                         userInitials={userInitials}
                         notificationCount={notificationCount}
                         notifications={notifications}
-                        pendingInvitations={pendingInvitations}
-                        onRespondInvitation={onRespondInvitation}
                         searchValue={searchValue}
                         onSearchChange={onSearchChange}
                     />
