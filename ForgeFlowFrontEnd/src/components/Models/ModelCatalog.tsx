@@ -15,6 +15,7 @@ type ModelCatalogProps = {
   isLoading: boolean;
   error: string | null;
   onRetry: () => void | Promise<void>;
+  isReviewer?: boolean;
 };
 
 const sortModels = (models: ModelDefinition[]) => [...models].sort((left, right) => {
@@ -51,6 +52,7 @@ export function ModelCatalog({
   isLoading,
   error,
   onRetry,
+  isReviewer = false,
 }: ModelCatalogProps) {
   const sortedModels = sortModels(models);
   const [selectedModel, setSelectedModel] = useState<ModelDefinition | null>(null);
@@ -85,12 +87,14 @@ export function ModelCatalog({
   };
 
   const openCreateModelDialog = () => {
+    if (isReviewer) return;
     resetCreateModelForm();
     setModelDialogMode('create');
     setIsCreateModelOpen(true);
   };
 
   const openEditModelDialog = (model: ModelDefinition) => {
+    if (isReviewer) return;
     setModelDialogMode('edit');
     setEditingModel(model);
     setModelName(model.name);
@@ -108,6 +112,7 @@ export function ModelCatalog({
   };
 
   const openDeleteModelDialog = (model: ModelDefinition) => {
+    if (isReviewer) return;
     setDeletingModel(model);
     setDeleteModelError(null);
   };
@@ -141,6 +146,7 @@ export function ModelCatalog({
 
   const handleCreateModelSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isReviewer) return;
     setCreateModelError(null);
 
     if (!hasProjectId) {
@@ -182,7 +188,7 @@ export function ModelCatalog({
   };
 
   const handleConfirmDeleteModel = async () => {
-    if (!deletingModel) return;
+    if (!deletingModel || isReviewer) return;
 
     setIsDeletingModel(true);
     setDeleteModelError(null);
@@ -217,14 +223,16 @@ export function ModelCatalog({
         </div>
         <div className="ff-model-catalog-actions">
           <span className="ff-model-total">{models.length} models</span>
-          <button
-            className="ff-button ff-button-primary"
-            disabled={!hasProjectId || isLoading}
-            type="button"
-            onClick={openCreateModelDialog}
-          >
-            Add Model
-          </button>
+          {!isReviewer && (
+            <button
+              className="ff-button ff-button-primary"
+              disabled={!hasProjectId || isLoading}
+              type="button"
+              onClick={openCreateModelDialog}
+            >
+              Add Model
+            </button>
+          )}
         </div>
       </div>
 
@@ -261,16 +269,18 @@ export function ModelCatalog({
         <div className="ff-model-catalog-state">
           <div>
             <strong>No models yet</strong>
-            <p>Create a model definition to start building the project schema.</p>
+            <p>{isReviewer ? 'No model definitions have been added to this project.' : 'Create a model definition to start building the project schema.'}</p>
           </div>
-          <button
-            className="ff-button ff-button-primary"
-            disabled={!hasProjectId}
-            type="button"
-            onClick={openCreateModelDialog}
-          >
-            Add Model
-          </button>
+          {!isReviewer && (
+            <button
+              className="ff-button ff-button-primary"
+              disabled={!hasProjectId}
+              type="button"
+              onClick={openCreateModelDialog}
+            >
+              Add Model
+            </button>
+          )}
         </div>
       )}
 
@@ -287,6 +297,7 @@ export function ModelCatalog({
               }}
               onEditModel={openEditModelDialog}
               onDeleteModel={openDeleteModelDialog}
+              isReviewer={isReviewer}
             />
           ))}
         </div>
@@ -297,6 +308,7 @@ export function ModelCatalog({
           model={selectedModel}
           onClose={closeEditor}
           onModelsChanged={onRetry}
+          isReviewer={isReviewer}
         />
       )}
 
@@ -398,6 +410,7 @@ export function ModelCatalog({
         isLoading={isLoading}
         error={error}
         onRelationshipsChanged={onRetry}
+        isReviewer={isReviewer}
       />
 
       <RoutePanel
@@ -406,6 +419,7 @@ export function ModelCatalog({
         isLoading={isLoading}
         error={error}
         onRoutesChanged={onRetry}
+        isReviewer={isReviewer}
       />
     </section>
   );
