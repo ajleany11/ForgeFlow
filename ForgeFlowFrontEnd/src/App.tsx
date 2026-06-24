@@ -8,6 +8,7 @@ import { Dashboard } from './pages/Dashboard';
 import { DatabaseExplorerPage } from './pages/DatabaseExplorerPage';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
 import { KanbanBoardPage } from './pages/KanbanBoardPage';
+import { UIBuilderPage } from './pages/UIBuilderPage';
 import { WorkflowDesignerPage } from './pages/WorkflowDesignerPage';
 import api from './api/api';
 import { getCurrentUser, refreshAccessToken } from './api/authApi';
@@ -32,7 +33,6 @@ const selectedProjectStorageKey = 'forgeflow:selectedProjectSlug';
 const featurePages = new Set([
   'Architecture',
   'Models & Routing',
-  'UI Builder',
   'Workflows',
   'Timeline',
   'Milestones',
@@ -380,6 +380,8 @@ const App: React.FC = () => {
         <WorkflowDesignerPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Tasks' ? (
         <KanbanBoardPage project={currentProject} isReviewer={isReviewer} />
+      ) : activePage === 'UI Builder' ? (
+        <UIBuilderPage project={currentProject} isReviewer={isReviewer} />
       ) : featurePages.has(activePage) ? (
         <FeatureLandingPage
           page={activePage}

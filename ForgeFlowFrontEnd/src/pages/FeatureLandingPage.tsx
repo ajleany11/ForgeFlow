@@ -42,14 +42,6 @@ const pageCopy: Record<string, PageCopy> = {
     secondaryAction: 'Validate Schema',
     focus: ['Model catalog', 'Route coverage', 'Relationship map'],
   },
-  'UI Builder': {
-    kicker: 'Interface studio',
-    title: 'UI Builder',
-    summary: 'Compose screens using the active project structure so UI work stays aligned with the backend data model.',
-    primaryAction: 'Create Screen',
-    secondaryAction: 'View Components',
-    focus: ['Screen inventory', 'Bound data sources', 'Component states'],
-  },
   Workflows: {
     kicker: 'Process orchestration',
     title: 'Workflows',
@@ -78,7 +70,6 @@ const fallbackCopy: PageCopy = {
 };
 
 const workspaceLandingPages = new Set([
-  'UI Builder',
   'Workflows',
   'API Designer',
   'Timeline',

@@ -30,13 +30,6 @@ type PageConfig = {
 };
 
 const pageConfigs: Record<string, PageConfig> = {
-  'UI Builder': {
-    kicker: 'Interface studio',
-    title: 'UI Builder',
-    summary: 'Plan screens, component structure, and model-bound interface work from one project overview.',
-    primaryAction: 'Create Screen',
-    secondaryAction: 'View Components',
-  },
   Workflows: {
     kicker: 'Process orchestration',
     title: 'Workflows',
@@ -88,7 +81,6 @@ const pageConfigs: Record<string, PageConfig> = {
   },
 };
 
-const formatModelName = (model: ModelDefinition) => `${model.app_label}.${model.name}`;
 const routeMethodCount = (routes: RouteDefinition[]) => new Set(routes.flatMap((route) => route.methods)).size;
 const latestModels = (models: ModelDefinition[]) => [...models].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || '')).slice(0, 4);
 const allKanbanCards = (dashboardData: DashboardData) => dashboardData.kanbanColumns.flatMap((column) => (
@@ -103,16 +95,8 @@ const metadataNumber = (data: FeaturePageData | null, key: string) => {
 function getMetrics(page: string, data: FeaturePageData | null, dashboardData: DashboardData): Metric[] {
   const models = data?.models || [];
   const routes = data?.routes || [];
-  const totalFields = models.reduce((sum, model) => sum + model.fields.length, 0);
 
   switch (page) {
-    case 'UI Builder':
-      return [
-        { label: 'Pages', value: metadataNumber(data, 'pages'), detail: 'screens in builder inventory' },
-        { label: 'Components', value: metadataNumber(data, 'components'), detail: 'tracked UI components' },
-        { label: 'Models', value: models.length, detail: `${totalFields} bindable fields` },
-        { label: 'Routes', value: routes.length, detail: 'available API bindings' },
-      ];
     case 'Workflows':
       return [
         { label: 'Activities', value: dashboardData.activities.length, detail: 'recent project events' },
@@ -266,47 +250,6 @@ function renderWorkspaceContent(page: string, data: FeaturePageData | null, dash
   const cards = allKanbanCards(dashboardData);
 
   switch (page) {
-    case 'UI Builder':
-      return (
-        <div className="ff-workspace-grid">
-          <CompactList
-            title="Binding Context"
-            count={models.length}
-            items={latestModels(models)}
-            emptyText="No models are available for UI binding yet."
-            renderItem={(model) => (
-              <article key={model.id}>
-                <strong>{formatModelName(model)}</strong>
-                <p>{model.description || `${model.fields.length} bindable fields`}</p>
-              </article>
-            )}
-          />
-          <CompactList
-            title="Route Sources"
-            count={routes.length}
-            items={routes.slice(0, 4)}
-            emptyText="No routes are available for component bindings yet."
-            renderItem={(route) => (
-              <article key={route.id}>
-                <strong>{route.url_pattern}</strong>
-                <p>{route.methods.join(', ')} for {route.model_name}</p>
-              </article>
-            )}
-          />
-          <CompactList
-            title="Screen Inventory"
-            count={metadataNumber(data, 'pages')}
-            items={['Dashboard', 'List page', 'Create/Edit form', 'Detail view']}
-            emptyText="No screens have been drafted yet."
-            renderItem={(item) => (
-              <article key={item}>
-                <strong>{item}</strong>
-                <p>Recommended screen type for the current app structure.</p>
-              </article>
-            )}
-          />
-        </div>
-      );
     case 'Workflows':
       return (
         <div className="ff-workspace-grid">
