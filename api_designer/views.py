@@ -17,6 +17,8 @@ Security:
     _check_route_definition_access() to prevent IDOR on FK fields.
 """
 
+import re
+
 from django.db import models as db_models
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
@@ -56,6 +58,174 @@ def _check_project_access(project, user):
     )
     if not has_access:
         raise PermissionDenied('You do not have access to this project.')
+
+
+def _class_name(value, fallback='Generated'):
+    """Convert endpoint labels/paths into a conservative Python class name stem."""
+    parts = re.findall(r'[A-Za-z0-9]+', value or '')
+    name = ''.join(part[:1].upper() + part[1:] for part in parts)
+    return name or fallback
+
+
+def _router_prefix_from_path(path):
+    """Use the endpoint path as a stable router prefix without leading API noise."""
+    cleaned = (path or '').strip('/').replace('<', '').replace('>', '')
+    parts = [part for part in cleaned.split('/') if part and not part.startswith(':')]
+    if parts and parts[0].lower() == 'api':
+        parts = parts[1:]
+    return '/'.join(parts) or 'generated'
+
+
+def _sample_for_json_schema(schema):
+    """Build a deterministic sample object from a small JSON Schema subset."""
+    if not isinstance(schema, dict):
+        return schema if schema is not None else {}
+
+    if 'example' in schema:
+        return schema['example']
+    if 'default' in schema:
+        return schema['default']
+
+    schema_type = schema.get('type')
+    if schema_type == 'object' or 'properties' in schema:
+        return {
+            key: _sample_for_json_schema(value)
+            for key, value in (schema.get('properties') or {}).items()
+        }
+    if schema_type == 'array':
+        return [_sample_for_json_schema(schema.get('items') or {})]
+    if schema_type == 'integer':
+        return 1
+    if schema_type == 'number':
+        return 1.0
+    if schema_type == 'boolean':
+        return True
+    if schema_type == 'null':
+        return None
+    return 'string'
+
+
+def _sample_for_field(field):
+    """Map ForgeFlow model field types to simple mock response values."""
+    field_type = (field.field_type or '').lower()
+    if field_type == 'int':
+        return 1
+    if field_type == 'float':
+        return 1.0
+    if field_type == 'bool':
+        return True
+    if field_type == 'date':
+        return '2026-06-24'
+    if field_type == 'datetime':
+        return '2026-06-24T12:00:00Z'
+    if field_type == 'json':
+        return {}
+    if field_type == 'email':
+        return 'user@example.com'
+    if field_type == 'url':
+        return 'https://example.com'
+    return f'sample_{field.name}'
+
+
+def _model_sample(model, include_id=True):
+    """Create a deterministic request/response sample from model fields."""
+    if not model:
+        return {}
+    sample = {'id': 1} if include_id else {}
+    for field in model.fields.all():
+        sample[field.name] = _sample_for_field(field)
+    return sample
+
+
+def _fields_from_schema(schema):
+    """Convert JSON schema properties into explicit DRF preview fields."""
+    if not isinstance(schema, dict):
+        return []
+    properties = schema.get('properties')
+    if not isinstance(properties, dict):
+        return []
+
+    required = set(schema.get('required') or [])
+    type_map = {
+        'string': 'CharField',
+        'integer': 'IntegerField',
+        'number': 'FloatField',
+        'boolean': 'BooleanField',
+        'object': 'JSONField',
+        'array': 'JSONField',
+    }
+    return [
+        {
+            'name': name,
+            'field_type': type_map.get((definition or {}).get('type'), 'CharField'),
+            'required': name in required,
+            'unique': False,
+            'default': '',
+            'help_text': (definition or {}).get('description', ''),
+        }
+        for name, definition in properties.items()
+    ]
+
+
+def _build_drf_preview(preview_serializer, permission='IsAuthenticated'):
+    """Build serializer, viewset, and router code from a validated preview serializer."""
+    serializer_name = preview_serializer.build_serializer_name()
+    viewset_name = preview_serializer.build_viewset_name()
+    router_prefix = preview_serializer.build_router_prefix()
+    router_basename = preview_serializer.build_router_basename()
+    model = preview_serializer._resolved_model()
+
+    if model and not preview_serializer.validated_data.get('fields'):
+        field_names = ['id'] + [f.name for f in model.fields.select_related('model').all()]
+        fields_repr = '[' + ', '.join(f"'{n}'" for n in field_names) + ']'
+        serializer_code = '\n'.join([
+            'from rest_framework import serializers',
+            '',
+            '',
+            f'class {serializer_name}(serializers.ModelSerializer):',
+            '    class Meta:',
+            f'        model = {model.name}  # {model.app_label}.{model.name}',
+            f'        fields = {fields_repr}',
+        ])
+        queryset_line = f'    queryset = {model.name}.objects.all()'
+    else:
+        field_lines = preview_serializer.get_field_lines() or ['    pass']
+        serializer_code = '\n'.join([
+            'from rest_framework import serializers',
+            '',
+            '',
+            f'class {serializer_name}(serializers.Serializer):',
+            *field_lines,
+        ])
+        queryset_line = '    queryset = []  # Replace with your queryset'
+
+    viewset_code = '\n'.join([
+        'from rest_framework import permissions, viewsets',
+        f'from .serializers import {serializer_name}',
+        '',
+        '',
+        f'class {viewset_name}(viewsets.ModelViewSet):',
+        f'    serializer_class = {serializer_name}',
+        f'    permission_classes = [permissions.{permission}]',
+        queryset_line,
+    ])
+
+    router_code = '\n'.join([
+        'from rest_framework.routers import DefaultRouter',
+        f'from .views import {viewset_name}',
+        '',
+        '',
+        'router = DefaultRouter()',
+        f"router.register(r'{router_prefix}', {viewset_name}, basename='{router_basename}')",
+        '',
+        'urlpatterns = router.urls',
+    ])
+
+    return {
+        'serializer': serializer_code,
+        'viewset': viewset_code,
+        'router': router_code,
+    }
 
 
 # ==================== API SCHEMA ====================
@@ -300,6 +470,69 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
             'errors': errors,
         })
 
+    @action(detail=True, methods=['get'], url_path='preview')
+    def preview(self, request, pk=None):
+        """
+        GET /api/api-designer/endpoints/{id}/preview/
+
+        Return DRF serializer/viewset/router code plus deterministic mock request
+        and response samples for the selected endpoint.
+        """
+        endpoint = self.get_object()
+        warnings = []
+        model = endpoint.route_definition.model if endpoint.route_definition else None
+
+        preview_payload = {
+            'serializer_name': f'{_class_name(endpoint.name)}Serializer',
+            'viewset_name': f'{_class_name(endpoint.name)}ViewSet',
+            'router_prefix': _router_prefix_from_path(endpoint.path),
+            'router_basename': _router_prefix_from_path(endpoint.path).replace('/', '-'),
+        }
+
+        if endpoint.route_definition_id:
+            preview_payload['route_definition'] = endpoint.route_definition_id
+        elif endpoint.response_schema:
+            preview_payload['fields'] = _fields_from_schema(endpoint.response_schema.schema)
+            warnings.append('Endpoint is not linked to a route definition; preview uses the response schema.')
+        elif endpoint.request_schema:
+            preview_payload['fields'] = _fields_from_schema(endpoint.request_schema.schema)
+            warnings.append('Endpoint is not linked to a route definition; preview uses the request schema.')
+        else:
+            preview_payload['fields'] = []
+            warnings.append('Endpoint is not linked to a route definition or schema.')
+
+        preview_serializer = DRFPreviewSerializer(
+            data=preview_payload,
+            context={'request': request},
+        )
+        preview_serializer.is_valid(raise_exception=True)
+        code = _build_drf_preview(preview_serializer, permission=endpoint.permission)
+
+        if not model:
+            warnings.append('No model mapping is available for this endpoint.')
+        if not endpoint.request_schema:
+            warnings.append('No request schema is attached.')
+        if not endpoint.response_schema:
+            warnings.append('No response schema is attached.')
+
+        request_sample = (
+            _sample_for_json_schema(endpoint.request_schema.schema)
+            if endpoint.request_schema
+            else _model_sample(model, include_id=False)
+        )
+        response_sample = (
+            _sample_for_json_schema(endpoint.response_schema.schema)
+            if endpoint.response_schema
+            else _model_sample(model, include_id=True)
+        )
+
+        return Response({
+            **code,
+            'request_sample': request_sample,
+            'response_sample': response_sample,
+            'warnings': warnings,
+        }, status=status.HTTP_200_OK)
+
 
 # ==================== DRF CODE PREVIEW ====================
 
@@ -340,67 +573,9 @@ class APIDesignerViewSet(viewsets.ViewSet):
           router:     "<Python source string>",
         }
         """
-        serializer = DRFPreviewSerializer(data=request.data)
+        serializer = DRFPreviewSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
-
-        serializer_name = serializer.build_serializer_name()
-        viewset_name = serializer.build_viewset_name()
-        router_prefix = serializer.build_router_prefix()
-        router_basename = serializer.build_router_basename()
-
-        model = serializer._resolved_model()
-
-        if model and not serializer.validated_data.get('fields'):
-            # Generate a ModelSerializer with a Meta class listing all field names.
-            field_names = ['id'] + [f.name for f in model.fields.select_related('model').all()]
-            fields_repr = '[' + ', '.join(f"'{n}'" for n in field_names) + ']'
-            serializer_code = '\n'.join([
-                'from rest_framework import serializers',
-                '',
-                '',
-                f'class {serializer_name}(serializers.ModelSerializer):',
-                '    class Meta:',
-                f'        model = {model.name}  # {model.app_label}.{model.name}',
-                f'        fields = {fields_repr}',
-            ])
-        else:
-            field_lines = serializer.get_field_lines()
-            if not field_lines:
-                field_lines = ['    pass']
-            serializer_code = '\n'.join([
-                'from rest_framework import serializers',
-                '',
-                '',
-                f'class {serializer_name}(serializers.Serializer):',
-                *field_lines,
-            ])
-
-        viewset_code = '\n'.join([
-            'from rest_framework import viewsets',
-            f'from .serializers import {serializer_name}',
-            '',
-            '',
-            f'class {viewset_name}(viewsets.ModelViewSet):',
-            f'    serializer_class = {serializer_name}',
-            '    queryset = []  # Replace with your queryset',
-        ])
-
-        router_code = '\n'.join([
-            'from rest_framework.routers import DefaultRouter',
-            f'from .views import {viewset_name}',
-            '',
-            '',
-            'router = DefaultRouter()',
-            f"router.register(r'{router_prefix}', {viewset_name}, basename='{router_basename}')",
-            '',
-            'urlpatterns = router.urls',
-        ])
-
-        return Response({
-            'serializer': serializer_code,
-            'viewset': viewset_code,
-            'router': router_code,
-        }, status=status.HTTP_200_OK)
+        return Response(_build_drf_preview(serializer), status=status.HTTP_200_OK)
 
 
 # ==================== OVERVIEW ====================

@@ -8,6 +8,13 @@ HTTP_METHOD_CHOICES = [
     ("DELETE", "DELETE"),
 ]
 
+PERMISSION_CHOICES = [
+    ("AllowAny", "Allow Any"),
+    ("IsAuthenticated", "Is Authenticated"),
+    ("IsAdminUser", "Is Admin User"),
+    ("IsAuthenticatedOrReadOnly", "Is Authenticated Or Read Only"),
+]
+
 
 class ApiSchema(models.Model):
     name = models.CharField(max_length=255, unique=True)
@@ -29,6 +36,12 @@ class ApiEndpoint(models.Model):
     path = models.CharField(max_length=255)
     method = models.CharField(max_length=10, choices=HTTP_METHOD_CHOICES, default="GET")
     description = models.TextField(blank=True)
+    permission = models.CharField(
+        max_length=80,
+        choices=PERMISSION_CHOICES,
+        default="IsAuthenticated",
+    )
+    tags = models.JSONField(default=list, blank=True)
     request_schema = models.ForeignKey(
         ApiSchema,
         null=True,
@@ -62,7 +75,12 @@ class ApiEndpoint(models.Model):
 
     class Meta:
         ordering = ["path", "method"]
-        unique_together = [["path", "method"]]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["project", "path", "method"],
+                name="unique_api_endpoint_project_path_method",
+            )
+        ]
 
     def __str__(self):
         return f"{self.method} {self.path}"

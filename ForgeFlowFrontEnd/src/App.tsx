@@ -7,6 +7,7 @@ import { ApiDesignerPage } from './pages/ApiDesignerPage';
 import { Dashboard } from './pages/Dashboard';
 import { DatabaseExplorerPage } from './pages/DatabaseExplorerPage';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
+import { UIBuilderPage } from './pages/UIBuilderPage';
 import { WorkflowDesignerPage } from './pages/WorkflowDesignerPage';
 import api from './api/api';
 import { getCurrentUser, refreshAccessToken } from './api/authApi';
@@ -327,6 +328,8 @@ const App: React.FC = () => {
     return <Login onLogin={handleLogin} />;
   }
 
+  const isReviewer = dashboardData.user.role?.toLowerCase() === 'reviewer';
+
   // Reviewers can view everything in the active project but can't create,
   // edit, or delete anything — pages that allow editing must check this.
   const isReviewer = dashboardData.teamMembers.some(
@@ -367,6 +370,16 @@ const App: React.FC = () => {
         <ArchitectureDesignerPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Database Explorer' ? (
         <DatabaseExplorerPage project={currentProject} />
+      ) : activePage === 'UI Builder' ? (
+        <UIBuilderPage
+          project={currentProject}
+          data={featurePageData}
+          dashboardData={dashboardData}
+          isLoading={isFeaturePageLoading}
+          error={featurePageError}
+          onRetry={() => loadFeaturePageData(activePage)}
+          isReviewer={isReviewer}
+        />
       ) : activePage === 'API Designer' ? (
         <ApiDesignerPage project={currentProject} />
       ) : activePage === 'Workflows' ? (
