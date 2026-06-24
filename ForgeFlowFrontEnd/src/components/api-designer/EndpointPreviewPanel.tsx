@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { ApiEndpoint, ApiEndpointPreview, ApiSchema } from '../../api/apiDesignerApi';
 import { EndpointEmptyState } from './EndpointEmptyState';
 
@@ -34,12 +34,12 @@ export function EndpointPreviewPanel({
 }: EndpointPreviewPanelProps) {
   const [activeTab, setActiveTab] = useState<PreviewTab>('serializer');
 
-  const requestSchema = useMemo(() => (
-    endpoint?.request_schema ? schemas.find((schema) => idMatches(endpoint.request_schema, schema.id)) : null
-  ), [endpoint?.request_schema, schemas]);
-  const responseSchema = useMemo(() => (
-    endpoint?.response_schema ? schemas.find((schema) => idMatches(endpoint.response_schema, schema.id)) : null
-  ), [endpoint?.response_schema, schemas]);
+  const requestSchema = endpoint?.request_schema
+    ? schemas.find((schema) => idMatches(endpoint.request_schema, schema.id))
+    : null;
+  const responseSchema = endpoint?.response_schema
+    ? schemas.find((schema) => idMatches(endpoint.response_schema, schema.id))
+    : null;
 
   if (!endpoint) {
     return (

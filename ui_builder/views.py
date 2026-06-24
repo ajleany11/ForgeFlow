@@ -186,12 +186,12 @@ class PageViewSet(viewsets.ModelViewSet):
                 qs = qs.filter(parent_id=parent_id)
             elif request.query_params.get('root_only'):
                 qs = qs.filter(parent=None)
-            serializer = PageComponentSummarySerializer(qs.order_by('order'), many=True)
+            serializer = PageComponentSummarySerializer(qs.order_by('order'), many=True, context={'request': request})
             return Response(serializer.data)
         # Inject the page PK so the required 'page' field validates correctly.
         data = request.data.copy()
         data['page'] = page.id
-        serializer = PageComponentSerializer(data=data)
+        serializer = PageComponentSerializer(data=data, context={'request': request})
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -212,12 +212,12 @@ class PageViewSet(viewsets.ModelViewSet):
             page=page, pk=component_pk,
         )
         if request.method == 'GET':
-            return Response(PageComponentSerializer(component).data)
+            return Response(PageComponentSerializer(component, context={'request': request}).data)
         if request.method == 'DELETE':
             component.delete()
             return Response({'message': 'Component deleted.'}, status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
-        serializer = PageComponentSerializer(component, data=request.data, partial=partial)
+        serializer = PageComponentSerializer(component, data=request.data, partial=partial, context={'request': request})
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)
@@ -256,7 +256,7 @@ class PageViewSet(viewsets.ModelViewSet):
             for idx, cid in enumerate(component_ids):
                 PageComponent.objects.filter(id=cid, page=page).update(order=idx)
         serializer = PageComponentSummarySerializer(
-            page.components.order_by('order'), many=True
+            page.components.order_by('order'), many=True, context={'request': request}
         )
         return Response(serializer.data)
 
@@ -356,10 +356,10 @@ class PageComponentViewSet(viewsets.ModelViewSet):
             qs = component.bindings.select_related('component__page')
             if binding_type:
                 qs = qs.filter(binding_type=binding_type)
-            return Response(ComponentBindingSerializer(qs, many=True).data)
+            return Response(ComponentBindingSerializer(qs, many=True, context={'request': request}).data)
         data = request.data.copy()
         data['component'] = component.id
-        serializer = ComponentBindingSerializer(data=data)
+        serializer = ComponentBindingSerializer(data=data, context={'request': request})
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -380,12 +380,12 @@ class PageComponentViewSet(viewsets.ModelViewSet):
             component=component, pk=binding_pk,
         )
         if request.method == 'GET':
-            return Response(ComponentBindingSerializer(binding).data)
+            return Response(ComponentBindingSerializer(binding, context={'request': request}).data)
         if request.method == 'DELETE':
             binding.delete()
             return Response({'message': 'Binding deleted.'}, status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
-        serializer = ComponentBindingSerializer(binding, data=request.data, partial=partial)
+        serializer = ComponentBindingSerializer(binding, data=request.data, partial=partial, context={'request': request})
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)

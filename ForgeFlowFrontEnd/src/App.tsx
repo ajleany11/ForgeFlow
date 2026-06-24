@@ -7,6 +7,7 @@ import { ApiDesignerPage } from './pages/ApiDesignerPage';
 import { Dashboard } from './pages/Dashboard';
 import { DatabaseExplorerPage } from './pages/DatabaseExplorerPage';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
+import { UIBuilderPage } from './pages/UIBuilderPage';
 import api from './api/api';
 import { getCurrentUser, refreshAccessToken } from './api/authApi';
 import {
@@ -299,6 +300,8 @@ const App: React.FC = () => {
     return <Login onLogin={handleLogin} />;
   }
 
+  const isReviewer = dashboardData.user.role?.toLowerCase() === 'reviewer';
+
   return (
     <AppShell
       activePage={activePage}
@@ -331,8 +334,16 @@ const App: React.FC = () => {
         <ArchitectureDesignerPage project={currentProject} />
       ) : activePage === 'Database Explorer' ? (
         <DatabaseExplorerPage project={currentProject} />
-      ) : activePage === 'Workflows' ? (
-        <WorkflowDesignerPage project={currentProject} isReviewer={isReviewer} />
+      ) : activePage === 'UI Builder' ? (
+        <UIBuilderPage
+          project={currentProject}
+          data={featurePageData}
+          dashboardData={dashboardData}
+          isLoading={isFeaturePageLoading}
+          error={featurePageError}
+          onRetry={() => loadFeaturePageData(activePage)}
+          isReviewer={isReviewer}
+        />
       ) : activePage === 'API Designer' ? (
         <ApiDesignerPage project={currentProject} />
       ) : featurePages.has(activePage) ? (
