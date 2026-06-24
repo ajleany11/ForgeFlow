@@ -230,21 +230,27 @@ class TaskSerializer(serializers.ModelSerializer):
     Writable fields
     ---------------
     owner       — FK to User (optional; can be unassigned).
+    sprint      — FK to Sprint (optional). Must belong to the same project as
+                  the task — validated in ProjectViewSet._validate_task_sprint.
     title       — short task title.
     description — optional long description.
     status      — 'todo', 'in_progress', 'in_review', or 'done'.
     priority    — 'high', 'medium', or 'low'.
+    estimate    — optional numeric effort estimate (e.g. story points or hours).
+    labels      — list of free-form tag strings.
     due_date    — optional date.
     position    — integer ordering of this task within its status column on the
                   kanban board; managed by ProjectViewSet.kanban_move/kanban_reorder.
 
     Note: 'project' is read-only; the view injects it via serializer.save(project=project).
-    The view also validates that the assigned 'owner' is a member of the project
-    before saving (see ProjectViewSet._validate_task_owner).
+    The view also validates that the assigned 'owner' is a member of the project,
+    and that 'sprint' (if set) belongs to the project, before saving (see
+    ProjectViewSet._validate_task_owner / _validate_task_sprint).
     """
 
     owner_name = serializers.CharField(source='owner.username', read_only=True)
     owner_full_name = serializers.CharField(source='owner.get_full_name', read_only=True)
+    sprint_name = serializers.CharField(source='sprint.name', read_only=True, default=None)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     priority_display = serializers.CharField(source='get_priority_display', read_only=True)
 
@@ -256,12 +262,16 @@ class TaskSerializer(serializers.ModelSerializer):
             'owner',
             'owner_name',
             'owner_full_name',
+            'sprint',
+            'sprint_name',
             'title',
             'description',
             'status',
             'status_display',
             'priority',
             'priority_display',
+            'estimate',
+            'labels',
             'due_date',
             'position',
             'created_at',
@@ -272,6 +282,19 @@ class TaskSerializer(serializers.ModelSerializer):
         # atomically. Allowing arbitrary PATCH writes would let a client set a
         # duplicate/out-of-range position and desync the column ordering.
         read_only_fields = ['id', 'project', 'position', 'created_at', 'updated_at']
+
+    def validate_labels(self, value):
+        """Normalise to a flat list of non-blank, stripped strings."""
+        if not isinstance(value, list):
+            raise serializers.ValidationError('labels must be a list of strings.')
+        cleaned = []
+        for item in value:
+            if not isinstance(item, str):
+                raise serializers.ValidationError('Each label must be a string.')
+            text = item.strip()
+            if text:
+                cleaned.append(text)
+        return cleaned
 
 
 class MilestoneSerializer(serializers.ModelSerializer):

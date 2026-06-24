@@ -81,8 +81,6 @@ const workspaceLandingPages = new Set([
   'UI Builder',
   'Workflows',
   'API Designer',
-  'Tasks',
-  'Kanban Board',
   'Timeline',
   'Milestones',
   'Discussions',

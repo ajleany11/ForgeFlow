@@ -5890,3 +5890,223 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================
+   TASK BOARD STYLES
+   ============================================ */
+
+.ff-taskboard-page {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+
+.ff-taskboard-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.ff-taskboard-header h1 {
+  margin: 0;
+  color: var(--ff-text);
+  font-size: 34px;
+  line-height: 1.1;
+}
+
+.ff-taskboard-header p {
+  max-width: 760px;
+  margin: 8px 0 0;
+  color: var(--ff-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ff-taskboard-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ff-taskboard-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(240px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.ff-taskboard-column {
+  background: var(--ff-surface);
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  min-height: 200px;
+  max-height: calc(100vh - 320px);
+}
+
+.ff-taskboard-column-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--ff-border-soft);
+}
+
+.ff-taskboard-column-head strong {
+  font-size: 13px;
+  color: var(--ff-text);
+}
+
+.ff-taskboard-column-head span {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ff-muted);
+  background: var(--ff-bg);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.ff-taskboard-column.tone-blue .ff-taskboard-column-head {
+  border-bottom-color: #3678dc;
+}
+
+.ff-taskboard-column.tone-yellow .ff-taskboard-column-head {
+  border-bottom-color: #f7b538;
+}
+
+.ff-taskboard-column.tone-green .ff-taskboard-column-head {
+  border-bottom-color: #45b965;
+}
+
+.ff-taskboard-column.tone-neutral .ff-taskboard-column-head {
+  border-bottom-color: var(--ff-border);
+}
+
+.ff-taskboard-column-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+.ff-taskboard-empty {
+  padding: 20px 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ff-muted);
+  border: 1px dashed var(--ff-border);
+  border-radius: 6px;
+}
+
+.ff-taskboard-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 8px;
+  background: var(--ff-surface);
+  box-shadow: 0 2px 8px rgba(26, 39, 74, 0.05);
+}
+
+.ff-taskboard-card-head {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.ff-taskboard-priority {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: #ffffff;
+}
+
+.ff-taskboard-priority.high { background: #ef476f; }
+.ff-taskboard-priority.medium { background: #f7b538; }
+.ff-taskboard-priority.low { background: #45b965; }
+
+.ff-taskboard-title {
+  font-size: 13px;
+  color: var(--ff-text);
+  line-height: 1.35;
+}
+
+.ff-taskboard-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ff-taskboard-label {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f3f0ff;
+  color: var(--ff-primary);
+}
+
+.ff-taskboard-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ff-taskboard-meta span {
+  font-size: 11px;
+  color: var(--ff-muted);
+}
+
+.ff-taskboard-move-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ff-border-soft);
+}
+
+.ff-taskboard-move-actions .ff-button-small {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.ff-taskboard-dialog {
+  width: min(560px, 100%);
+}
+
+.ff-taskboard-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+@media (max-width: 1280px) {
+  .ff-taskboard-grid {
+    grid-template-columns: repeat(2, minmax(240px, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .ff-taskboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-taskboard-column {
+    max-height: none;
+  }
+
+  .ff-taskboard-form-grid {
+    grid-template-columns: 1fr;
+  }
+}

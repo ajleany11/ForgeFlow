@@ -417,6 +417,22 @@ class ProjectViewSet(viewsets.ModelViewSet):
             )
         return None
 
+    def _validate_task_sprint(self, sprint, project):
+        """
+        Ensure the assigned sprint belongs to this project.
+
+        Returns None on success, or a Response with a 400 error if the sprint
+        is from a different project. Mirrors _validate_task_owner.
+        """
+        if sprint is None:
+            return None
+        if sprint.project_id != project.id:
+            return Response(
+                {'error': f'Sprint "{sprint.name}" does not belong to this project.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return None
+
     @action(detail=True, methods=['get', 'post'], url_path='tasks')
     def tasks(self, request, pk=None):
         """
@@ -425,7 +441,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         """
         project = self.get_object()
         if request.method == 'GET':
-            serializer = TaskSerializer(project.tasks.select_related('owner').all(), many=True)
+            serializer = TaskSerializer(project.tasks.select_related('owner', 'sprint').all(), many=True)
             return Response(serializer.data)
         assert_project_write_access(project, request.user)
         serializer = TaskSerializer(data=request.data)
@@ -435,6 +451,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
             )
             if owner_error:
                 return owner_error
+            sprint_error = self._validate_task_sprint(
+                serializer.validated_data.get('sprint'), project
+            )
+            if sprint_error:
+                return sprint_error
             target_status = serializer.validated_data.get('status', 'todo')
             next_position = Task.objects.filter(project=project, status=target_status).count()
             task = serializer.save(project=project, position=next_position)
@@ -479,6 +500,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
             )
             if owner_error:
                 return owner_error
+            sprint_error = self._validate_task_sprint(
+                serializer.validated_data.get('sprint'), project
+            )
+            if sprint_error:
+                return sprint_error
             updated_task = serializer.save()
             if partial and 'status' in request.data:
                 Activity.objects.create(
@@ -507,7 +533,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         ordered by their position within that column.
         """
         project = self.get_object()
-        tasks = project.tasks.select_related('owner').all()
+        tasks = project.tasks.select_related('owner', 'sprint').all()
         columns = []
         for status_key, label in Task.STATUS_CHOICES:
             col_tasks = tasks.filter(status=status_key).order_by('position', 'created_at')

@@ -7,6 +7,7 @@ import { ApiDesignerPage } from './pages/ApiDesignerPage';
 import { Dashboard } from './pages/Dashboard';
 import { DatabaseExplorerPage } from './pages/DatabaseExplorerPage';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
+import { KanbanBoardPage } from './pages/KanbanBoardPage';
 import { WorkflowDesignerPage } from './pages/WorkflowDesignerPage';
 import api from './api/api';
 import { getCurrentUser, refreshAccessToken } from './api/authApi';
@@ -33,8 +34,6 @@ const featurePages = new Set([
   'Models & Routing',
   'UI Builder',
   'Workflows',
-  'Tasks',
-  'Kanban Board',
   'Timeline',
   'Milestones',
   'Discussions',
@@ -372,6 +371,8 @@ const App: React.FC = () => {
         <ApiDesignerPage project={currentProject} />
       ) : activePage === 'Workflows' ? (
         <WorkflowDesignerPage project={currentProject} isReviewer={isReviewer} />
+      ) : activePage === 'Tasks' || activePage === 'Kanban Board' ? (
+        <KanbanBoardPage project={currentProject} isReviewer={isReviewer} />
       ) : featurePages.has(activePage) ? (
         <FeatureLandingPage
           page={activePage}
