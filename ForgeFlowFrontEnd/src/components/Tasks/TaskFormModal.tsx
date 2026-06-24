@@ -5,6 +5,7 @@ import {
   TASK_PRIORITY_LABELS,
   TASK_STATUS_LABELS,
   type CreateTaskPayload,
+  type Task,
   type TaskPriority,
   type TaskStatus,
 } from '../../api/tasksApi';
@@ -12,6 +13,8 @@ import type { Sprint } from '../../api/sprintsApi';
 import type { TeamMember } from '../../api/dashboardApi';
 
 type TaskFormModalProps = {
+  /** When provided, the form edits this task instead of creating a new one. */
+  task?: Task | null;
   members: TeamMember[];
   sprints: Sprint[];
   isSubmitting: boolean;
@@ -22,16 +25,17 @@ type TaskFormModalProps = {
 const statusOptions: TaskStatus[] = ['todo', 'in_progress', 'in_review', 'done'];
 const priorityOptions: TaskPriority[] = ['high', 'medium', 'low'];
 
-export function TaskFormModal({ members, sprints, isSubmitting, onClose, onSubmit }: TaskFormModalProps) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [taskStatus, setTaskStatus] = useState<TaskStatus>('todo');
-  const [priority, setPriority] = useState<TaskPriority>('medium');
-  const [ownerId, setOwnerId] = useState('');
-  const [sprintId, setSprintId] = useState('');
-  const [estimate, setEstimate] = useState('');
-  const [labelsText, setLabelsText] = useState('');
-  const [dueDate, setDueDate] = useState('');
+export function TaskFormModal({ task = null, members, sprints, isSubmitting, onClose, onSubmit }: TaskFormModalProps) {
+  const isEditing = task !== null;
+  const [title, setTitle] = useState(task?.title || '');
+  const [description, setDescription] = useState(task?.description || '');
+  const [taskStatus, setTaskStatus] = useState<TaskStatus>(task?.status || 'todo');
+  const [priority, setPriority] = useState<TaskPriority>(task?.priority || 'medium');
+  const [ownerId, setOwnerId] = useState(task?.owner ? String(task.owner) : '');
+  const [sprintId, setSprintId] = useState(task?.sprint ? String(task.sprint) : '');
+  const [estimate, setEstimate] = useState(task?.estimate ? String(task.estimate) : '');
+  const [labelsText, setLabelsText] = useState(task?.labels.join(', ') || '');
+  const [dueDate, setDueDate] = useState(task?.due_date || '');
   const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (event: FormEvent) => {
@@ -60,14 +64,14 @@ export function TaskFormModal({ members, sprints, isSubmitting, onClose, onSubmi
       const serverMessage = axios.isAxiosError(submitError)
         ? (submitError.response?.data as { error?: string } | undefined)?.error
         : undefined;
-      setError(serverMessage || 'Unable to create this task. Please try again.');
+      setError(serverMessage || `Unable to ${isEditing ? 'update' : 'create'} this task. Please try again.`);
     }
   };
 
   return (
     <div className="ff-model-dialog-layer" role="presentation">
       <button
-        aria-label="Close add task dialog"
+        aria-label={`Close ${isEditing ? 'edit' : 'add'} task dialog`}
         className="ff-model-dialog-backdrop"
         disabled={isSubmitting}
         type="button"
@@ -81,8 +85,8 @@ export function TaskFormModal({ members, sprints, isSubmitting, onClose, onSubmi
       >
         <div>
           <span className="ff-model-dialog-kicker">Task</span>
-          <h2 id="add-task-title">Add Task</h2>
-          <p>Create a task and place it on the board.</p>
+          <h2 id="add-task-title">{isEditing ? 'Edit Task' : 'Add Task'}</h2>
+          <p>{isEditing ? "Update this task's details." : 'Create a task and place it on the board.'}</p>
         </div>
 
         <label>
@@ -190,7 +194,9 @@ export function TaskFormModal({ members, sprints, isSubmitting, onClose, onSubmi
             Cancel
           </button>
           <button className="ff-button ff-button-primary" disabled={isSubmitting} type="submit">
-            {isSubmitting ? 'Creating...' : 'Create Task'}
+            {isSubmitting
+              ? (isEditing ? 'Saving...' : 'Creating...')
+              : (isEditing ? 'Save Changes' : 'Create Task')}
           </button>
         </div>
       </form>

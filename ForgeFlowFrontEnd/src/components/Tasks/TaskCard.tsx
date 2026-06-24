@@ -11,6 +11,7 @@ type TaskCardProps = {
   task: Task;
   isReviewer: boolean;
   onMove: (status: TaskStatus) => void;
+  onEdit: () => void;
 };
 
 const formatDueDate = (value: string | null) => {
@@ -20,7 +21,7 @@ const formatDueDate = (value: string | null) => {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 };
 
-export function TaskCard({ task, isReviewer, onMove }: TaskCardProps) {
+export function TaskCard({ task, isReviewer, onMove, onEdit }: TaskCardProps) {
   const nextStatuses = ALLOWED_STATUS_TRANSITIONS[task.status];
   const dueLabel = formatDueDate(task.due_date);
 
@@ -28,6 +29,16 @@ export function TaskCard({ task, isReviewer, onMove }: TaskCardProps) {
     <article className="ff-taskboard-card">
       <div className="ff-taskboard-card-head">
         <span className={`ff-taskboard-priority ${task.priority}`}>{TASK_PRIORITY_LABELS[task.priority]}</span>
+        {!isReviewer && (
+          <button
+            className="ff-taskboard-edit"
+            type="button"
+            onClick={onEdit}
+            aria-label={`Edit ${task.title}`}
+          >
+            Edit
+          </button>
+        )}
       </div>
 
       <strong className="ff-taskboard-title">{task.title}</strong>

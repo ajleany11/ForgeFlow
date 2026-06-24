@@ -145,8 +145,9 @@ const App: React.FC = () => {
     setActivePage(fallbackDashboardData.navigation.activePage);
   }, []);
 
-  const loadDashboardData = useCallback(async () => {
+  const loadDashboardData = useCallback(async (options?: { navigate?: boolean }) => {
     if (!token) return;
+    const shouldNavigate = options?.navigate ?? false;
 
     setIsDashboardLoading(true);
     setDashboardError(null);
@@ -161,7 +162,9 @@ const App: React.FC = () => {
       if (nextProject?.slug) {
         localStorage.setItem(selectedProjectStorageKey, nextProject.slug);
       }
-      setActivePage(nextData.navigation.activePage || 'Dashboard');
+      if (shouldNavigate) {
+        setActivePage(nextData.navigation.activePage || 'Dashboard');
+      }
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 401 && refreshToken) {
         try {
@@ -179,7 +182,9 @@ const App: React.FC = () => {
           if (nextProject?.slug) {
             localStorage.setItem(selectedProjectStorageKey, nextProject.slug);
           }
-          setActivePage(nextData.navigation.activePage || 'Dashboard');
+          if (shouldNavigate) {
+            setActivePage(nextData.navigation.activePage || 'Dashboard');
+          }
           return;
         } catch (refreshError) {
           console.error('Unable to refresh authentication token:', refreshError);
@@ -199,7 +204,9 @@ const App: React.FC = () => {
 
       console.error('Unable to load live dashboard data:', error);
       setDashboardData(fallbackDashboardData);
-      setActivePage(fallbackDashboardData.navigation.activePage);
+      if (shouldNavigate) {
+        setActivePage(fallbackDashboardData.navigation.activePage);
+      }
       setDashboardError(`Unable to load live dashboard data (${detail}). Showing development fallback data.`);
     } finally {
       setIsDashboardLoading(false);
@@ -230,7 +237,7 @@ const App: React.FC = () => {
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
-      void loadDashboardData();
+      void loadDashboardData({ navigate: true });
       void loadInvitations();
     }, 0);
 

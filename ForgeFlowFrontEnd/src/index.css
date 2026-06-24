@@ -6018,7 +6018,24 @@ a {
 
 .ff-taskboard-card-head {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ff-taskboard-edit {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ff-muted);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.ff-taskboard-edit:hover {
+  color: var(--ff-primary);
+  text-decoration: underline;
 }
 
 .ff-taskboard-priority {

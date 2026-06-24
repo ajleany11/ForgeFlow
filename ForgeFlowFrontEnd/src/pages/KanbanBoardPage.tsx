@@ -4,8 +4,10 @@ import {
   createTask,
   getKanbanBoard,
   moveTask,
+  updateTask,
   type CreateTaskPayload,
   type KanbanBoard,
+  type Task,
   type TaskStatus,
 } from '../api/tasksApi';
 import { getSprints, type Sprint } from '../api/sprintsApi';
@@ -27,6 +29,7 @@ export function KanbanBoardPage({ project, isReviewer = false }: KanbanBoardPage
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const loadBoard = useCallback(async () => {
@@ -70,6 +73,20 @@ export function KanbanBoardPage({ project, isReviewer = false }: KanbanBoardPage
       await createTask(projectId, payload);
       setIsFormOpen(false);
       setNotice('Task created.');
+      setTimeout(() => setNotice(null), 3000);
+      await loadBoard();
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleUpdateTask = async (payload: CreateTaskPayload) => {
+    if (!projectId || !editingTask) return;
+    setIsSubmitting(true);
+    try {
+      await updateTask(projectId, editingTask.id, payload);
+      setEditingTask(null);
+      setNotice('Task updated.');
       setTimeout(() => setNotice(null), 3000);
       await loadBoard();
     } finally {
@@ -145,6 +162,7 @@ export function KanbanBoardPage({ project, isReviewer = false }: KanbanBoardPage
                       task={task}
                       isReviewer={isReviewer}
                       onMove={(status) => void handleMoveTask(task.id, status)}
+                      onEdit={() => setEditingTask(task)}
                     />
                   ))
                 )}
@@ -154,13 +172,17 @@ export function KanbanBoardPage({ project, isReviewer = false }: KanbanBoardPage
         </div>
       )}
 
-      {isFormOpen && (
+      {(isFormOpen || editingTask) && (
         <TaskFormModal
+          task={editingTask}
           members={members}
           sprints={sprints}
           isSubmitting={isSubmitting}
-          onClose={() => setIsFormOpen(false)}
-          onSubmit={handleCreateTask}
+          onClose={() => {
+            setIsFormOpen(false);
+            setEditingTask(null);
+          }}
+          onSubmit={editingTask ? handleUpdateTask : handleCreateTask}
         />
       )}
     </section>
