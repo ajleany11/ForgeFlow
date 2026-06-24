@@ -24,6 +24,8 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from projects.permissions import assert_project_write_access
+
 from .models import ApiEndpoint, ApiSchema
 from .serializers import ApiEndpointSerializer, ApiSchemaSerializer, DRFPreviewSerializer
 
@@ -186,6 +188,7 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
         route_definition = serializer.validated_data.get('route_definition')
         _check_project_access(project, user)
         self._check_route_definition_access(route_definition, user)
+        assert_project_write_access(project, user)
         serializer.save()
 
     def perform_update(self, serializer):
@@ -197,7 +200,13 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
         )
         _check_project_access(project, user)
         self._check_route_definition_access(route_definition, user)
+        assert_project_write_access(project, user)
         serializer.save()
+
+    def perform_destroy(self, instance):
+        """Reviewers may not delete endpoints."""
+        assert_project_write_access(instance.project, self.request.user)
+        instance.delete()
 
     @action(detail=False, methods=['post'], url_path='generate')
     def generate(self, request):
@@ -261,6 +270,7 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
 
         for route in routes_qs:
             try:
+                assert_project_write_access(route.project, user)
                 before_ids = set(
                     ApiEndpoint.objects.filter(route_definition=route).values_list('id', flat=True)
                 )

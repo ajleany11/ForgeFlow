@@ -16,6 +16,7 @@ import type { ProjectSummary } from '../api/dashboardApi';
 
 type ArchitectureDesignerPageProps = {
   project: ProjectSummary | null;
+  isReviewer?: boolean;
 };
 
 type NodeFormState = ArchitectureNodeData & {
@@ -61,7 +62,7 @@ function normalizeCanvas(canvas: CanvasState): CanvasState {
   };
 }
 
-export function ArchitectureDesignerPage({ project }: ArchitectureDesignerPageProps) {
+export function ArchitectureDesignerPage({ project, isReviewer = false }: ArchitectureDesignerPageProps) {
   const projectId = project?.id;
   const [canvas, setCanvas] = useState<CanvasState | null>(null);
   const [viewport, setViewport] = useState<CanvasViewport>(defaultViewport);
@@ -146,12 +147,14 @@ export function ArchitectureDesignerPage({ project }: ArchitectureDesignerPagePr
   }, [loadCanvas]);
 
   const openCreateDialog = () => {
+    if (isReviewer) return;
     setEditingNode(null);
     setForm(defaultForm);
     setIsDialogOpen(true);
   };
 
   const openEditDialog = (node: ArchitectureNode) => {
+    if (isReviewer) return;
     setEditingNode(node);
     setForm({
       id: node.id,
@@ -170,7 +173,7 @@ export function ArchitectureDesignerPage({ project }: ArchitectureDesignerPagePr
 
   const handleSubmitNode = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!canvas || !form.title.trim()) return;
+    if (!canvas || !form.title.trim() || isReviewer) return;
 
     const nodeData: ArchitectureNodeData = {
       title: form.title.trim(),
@@ -196,7 +199,7 @@ export function ArchitectureDesignerPage({ project }: ArchitectureDesignerPagePr
   };
 
   const handleDeleteNode = async (nodeId: string) => {
-    if (!canvas) return;
+    if (!canvas || isReviewer) return;
     const nextCanvas = {
       ...canvas,
       nodes: canvas.nodes.filter((node) => node.id !== nodeId),
@@ -208,6 +211,7 @@ export function ArchitectureDesignerPage({ project }: ArchitectureDesignerPagePr
   };
 
   const handleNodePointerDown = (event: PointerEvent<HTMLButtonElement>, node: ArchitectureNode) => {
+    if (isReviewer) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     const rect = canvasRef.current?.getBoundingClientRect();
     if (!rect) return;
@@ -247,7 +251,7 @@ export function ArchitectureDesignerPage({ project }: ArchitectureDesignerPagePr
     setSelectedNodeId(node.id);
     setNotice(null);
 
-    if (!canvas || !connectSourceId) return;
+    if (!canvas || !connectSourceId || isReviewer) return;
     if (connectSourceId === node.id) {
       setConnectSourceId(null);
       return;
@@ -274,7 +278,7 @@ export function ArchitectureDesignerPage({ project }: ArchitectureDesignerPagePr
   };
 
   const handleDeleteEdge = async (edgeId: string) => {
-    if (!canvas) return;
+    if (!canvas || isReviewer) return;
     await saveCanvas({
       ...canvas,
       edges: canvas.edges.filter((edge) => edge.id !== edgeId),
@@ -288,12 +292,15 @@ export function ArchitectureDesignerPage({ project }: ArchitectureDesignerPagePr
       zoom: Math.min(1.7, Math.max(0.55, Number((viewport.zoom + delta).toFixed(2)))),
     };
     setViewport(nextViewport);
+    // Reviewers can still pan/zoom to browse — just don't try to persist it (would 403).
+    if (isReviewer) return;
     void saveCanvas({ ...canvas, viewport: nextViewport });
   };
 
   const resetViewport = () => {
     if (!canvas) return;
     setViewport(defaultViewport);
+    if (isReviewer) return;
     void saveCanvas({ ...canvas, viewport: defaultViewport });
   };
 
@@ -305,6 +312,7 @@ export function ArchitectureDesignerPage({ project }: ArchitectureDesignerPagePr
       y: viewport.y + deltaY,
     };
     setViewport(nextViewport);
+    if (isReviewer) return;
     void saveCanvas({ ...canvas, viewport: nextViewport });
   };
 
@@ -325,18 +333,28 @@ export function ArchitectureDesignerPage({ project }: ArchitectureDesignerPagePr
           <p>Place application components, connect dependencies, and save the visual architecture for {project?.name || 'this project'}.</p>
         </div>
         <div className="ff-architecture-actions">
-          <button className="ff-button ff-button-primary" type="button" onClick={openCreateDialog}>Add Node</button>
-          <button
-            className={connectSourceId ? 'ff-button ff-button-primary' : 'ff-button'}
-            type="button"
-            disabled={!selectedNode}
-            onClick={() => setConnectSourceId(selectedNode?.id || null)}
-          >
-            Connect
-          </button>
+          {!isReviewer && (
+            <>
+              <button className="ff-button ff-button-primary" type="button" onClick={openCreateDialog}>Add Node</button>
+              <button
+                className={connectSourceId ? 'ff-button ff-button-primary' : 'ff-button'}
+                type="button"
+                disabled={!selectedNode}
+                onClick={() => setConnectSourceId(selectedNode?.id || null)}
+              >
+                Connect
+              </button>
+            </>
+          )}
           <button className="ff-button" type="button" onClick={loadCanvas}>Refresh</button>
         </div>
       </div>
+
+      {isReviewer && (
+        <div className="ff-state-banner">
+          <span>You have read-only access to this architecture diagram.</span>
+        </div>
+      )}
 
       {(isLoading || isSaving || error || notice) && (
         <div className={`ff-state-banner ${error ? 'error' : ''}`}>
@@ -395,8 +413,14 @@ export function ArchitectureDesignerPage({ project }: ArchitectureDesignerPagePr
               {nodes.length === 0 && !isLoading && (
                 <div className="ff-architecture-empty">
                   <strong>No architecture nodes yet</strong>
-                  <p>Add a frontend, API, service, database, or external system node to start mapping the app.</p>
-                  <button className="ff-button ff-button-primary" type="button" onClick={openCreateDialog}>Add Node</button>
+                  {isReviewer ? (
+                    <p>This project doesn't have an architecture diagram yet.</p>
+                  ) : (
+                    <>
+                      <p>Add a frontend, API, service, database, or external system node to start mapping the app.</p>
+                      <button className="ff-button ff-button-primary" type="button" onClick={openCreateDialog}>Add Node</button>
+                    </>
+                  )}
                 </div>
               )}
 
@@ -407,7 +431,7 @@ export function ArchitectureDesignerPage({ project }: ArchitectureDesignerPagePr
 
                 return (
                   <button
-                    className={`ff-architecture-node ${node.data.nodeType} ${isSelected ? 'selected' : ''} ${isConnectSource ? 'connect-source' : ''}`}
+                    className={`ff-architecture-node ${node.data.nodeType} ${isSelected ? 'selected' : ''} ${isConnectSource ? 'connect-source' : ''} ${isReviewer ? 'read-only' : ''}`}
                     key={node.id}
                     type="button"
                     style={{ left: node.position.x, top: node.position.y }}
@@ -447,10 +471,12 @@ export function ArchitectureDesignerPage({ project }: ArchitectureDesignerPagePr
                 </span>
                 <h3>{selectedNode.data.title}</h3>
                 <p>{selectedNode.data.description || 'No description yet.'}</p>
-                <div className="ff-architecture-detail-actions">
-                  <button type="button" onClick={() => openEditDialog(selectedNode)}>Edit</button>
-                  <button type="button" onClick={() => void handleDeleteNode(selectedNode.id)}>Delete</button>
-                </div>
+                {!isReviewer && (
+                  <div className="ff-architecture-detail-actions">
+                    <button type="button" onClick={() => openEditDialog(selectedNode)}>Edit</button>
+                    <button type="button" onClick={() => void handleDeleteNode(selectedNode.id)}>Delete</button>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="ff-empty-state">Select a node to inspect, edit, delete, or connect it.</div>
@@ -467,7 +493,9 @@ export function ArchitectureDesignerPage({ project }: ArchitectureDesignerPagePr
                 <article key={edge.id}>
                   <strong>{edge.label || 'Dependency'}</strong>
                   <p>{nodeMap.get(edge.source)?.data.title || edge.source} to {nodeMap.get(edge.target)?.data.title || edge.target}</p>
-                  <button type="button" onClick={() => void handleDeleteEdge(edge.id)}>Remove</button>
+                  {!isReviewer && (
+                    <button type="button" onClick={() => void handleDeleteEdge(edge.id)}>Remove</button>
+                  )}
                 </article>
               ))}
             </div>

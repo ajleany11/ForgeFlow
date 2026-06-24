@@ -52,6 +52,7 @@ INSTALLED_APPS = [
     'api_designer',
     'workflows',
     'generator',
+    'comments',
     "corsheaders",
 ]
 

@@ -41,6 +41,8 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from projects.permissions import assert_project_write_access
+
 from .models import (
     FieldDefinition,
     ModelDefinition,
@@ -79,6 +81,11 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
     PATCH  /api/models-routing/models/{id}/
     DELETE /api/models-routing/models/{id}/
 
+    Filters on GET /models/
+    -----------------------
+    ?project=<id> — narrow to one project's models. Without this, the list
+                    includes every model in every project the user can access.
+
     Uses lookup_field = 'id' (matches the URL kwarg 'id' in nested actions).
 
     Nested field endpoints
@@ -116,11 +123,21 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
     lookup_field = 'id'
 
     def get_queryset(self):
-        """Return models belonging to the user's accessible projects."""
+        """
+        Return models belonging to the user's accessible projects.
+
+        ?project=<id> narrows to a single project — without this, every
+        project a user belongs to shows the exact same full model list,
+        since the access-control filter alone matches across all of them.
+        """
         user = self.request.user
-        return ModelDefinition.objects.filter(
+        qs = ModelDefinition.objects.filter(
             db_models.Q(project__created_by=user) | db_models.Q(project__members__user=user)
         ).distinct()
+        project_id = self.request.query_params.get('project')
+        if project_id:
+            qs = qs.filter(project_id=project_id)
+        return qs
 
     def perform_create(self, serializer):
         """Validate project access before creating a new model definition."""
@@ -133,7 +150,18 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
             )
             if not has_access:
                 raise PermissionDenied('You do not have access to this project.')
+            assert_project_write_access(project, user)
         serializer.save()
+
+    def perform_update(self, serializer):
+        """Reviewers may not edit model definitions."""
+        assert_project_write_access(serializer.instance.project, self.request.user)
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        """Reviewers may not delete model definitions."""
+        assert_project_write_access(instance.project, self.request.user)
+        instance.delete()
 
     # ==================== NESTED FIELD ENDPOINTS ====================
 
@@ -149,6 +177,7 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
                 model.fields.select_related('model').order_by('order', 'name'), many=True
             )
             return Response(serializer.data)
+        assert_project_write_access(model.project, request.user)
         serializer = FieldDefinitionSerializer(
             data=request.data,
             context={**self.get_serializer_context(), 'model': model},
@@ -165,6 +194,7 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
         field = get_object_or_404(FieldDefinition.objects.select_related('model'), model=model, id=field_id)
         if request.method == 'GET':
             return Response(FieldDefinitionSerializer(field).data)
+        assert_project_write_access(model.project, request.user)
         if request.method == 'DELETE':
             field.delete()
             return Response({'message': 'Field deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
@@ -189,6 +219,7 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
         Returns the full ordered field list on success.
         """
         model = self.get_object()
+        assert_project_write_access(model.project, request.user)
         field_ids = request.data.get('order', [])
 
         if not isinstance(field_ids, list) or not field_ids:
@@ -228,6 +259,7 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
                 model.outgoing_relationships.select_related('to_model').all(), many=True
             )
             return Response(serializer.data)
+        assert_project_write_access(model.project, request.user)
         data = request.data.copy()
         data['from_model'] = model.id
         serializer = RelationshipDefinitionSerializer(data=data)
@@ -243,6 +275,7 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
         rel = get_object_or_404(RelationshipDefinition, from_model=model, id=rel_id)
         if request.method == 'GET':
             return Response(RelationshipDefinitionSerializer(rel).data)
+        assert_project_write_access(model.project, request.user)
         if request.method == 'DELETE':
             rel.delete()
             return Response({'message': 'Relationship deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
@@ -270,6 +303,7 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
                 model.routes.select_related('project').all(), many=True
             )
             return Response(serializer.data)
+        assert_project_write_access(model.project, request.user)
         data = request.data.copy()
         data['model'] = model.id
         serializer = RouteDefinitionSerializer(data=data)
@@ -285,6 +319,7 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
         route = get_object_or_404(RouteDefinition, model=model, id=route_id)
         if request.method == 'GET':
             return Response(RouteDefinitionSerializer(route).data)
+        assert_project_write_access(model.project, request.user)
         if request.method == 'DELETE':
             route.delete()
             return Response({'message': 'Route deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
@@ -358,6 +393,7 @@ class FieldDefinitionViewSet(viewsets.ModelViewSet):
         model_id = self.kwargs.get('model_id')
         if model_id:
             model = self._get_scoped_model(model_id)
+            assert_project_write_access(model.project, self.request.user)
             serializer.save(model=model)
         else:
             serializer.save()
@@ -367,7 +403,12 @@ class FieldDefinitionViewSet(viewsets.ModelViewSet):
         model_id = self.kwargs.get('model_id')
         if model_id:
             self._get_scoped_model(model_id)
+        assert_project_write_access(serializer.instance.model.project, self.request.user)
         serializer.save()
+
+    def perform_destroy(self, instance):
+        assert_project_write_access(instance.model.project, self.request.user)
+        instance.delete()
 
 
 class RelationshipDefinitionViewSet(viewsets.ModelViewSet):
@@ -391,6 +432,7 @@ class RelationshipDefinitionViewSet(viewsets.ModelViewSet):
 
     Filters on GET /relationships/
     -------------------------------
+    ?project=<id>              — narrow to one project's relationships
     ?from_model=<id>          — filter by source model ID
     ?to_model=<id>            — filter by target model ID
     ?relationship_type=<str>  — filter by type code (fk, oto, mtm)
@@ -415,17 +457,26 @@ class RelationshipDefinitionViewSet(viewsets.ModelViewSet):
         )
 
     def get_queryset(self):
-        """Return relationships where from_model is in the user's accessible projects."""
+        """
+        Return relationships where from_model is in the user's accessible projects.
+
+        ?project=<id> narrows to one project's relationships — same gap as
+        ModelDefinitionViewSet: without it, every project shows every
+        relationship the user can access anywhere.
+        """
         user = self.request.user
         qs = RelationshipDefinition.objects.filter(
             db_models.Q(from_model__project__created_by=user) |
             db_models.Q(from_model__project__members__user=user)
         ).select_related('from_model', 'to_model').distinct()
 
+        project_id = self.request.query_params.get('project')
         from_model_id = self.request.query_params.get('from_model')
         to_model_id = self.request.query_params.get('to_model')
         rel_type = self.request.query_params.get('relationship_type')
 
+        if project_id:
+            qs = qs.filter(from_model__project_id=project_id)
         if from_model_id:
             qs = qs.filter(from_model_id=from_model_id)
         if to_model_id:
@@ -449,13 +500,18 @@ class RelationshipDefinitionViewSet(viewsets.ModelViewSet):
             raise PermissionDenied('You do not have access to the to_model.')
 
     def perform_create(self, serializer):
-        self._validate_model_access(
-            serializer.validated_data.get('from_model'),
-            serializer.validated_data.get('to_model'),
-        )
+        from_model = serializer.validated_data.get('from_model')
+        self._validate_model_access(from_model, serializer.validated_data.get('to_model'))
+        if from_model:
+            assert_project_write_access(from_model.project, self.request.user)
         serializer.save()
 
+    def perform_destroy(self, instance):
+        assert_project_write_access(instance.from_model.project, self.request.user)
+        instance.delete()
+
     def perform_update(self, serializer):
+        assert_project_write_access(serializer.instance.from_model.project, self.request.user)
         self._validate_model_access(
             serializer.validated_data.get('from_model'),
             serializer.validated_data.get('to_model'),
@@ -549,12 +605,18 @@ class RouteDefinitionViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         """Inject the resolved project and save; save() triggers endpoint sync."""
         project = self._resolve_project(serializer.validated_data.get('model'))
+        assert_project_write_access(project, self.request.user)
         serializer.save(project=project)
 
     def perform_update(self, serializer):
         """Re-validate project access on update; save() triggers endpoint sync."""
+        assert_project_write_access(serializer.instance.project, self.request.user)
         project = self._resolve_project(serializer.validated_data.get('model'))
         serializer.save(project=project)
+
+    def perform_destroy(self, instance):
+        assert_project_write_access(instance.project, self.request.user)
+        instance.delete()
 
     @action(detail=True, methods=['get'], url_path='endpoint-status')
     def endpoint_status(self, request, pk=None):
@@ -644,6 +706,7 @@ class RouteDefinitionViewSet(viewsets.ModelViewSet):
         from api_designer.serializers import ApiEndpointSerializer
 
         route = self.get_object()
+        assert_project_write_access(route.project, request.user)
         before_ids = set(ApiEndpoint.objects.filter(route_definition=route).values_list('id', flat=True))
 
         route.sync_api_endpoints()

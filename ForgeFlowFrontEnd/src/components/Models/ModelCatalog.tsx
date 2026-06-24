@@ -15,6 +15,7 @@ type ModelCatalogProps = {
   isLoading: boolean;
   error: string | null;
   onRetry: () => void | Promise<void>;
+  isReviewer?: boolean;
 };
 
 const sortModels = (models: ModelDefinition[]) => [...models].sort((left, right) => {
@@ -51,6 +52,7 @@ export function ModelCatalog({
   isLoading,
   error,
   onRetry,
+  isReviewer = false,
 }: ModelCatalogProps) {
   const sortedModels = sortModels(models);
   const [selectedModel, setSelectedModel] = useState<ModelDefinition | null>(null);
@@ -85,12 +87,14 @@ export function ModelCatalog({
   };
 
   const openCreateModelDialog = () => {
+    if (isReviewer) return;
     resetCreateModelForm();
     setModelDialogMode('create');
     setIsCreateModelOpen(true);
   };
 
   const openEditModelDialog = (model: ModelDefinition) => {
+    if (isReviewer) return;
     setModelDialogMode('edit');
     setEditingModel(model);
     setModelName(model.name);
@@ -108,6 +112,7 @@ export function ModelCatalog({
   };
 
   const openDeleteModelDialog = (model: ModelDefinition) => {
+    if (isReviewer) return;
     setDeletingModel(model);
     setDeleteModelError(null);
   };
@@ -219,7 +224,7 @@ export function ModelCatalog({
           <span className="ff-model-total">{models.length} models</span>
           <button
             className="ff-button ff-button-primary"
-            disabled={!hasProjectId || isLoading}
+            disabled={!hasProjectId || isLoading || isReviewer}
             type="button"
             onClick={openCreateModelDialog}
           >
@@ -265,7 +270,7 @@ export function ModelCatalog({
           </div>
           <button
             className="ff-button ff-button-primary"
-            disabled={!hasProjectId}
+            disabled={!hasProjectId || isReviewer}
             type="button"
             onClick={openCreateModelDialog}
           >
@@ -287,6 +292,7 @@ export function ModelCatalog({
               }}
               onEditModel={openEditModelDialog}
               onDeleteModel={openDeleteModelDialog}
+              isReviewer={isReviewer}
             />
           ))}
         </div>

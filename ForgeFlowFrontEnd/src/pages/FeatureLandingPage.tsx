@@ -12,6 +12,8 @@ type FeatureLandingPageProps = {
   isLoading: boolean;
   error: string | null;
   onRetry: () => void;
+  onMembersChanged?: () => void;
+  isReviewer?: boolean;
 };
 
 type PageCopy = {
@@ -120,6 +122,8 @@ export const FeatureLandingPage: React.FC<FeatureLandingPageProps> = ({
   isLoading,
   error,
   onRetry,
+  onMembersChanged,
+  isReviewer,
 }) => {
   const copy = pageCopy[page] || fallbackCopy;
   const models = data?.models || [];
@@ -142,6 +146,7 @@ export const FeatureLandingPage: React.FC<FeatureLandingPageProps> = ({
         isLoading={isLoading}
         error={error}
         onRetry={onRetry}
+        isReviewer={isReviewer}
       />
     );
   }
@@ -277,6 +282,7 @@ export const FeatureLandingPage: React.FC<FeatureLandingPageProps> = ({
         isLoading={isLoading}
         error={error}
         onRetry={onRetry}
+        onMembersChanged={onMembersChanged}
       />
     );
   }

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
-import type { Activity, SprintSummary } from '../../api/dashboardApi';
+import type { Activity, ProjectInvitation, SprintSummary } from '../../api/dashboardApi';
 
 interface AppShellProps {
     children: React.ReactNode;
@@ -12,8 +12,10 @@ interface AppShellProps {
     userInitials: string;
     notificationCount: number;
     notifications: Activity[];
+    pendingInvitations: ProjectInvitation[];
     searchValue: string;
     sprint: SprintSummary;
+    onRespondInvitation: (invitationId: number, responseAction: 'accept' | 'decline') => void;
     onSearchChange: (value: string) => void;
     onNavigate: (page: string) => void;
 }
@@ -27,8 +29,10 @@ export const AppShell: React.FC<AppShellProps> = ({
     userInitials,
     notificationCount,
     notifications,
+    pendingInvitations,
     searchValue,
     sprint,
+    onRespondInvitation,
     onSearchChange,
     onNavigate,
 }) => {
@@ -44,7 +48,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                         userInitials={userInitials}
                         notificationCount={notificationCount}
                         notifications={notifications}
+                        pendingInvitations={pendingInvitations}
                         searchValue={searchValue}
+                        onRespondInvitation={onRespondInvitation}
                         onSearchChange={onSearchChange}
                     />
                     <main className="ff-main-content">

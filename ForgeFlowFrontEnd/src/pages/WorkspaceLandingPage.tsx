@@ -1,5 +1,8 @@
+import { useState } from 'react';
 import type { Activity, DashboardData, KanbanCard, ProjectSummary, TeamMember, TimelineRow } from '../api/dashboardApi';
 import type { FeaturePageData, ModelDefinition, RouteDefinition } from '../api/featurePagesApi';
+import { InviteTeamMemberModal } from '../components/Team/InviteTeamMemberModal';
+import { ManageRolesModal } from '../components/Team/ManageRolesModal';
 
 type WorkspaceLandingPageProps = {
   page: string;
@@ -9,6 +12,7 @@ type WorkspaceLandingPageProps = {
   isLoading: boolean;
   error: string | null;
   onRetry: () => void;
+  onMembersChanged?: () => void;
 };
 
 type Metric = {
@@ -578,12 +582,20 @@ export function WorkspaceLandingPage({
   isLoading,
   error,
   onRetry,
+  onMembersChanged,
 }: WorkspaceLandingPageProps) {
+  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const [isManageRolesOpen, setIsManageRolesOpen] = useState(false);
   const config = pageConfigs[page];
   const projectName = dashboardData.project.name || project?.name || 'Current project';
   const status = data?.metadata.status || 'ready';
   const description = data?.metadata.description || config.summary;
   const metrics = getMetrics(page, data, dashboardData);
+  const projectId = dashboardData.project.id || project?.id;
+  const isTeamPage = page === 'Team';
+  const isOwner = dashboardData.teamMembers.some(
+    (member) => member.user_id === dashboardData.user.id && member.role === 'owner'
+  );
 
   return (
     <div className="ff-workspace-page">
@@ -602,10 +614,43 @@ export function WorkspaceLandingPage({
           <p>{description}</p>
         </div>
         <div className="ff-feature-actions">
-          <button className="ff-button ff-button-primary" type="button">{config.primaryAction}</button>
-          <button className="ff-button ff-button-secondary" type="button">{config.secondaryAction}</button>
+          <button
+            className="ff-button ff-button-primary"
+            type="button"
+            disabled={isTeamPage && !projectId}
+            onClick={isTeamPage ? () => setIsInviteModalOpen(true) : undefined}
+          >
+            {config.primaryAction}
+          </button>
+          <button
+            className="ff-button ff-button-secondary"
+            type="button"
+            disabled={isTeamPage && (!projectId || !isOwner)}
+            title={isTeamPage && !isOwner ? 'Only project owners can manage team roles' : undefined}
+            onClick={isTeamPage ? () => setIsManageRolesOpen(true) : undefined}
+          >
+            {config.secondaryAction}
+          </button>
         </div>
       </section>
+
+      {isInviteModalOpen && projectId && (
+        <InviteTeamMemberModal
+          projectId={projectId}
+          onClose={() => setIsInviteModalOpen(false)}
+          onInvited={() => onMembersChanged?.()}
+        />
+      )}
+
+      {isManageRolesOpen && projectId && isOwner && (
+        <ManageRolesModal
+          projectId={projectId}
+          members={dashboardData.teamMembers}
+          currentUserId={dashboardData.user.id}
+          onClose={() => setIsManageRolesOpen(false)}
+          onChanged={() => onMembersChanged?.()}
+        />
+      )}
 
       <div className="ff-workspace-strip">
         <div>

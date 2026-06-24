@@ -48,6 +48,8 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from projects.permissions import assert_project_write_access
+
 from .models import Workflow, WorkflowEdge, WorkflowNode
 from .serializers import (
     WorkflowBulkSerializer,
@@ -363,24 +365,34 @@ class WorkflowViewSet(viewsets.ModelViewSet):
             qs = qs.filter(status=status_param)
         return qs
 
-    def _assert_project_access(self, project, user):
-        """Raise 403 if the user is not a member or creator of the project."""
+    def _assert_project_access(self, project, user, require_write=False):
+        """
+        Raise 403 if the user is not a member or creator of the project, or
+        — when require_write=True — if they are a 'reviewer' on it.
+        """
         if project is None:
             return
         if not (project.created_by == user or project.members.filter(user=user).exists()):
             raise PermissionDenied('You do not have access to this project.')
+        if require_write:
+            assert_project_write_access(project, user)
 
     def perform_create(self, serializer):
         """Validate project access before creating the workflow."""
         project = serializer.validated_data.get('project')
-        self._assert_project_access(project, self.request.user)
+        self._assert_project_access(project, self.request.user, require_write=True)
         serializer.save()
 
     def perform_update(self, serializer):
         """Validate project access before updating (supports changing the project FK)."""
         project = serializer.validated_data.get('project', serializer.instance.project)
-        self._assert_project_access(project, self.request.user)
+        self._assert_project_access(project, self.request.user, require_write=True)
         serializer.save()
+
+    def perform_destroy(self, instance):
+        """Reviewers may not delete a workflow."""
+        assert_project_write_access(instance.project, self.request.user)
+        instance.delete()
 
     # ==================== NESTED NODES ====================
 
@@ -413,6 +425,7 @@ class WorkflowViewSet(viewsets.ModelViewSet):
                 qs = qs.filter(node_type=node_type)
             return Response(WorkflowNodeSerializer(qs, many=True).data)
 
+        assert_project_write_access(workflow.project, request.user)
         serializer = WorkflowNodeSerializer(
             data=request.data,
             context={'request': request, 'workflow': workflow},
@@ -446,6 +459,7 @@ class WorkflowViewSet(viewsets.ModelViewSet):
         if request.method == 'GET':
             return Response(WorkflowNodeSerializer(node).data)
 
+        assert_project_write_access(workflow.project, request.user)
         if request.method == 'DELETE':
             node.delete()
             return Response(status=status.HTTP_204_NO_CONTENT)
@@ -491,6 +505,7 @@ class WorkflowViewSet(viewsets.ModelViewSet):
                 ).data
             )
 
+        assert_project_write_access(workflow.project, request.user)
         serializer = WorkflowEdgeSerializer(
             data=request.data,
             context={'workflow': workflow, 'request': request},
@@ -533,6 +548,7 @@ class WorkflowViewSet(viewsets.ModelViewSet):
                 ).data
             )
 
+        assert_project_write_access(workflow.project, request.user)
         if request.method == 'DELETE':
             edge.delete()
             return Response(status=status.HTTP_204_NO_CONTENT)
@@ -572,6 +588,7 @@ class WorkflowViewSet(viewsets.ModelViewSet):
         Returns: full WorkflowSerializer response (includes nested nodes + edges).
         """
         workflow = self.get_object()
+        assert_project_write_access(workflow.project, request.user)
         serializer = WorkflowBulkSerializer(
             workflow,
             data=request.data,
@@ -757,7 +774,7 @@ class WorkflowNodeViewSet(viewsets.ModelViewSet):
             qs = qs.filter(node_type=node_type)
         return qs
 
-    def _resolve_and_check_workflow(self, workflow_id):
+    def _resolve_and_check_workflow(self, workflow_id, require_write=False):
         """Look up the workflow by PK and check the user has project access."""
         user = self.request.user
         try:
@@ -769,6 +786,8 @@ class WorkflowNodeViewSet(viewsets.ModelViewSet):
             workflow.project.members.filter(user=user).exists()
         ):
             raise PermissionDenied('You do not have access to this workflow.')
+        if require_write:
+            assert_project_write_access(workflow.project, user)
         return workflow
 
     def get_serializer_context(self):
@@ -793,13 +812,18 @@ class WorkflowNodeViewSet(viewsets.ModelViewSet):
             workflow_id = int(raw_id)
         except (TypeError, ValueError):
             raise ValidationError({'workflow': 'Must be a valid integer workflow ID.'})
-        workflow = self._resolve_and_check_workflow(workflow_id)
+        workflow = self._resolve_and_check_workflow(workflow_id, require_write=True)
         self._current_workflow = workflow
         serializer.save(workflow=workflow)
 
     def perform_update(self, serializer):
-        """workflow is read-only — no re-validation needed on update."""
+        """workflow is read-only on update, but reviewers still can't write."""
+        assert_project_write_access(serializer.instance.workflow.project, self.request.user)
         serializer.save()
+
+    def perform_destroy(self, instance):
+        assert_project_write_access(instance.workflow.project, self.request.user)
+        instance.delete()
 
 
 # ==================== FLAT EDGE VIEWSET ====================
@@ -854,13 +878,19 @@ class WorkflowEdgeViewSet(viewsets.ModelViewSet):
         """
         source_node = serializer.validated_data.get('source_node')
         if source_node:
+            assert_project_write_access(source_node.workflow.project, self.request.user)
             serializer.save(workflow=source_node.workflow)
         else:
             serializer.save()
 
     def perform_update(self, serializer):
-        """workflow is read-only — no re-validation needed on update."""
+        """workflow is read-only on update, but reviewers still can't write."""
+        assert_project_write_access(serializer.instance.workflow.project, self.request.user)
         serializer.save()
+
+    def perform_destroy(self, instance):
+        assert_project_write_access(instance.workflow.project, self.request.user)
+        instance.delete()
 
 
 # ==================== UTILITY VIEWS ====================

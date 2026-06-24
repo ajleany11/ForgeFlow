@@ -27,6 +27,8 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from projects.permissions import assert_project_write_access
+
 from .models import ComponentBinding, Page, PageComponent
 from .serializers import (
     ComponentBindingSerializer,
@@ -155,6 +157,7 @@ class PageViewSet(viewsets.ModelViewSet):
             user = self.request.user
             if project.created_by != user and not project.members.filter(user=user).exists():
                 raise PermissionDenied('You do not have access to this project.')
+            assert_project_write_access(project, user)
         serializer.save()
 
     def perform_update(self, serializer):
@@ -164,7 +167,13 @@ class PageViewSet(viewsets.ModelViewSet):
             user = self.request.user
             if project.created_by != user and not project.members.filter(user=user).exists():
                 raise PermissionDenied('You do not have access to this project.')
+            assert_project_write_access(project, user)
         serializer.save()
+
+    def perform_destroy(self, instance):
+        """Reviewers may not delete pages."""
+        assert_project_write_access(instance.project, self.request.user)
+        instance.delete()
 
     # ==================== NESTED COMPONENT ENDPOINTS ====================
 
@@ -188,6 +197,7 @@ class PageViewSet(viewsets.ModelViewSet):
                 qs = qs.filter(parent=None)
             serializer = PageComponentSummarySerializer(qs.order_by('order'), many=True)
             return Response(serializer.data)
+        assert_project_write_access(page.project, request.user)
         # Inject the page PK so the required 'page' field validates correctly.
         data = request.data.copy()
         data['page'] = page.id
@@ -213,6 +223,7 @@ class PageViewSet(viewsets.ModelViewSet):
         )
         if request.method == 'GET':
             return Response(PageComponentSerializer(component).data)
+        assert_project_write_access(page.project, request.user)
         if request.method == 'DELETE':
             component.delete()
             return Response({'message': 'Component deleted.'}, status=status.HTTP_204_NO_CONTENT)
@@ -239,6 +250,7 @@ class PageViewSet(viewsets.ModelViewSet):
         does not leave the page in an inconsistent state.
         """
         page = self.get_object()
+        assert_project_write_access(page.project, request.user)
         component_ids = request.data.get('order', [])
         if not isinstance(component_ids, list) or not component_ids:
             return Response(
@@ -332,6 +344,7 @@ class PageComponentViewSet(viewsets.ModelViewSet):
         page = serializer.validated_data.get('page')
         if page:
             _check_page_access(page, self.request.user)
+            assert_project_write_access(page.project, self.request.user)
         serializer.save()
 
     def perform_update(self, serializer):
@@ -339,7 +352,13 @@ class PageComponentViewSet(viewsets.ModelViewSet):
         page = serializer.validated_data.get('page', serializer.instance.page)
         if page:
             _check_page_access(page, self.request.user)
+            assert_project_write_access(page.project, self.request.user)
         serializer.save()
+
+    def perform_destroy(self, instance):
+        """Reviewers may not delete components."""
+        assert_project_write_access(instance.page.project, self.request.user)
+        instance.delete()
 
     # ==================== NESTED BINDING ENDPOINTS ====================
 
@@ -357,6 +376,7 @@ class PageComponentViewSet(viewsets.ModelViewSet):
             if binding_type:
                 qs = qs.filter(binding_type=binding_type)
             return Response(ComponentBindingSerializer(qs, many=True).data)
+        assert_project_write_access(component.page.project, request.user)
         data = request.data.copy()
         data['component'] = component.id
         serializer = ComponentBindingSerializer(data=data)
@@ -381,6 +401,7 @@ class PageComponentViewSet(viewsets.ModelViewSet):
         )
         if request.method == 'GET':
             return Response(ComponentBindingSerializer(binding).data)
+        assert_project_write_access(component.page.project, request.user)
         if request.method == 'DELETE':
             binding.delete()
             return Response({'message': 'Binding deleted.'}, status=status.HTTP_204_NO_CONTENT)
@@ -445,6 +466,7 @@ class ComponentBindingViewSet(viewsets.ModelViewSet):
         component = serializer.validated_data.get('component')
         if component:
             _check_component_access(component, self.request.user)
+            assert_project_write_access(component.page.project, self.request.user)
         serializer.save()
 
     def perform_update(self, serializer):
@@ -452,7 +474,13 @@ class ComponentBindingViewSet(viewsets.ModelViewSet):
         component = serializer.validated_data.get('component', serializer.instance.component)
         if component:
             _check_component_access(component, self.request.user)
+            assert_project_write_access(component.page.project, self.request.user)
         serializer.save()
+
+    def perform_destroy(self, instance):
+        """Reviewers may not delete bindings."""
+        assert_project_write_access(instance.component.page.project, self.request.user)
+        instance.delete()
 
 
 # ==================== OVERVIEW ====================
