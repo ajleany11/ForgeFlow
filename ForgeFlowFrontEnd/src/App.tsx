@@ -7,6 +7,10 @@ import { ApiDesignerPage } from './pages/ApiDesignerPage';
 import { Dashboard } from './pages/Dashboard';
 import { DatabaseExplorerPage } from './pages/DatabaseExplorerPage';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
+import { KanbanBoardPage } from './pages/KanbanBoardPage';
+import { MilestonesPage } from './pages/MilestonesPage';
+import { SprintsPage } from './pages/SprintsPage';
+import { TimelinePage } from './pages/TimelinePage';
 import { UIBuilderPage } from './pages/UIBuilderPage';
 import { WorkflowDesignerPage } from './pages/WorkflowDesignerPage';
 import api from './api/api';
@@ -32,11 +36,7 @@ const selectedProjectStorageKey = 'forgeflow:selectedProjectSlug';
 const featurePages = new Set([
   'Architecture',
   'Models & Routing',
-  'UI Builder',
-  'Tasks',
-  'Kanban Board',
-  'Timeline',
-  'Milestones',
+  'Workflows',
   'Discussions',
   'Team',
   'Code Generation',
@@ -146,8 +146,9 @@ const App: React.FC = () => {
     setActivePage(fallbackDashboardData.navigation.activePage);
   }, []);
 
-  const loadDashboardData = useCallback(async () => {
+  const loadDashboardData = useCallback(async (options?: { navigate?: boolean }) => {
     if (!token) return;
+    const shouldNavigate = options?.navigate ?? false;
 
     setIsDashboardLoading(true);
     setDashboardError(null);
@@ -162,7 +163,9 @@ const App: React.FC = () => {
       if (nextProject?.slug) {
         localStorage.setItem(selectedProjectStorageKey, nextProject.slug);
       }
-      setActivePage(nextData.navigation.activePage || 'Dashboard');
+      if (shouldNavigate) {
+        setActivePage(nextData.navigation.activePage || 'Dashboard');
+      }
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 401 && refreshToken) {
         try {
@@ -180,7 +183,9 @@ const App: React.FC = () => {
           if (nextProject?.slug) {
             localStorage.setItem(selectedProjectStorageKey, nextProject.slug);
           }
-          setActivePage(nextData.navigation.activePage || 'Dashboard');
+          if (shouldNavigate) {
+            setActivePage(nextData.navigation.activePage || 'Dashboard');
+          }
           return;
         } catch (refreshError) {
           console.error('Unable to refresh authentication token:', refreshError);
@@ -200,7 +205,9 @@ const App: React.FC = () => {
 
       console.error('Unable to load live dashboard data:', error);
       setDashboardData(fallbackDashboardData);
-      setActivePage(fallbackDashboardData.navigation.activePage);
+      if (shouldNavigate) {
+        setActivePage(fallbackDashboardData.navigation.activePage);
+      }
       setDashboardError(`Unable to load live dashboard data (${detail}). Showing development fallback data.`);
     } finally {
       setIsDashboardLoading(false);
@@ -231,7 +238,7 @@ const App: React.FC = () => {
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
-      void loadDashboardData();
+      void loadDashboardData({ navigate: true });
       void loadInvitations();
     }, 0);
 
@@ -370,20 +377,20 @@ const App: React.FC = () => {
         <ArchitectureDesignerPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Database Explorer' ? (
         <DatabaseExplorerPage project={currentProject} />
-      ) : activePage === 'UI Builder' ? (
-        <UIBuilderPage
-          project={currentProject}
-          data={featurePageData}
-          dashboardData={dashboardData}
-          isLoading={isFeaturePageLoading}
-          error={featurePageError}
-          onRetry={() => loadFeaturePageData(activePage)}
-          isReviewer={isReviewer}
-        />
       ) : activePage === 'API Designer' ? (
         <ApiDesignerPage project={currentProject} />
       ) : activePage === 'Workflows' ? (
         <WorkflowDesignerPage project={currentProject} isReviewer={isReviewer} />
+      ) : activePage === 'Tasks' ? (
+        <KanbanBoardPage project={currentProject} isReviewer={isReviewer} />
+      ) : activePage === 'Sprints' ? (
+        <SprintsPage project={currentProject} isReviewer={isReviewer} />
+      ) : activePage === 'UI Builder' ? (
+        <UIBuilderPage project={currentProject} isReviewer={isReviewer} />
+      ) : activePage === 'Milestones' ? (
+        <MilestonesPage project={currentProject} isReviewer={isReviewer} />
+      ) : activePage === 'Timeline' ? (
+        <TimelinePage project={currentProject} isReviewer={isReviewer} />
       ) : featurePages.has(activePage) ? (
         <FeatureLandingPage
           page={activePage}

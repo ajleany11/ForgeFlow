@@ -270,6 +270,11 @@ export async function removeProjectMember(projectId: number, memberId: number) {
   await api.delete(`/projects/${projectId}/members/${memberId}/`);
 }
 
+export async function getProjectMembers(projectId: number): Promise<TeamMember[]> {
+  const response = await api.get<TeamMember[]>(`/projects/${projectId}/members/`);
+  return response.data;
+}
+
 export type InvitationStatus = "pending" | "accepted" | "declined";
 
 export type ProjectInvitation = {

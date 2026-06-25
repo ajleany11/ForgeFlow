@@ -1,126 +1,153 @@
+// api/uiBuilderApi.ts
 import api from './api';
 
-export type UIBuilderPage = {
+export type PageStatus = 'draft' | 'published' | 'archived';
+
+export type ComponentType =
+  | 'container'
+  | 'table'
+  | 'form'
+  | 'card'
+  | 'button'
+  | 'input'
+  | 'select'
+  | 'checkbox'
+  | 'radio'
+  | 'image'
+  | 'text'
+  | 'chart'
+  | 'tabs';
+
+export type PageComponent = {
+  id: number;
+  page: number;
+  component_id: string;
+  component_type: ComponentType;
+  component_type_display: string;
+  label: string;
+  config: Record<string, unknown>;
+  order: number;
+  parent: number | null;
+  children_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type UIPage = {
   id: number;
   project: number | null;
   name: string;
   slug: string;
+  description: string;
+  status: PageStatus;
+  status_display: string;
+  metadata: Record<string, unknown>;
+  component_count: number;
+  components: PageComponent[];
+  created_at: string;
+  updated_at: string;
+};
+
+export type UIPageSummary = Omit<UIPage, 'components' | 'metadata'>;
+
+const basePath = '/ui-builder';
+
+// --- Pages ---
+
+export async function getPages(params?: { project?: number; status?: PageStatus }): Promise<UIPageSummary[]> {
+  const response = await api.get<UIPageSummary[]>(`${basePath}/pages/`, { params });
+  return response.data;
+}
+
+export async function getPage(pageId: number): Promise<UIPage> {
+  const response = await api.get<UIPage>(`${basePath}/pages/${pageId}/`);
+  return response.data;
+}
+
+export type CreatePagePayload = {
+  project?: number | null;
+  name: string;
+  slug: string;
   description?: string;
-  status: string;
-  status_display?: string;
-  metadata?: Record<string, unknown>;
-  component_count?: number;
-  created_at?: string;
-  updated_at?: string;
+  status?: PageStatus;
 };
 
-export type PageComponent = {
-  id: number;
-  page?: number;
+export async function createPage(payload: CreatePagePayload): Promise<UIPage> {
+  const response = await api.post<UIPage>(`${basePath}/pages/`, payload);
+  return response.data;
+}
+
+export type UpdatePagePayload = Partial<CreatePagePayload>;
+
+export async function updatePage(pageId: number, payload: UpdatePagePayload): Promise<UIPage> {
+  const response = await api.patch<UIPage>(`${basePath}/pages/${pageId}/`, payload);
+  return response.data;
+}
+
+export async function deletePage(pageId: number): Promise<void> {
+  await api.delete(`${basePath}/pages/${pageId}/`);
+}
+
+// --- Page components (nested under a page) ---
+
+export type CreateComponentPayload = {
   component_id: string;
-  component_type: string;
-  component_type_display?: string;
-  label?: string;
-  config?: Record<string, unknown>;
-  order?: number;
-  parent?: number | null;
-  children_count?: number;
-  binding_count?: number;
-  bindings?: ComponentBinding[];
-  created_at?: string;
-  updated_at?: string;
-};
-
-export type ComponentBinding = {
-  id: number;
-  component: number;
-  component_type?: string;
-  component_label?: string;
-  page_id?: number;
-  page_name?: string;
-  binding_type: 'field' | 'action' | 'state' | 'route' | 'context';
-  binding_type_display?: string;
-  source: string;
-  property_name: string;
-  settings: Record<string, unknown>;
-  created_at?: string;
-  updated_at?: string;
-};
-
-export type ComponentBindingPayload = {
-  binding_type: ComponentBinding['binding_type'];
-  source: string;
-  property_name: string;
-  settings: Record<string, unknown>;
-};
-
-export type CreatePageComponentPayload = {
-  component_id: string;
-  component_type: string;
+  component_type: ComponentType;
   label?: string;
   config?: Record<string, unknown>;
   order?: number;
   parent?: number | null;
 };
-
-const pagesPath = '/ui-builder/pages/';
-const pageComponentsPath = (pageId: number | string) => `${pagesPath}${pageId}/components/`;
-const componentPath = (componentId: number | string) => `/ui-builder/components/${componentId}/`;
-const componentBindingsPath = (componentId: number | string) => `${componentPath(componentId)}bindings/`;
-const componentBindingPath = (componentId: number | string, bindingId: number | string) => (
-  `${componentBindingsPath(componentId)}${bindingId}/`
-);
-
-export async function getUIBuilderPages(projectId: number | string): Promise<UIBuilderPage[]> {
-  const response = await api.get<UIBuilderPage[]>(pagesPath, {
-    params: { project: projectId },
-  });
-  return response.data;
-}
-
-export async function getPageComponents(pageId: number | string): Promise<PageComponent[]> {
-  const response = await api.get<PageComponent[]>(pageComponentsPath(pageId));
-  return response.data;
-}
-
-export async function getPageComponent(componentId: number | string): Promise<PageComponent> {
-  const response = await api.get<PageComponent>(componentPath(componentId));
-  return response.data;
-}
 
 export async function createPageComponent(
-  pageId: number | string,
-  payload: CreatePageComponentPayload,
+  pageId: number,
+  payload: CreateComponentPayload
 ): Promise<PageComponent> {
-  const response = await api.post<PageComponent>(pageComponentsPath(pageId), payload);
+  const response = await api.post<PageComponent>(`${basePath}/pages/${pageId}/components/`, payload);
   return response.data;
 }
 
-export async function getComponentBindings(componentId: number | string): Promise<ComponentBinding[]> {
-  const response = await api.get<ComponentBinding[]>(componentBindingsPath(componentId));
+export type UpdateComponentPayload = Partial<Omit<CreateComponentPayload, 'component_id'>>;
+
+export async function updatePageComponent(
+  pageId: number,
+  componentPk: number,
+  payload: UpdateComponentPayload
+): Promise<PageComponent> {
+  const response = await api.patch<PageComponent>(
+    `${basePath}/pages/${pageId}/components/${componentPk}/`,
+    payload
+  );
   return response.data;
 }
 
-export async function createComponentBinding(
-  componentId: number | string,
-  payload: ComponentBindingPayload,
-): Promise<ComponentBinding> {
-  const response = await api.post<ComponentBinding>(componentBindingsPath(componentId), payload);
-  return response.data;
+export async function deletePageComponent(pageId: number, componentPk: number): Promise<void> {
+  await api.delete(`${basePath}/pages/${pageId}/components/${componentPk}/`);
 }
 
-export async function updateComponentBinding(
-  componentId: number | string,
-  bindingId: number | string,
-  payload: ComponentBindingPayload,
-): Promise<ComponentBinding> {
-  const response = await api.patch<ComponentBinding>(componentBindingPath(componentId, bindingId), payload);
-  return response.data;
-}
+// --- Utility ---
 
-export async function deleteComponentBinding(
-  componentId: number | string,
-  bindingId: number | string,
-): Promise<void> {
-  await api.delete(componentBindingPath(componentId, bindingId));
+export const COMPONENT_TYPE_LABELS: Record<ComponentType, string> = {
+  container: 'Container',
+  table: 'Table',
+  form: 'Form',
+  card: 'Card',
+  button: 'Button',
+  input: 'Input',
+  select: 'Select',
+  checkbox: 'Checkbox',
+  radio: 'Radio',
+  image: 'Image',
+  text: 'Text',
+  chart: 'Chart',
+  tabs: 'Tabs',
+};
+
+export const COMPONENT_TYPE_OPTIONS: ComponentType[] = [
+  'container', 'card', 'form', 'table', 'text', 'button',
+  'input', 'select', 'checkbox', 'radio', 'image', 'chart', 'tabs',
+];
+
+export function generateComponentId(componentType: ComponentType): string {
+  return `${componentType}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }

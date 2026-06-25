@@ -8,6 +8,7 @@ type FieldRowProps = {
   onRequestDelete: (fieldId: number) => void;
   onCancelDelete: () => void;
   onConfirmDelete: (field: FieldDefinition) => void;
+  isReviewer?: boolean;
 };
 
 export function FieldRow({
@@ -18,6 +19,7 @@ export function FieldRow({
   onRequestDelete,
   onCancelDelete,
   onConfirmDelete,
+  isReviewer = false,
 }: FieldRowProps) {
   return (
     <article className="ff-field-row">
@@ -37,19 +39,21 @@ export function FieldRow({
         {field.default && <span>Default: {field.default}</span>}
       </div>
 
-      {isConfirmingDelete ? (
-        <div className="ff-field-delete-confirm" role="alert">
-          <span>Delete this field?</span>
-          <button type="button" onClick={onCancelDelete} disabled={isDeleting}>Cancel</button>
-          <button type="button" onClick={() => onConfirmDelete(field)} disabled={isDeleting}>
-            {isDeleting ? 'Deleting...' : 'Confirm'}
-          </button>
-        </div>
-      ) : (
-        <div className="ff-field-row-actions">
-          <button type="button" onClick={() => onEdit(field)}>Edit</button>
-          <button type="button" onClick={() => onRequestDelete(field.id)}>Delete</button>
-        </div>
+      {!isReviewer && (
+        isConfirmingDelete ? (
+          <div className="ff-field-delete-confirm" role="alert">
+            <span>Delete this field?</span>
+            <button type="button" onClick={onCancelDelete} disabled={isDeleting}>Cancel</button>
+            <button type="button" onClick={() => onConfirmDelete(field)} disabled={isDeleting}>
+              {isDeleting ? 'Deleting...' : 'Confirm'}
+            </button>
+          </div>
+        ) : (
+          <div className="ff-field-row-actions">
+            <button type="button" onClick={() => onEdit(field)}>Edit</button>
+            <button type="button" onClick={() => onRequestDelete(field.id)}>Delete</button>
+          </div>
+        )
       )}
     </article>
   );

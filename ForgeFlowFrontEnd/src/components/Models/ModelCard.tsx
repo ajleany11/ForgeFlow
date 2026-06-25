@@ -89,12 +89,16 @@ export function ModelCard({ model, isSelected, onManageFields, onEditModel, onDe
           >
             {isReviewer ? 'Fields locked' : 'Manage fields'}
           </button>
-          <button className="ff-button ff-model-manage-button" disabled={isReviewer} type="button" onClick={() => onEditModel(model)}>
-            Edit
-          </button>
-          <button className="ff-button ff-model-manage-button ff-model-delete-button" disabled={isReviewer} type="button" onClick={() => onDeleteModel(model)}>
-            Delete
-          </button>
+          {!isReviewer && (
+            <>
+              <button className="ff-button ff-model-manage-button" type="button" onClick={() => onEditModel(model)}>
+                Edit
+              </button>
+              <button className="ff-button ff-model-manage-button ff-model-delete-button" type="button" onClick={() => onDeleteModel(model)}>
+                Delete
+              </button>
+            </>
+          )}
         </div>
       </footer>
     </article>

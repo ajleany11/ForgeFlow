@@ -146,6 +146,7 @@ export function ModelCatalog({
 
   const handleCreateModelSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isReviewer) return;
     setCreateModelError(null);
 
     if (!hasProjectId) {
@@ -187,7 +188,7 @@ export function ModelCatalog({
   };
 
   const handleConfirmDeleteModel = async () => {
-    if (!deletingModel) return;
+    if (!deletingModel || isReviewer) return;
 
     setIsDeletingModel(true);
     setDeleteModelError(null);
@@ -222,14 +223,16 @@ export function ModelCatalog({
         </div>
         <div className="ff-model-catalog-actions">
           <span className="ff-model-total">{models.length} models</span>
-          <button
-            className="ff-button ff-button-primary"
-            disabled={!hasProjectId || isLoading || isReviewer}
-            type="button"
-            onClick={openCreateModelDialog}
-          >
-            Add Model
-          </button>
+          {!isReviewer && (
+            <button
+              className="ff-button ff-button-primary"
+              disabled={!hasProjectId || isLoading}
+              type="button"
+              onClick={openCreateModelDialog}
+            >
+              Add Model
+            </button>
+          )}
         </div>
       </div>
 
@@ -266,16 +269,18 @@ export function ModelCatalog({
         <div className="ff-model-catalog-state">
           <div>
             <strong>No models yet</strong>
-            <p>Create a model definition to start building the project schema.</p>
+            <p>{isReviewer ? 'No model definitions have been added to this project.' : 'Create a model definition to start building the project schema.'}</p>
           </div>
-          <button
-            className="ff-button ff-button-primary"
-            disabled={!hasProjectId || isReviewer}
-            type="button"
-            onClick={openCreateModelDialog}
-          >
-            Add Model
-          </button>
+          {!isReviewer && (
+            <button
+              className="ff-button ff-button-primary"
+              disabled={!hasProjectId}
+              type="button"
+              onClick={openCreateModelDialog}
+            >
+              Add Model
+            </button>
+          )}
         </div>
       )}
 
@@ -303,6 +308,7 @@ export function ModelCatalog({
           model={selectedModel}
           onClose={closeEditor}
           onModelsChanged={onRetry}
+          isReviewer={isReviewer}
         />
       )}
 
@@ -404,6 +410,7 @@ export function ModelCatalog({
         isLoading={isLoading}
         error={error}
         onRelationshipsChanged={onRetry}
+        isReviewer={isReviewer}
       />
 
       <RoutePanel
@@ -412,6 +419,7 @@ export function ModelCatalog({
         isLoading={isLoading}
         error={error}
         onRoutesChanged={onRetry}
+        isReviewer={isReviewer}
       />
     </section>
   );

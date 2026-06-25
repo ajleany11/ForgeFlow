@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Activity, DashboardData, KanbanCard, ProjectSummary, TeamMember, TimelineRow } from '../api/dashboardApi';
+import type { Activity, DashboardData, KanbanCard, ProjectSummary, TeamMember } from '../api/dashboardApi';
 import type { FeaturePageData, ModelDefinition, RouteDefinition } from '../api/featurePagesApi';
 import { InviteTeamMemberModal } from '../components/Team/InviteTeamMemberModal';
 import { ManageRolesModal } from '../components/Team/ManageRolesModal';
@@ -30,13 +30,6 @@ type PageConfig = {
 };
 
 const pageConfigs: Record<string, PageConfig> = {
-  'UI Builder': {
-    kicker: 'Interface studio',
-    title: 'UI Builder',
-    summary: 'Plan screens, component structure, and model-bound interface work from one project overview.',
-    primaryAction: 'Create Screen',
-    secondaryAction: 'View Components',
-  },
   Workflows: {
     kicker: 'Process orchestration',
     title: 'Workflows',
@@ -58,27 +51,6 @@ const pageConfigs: Record<string, PageConfig> = {
     primaryAction: 'Create Task',
     secondaryAction: 'Review Sprint',
   },
-  'Kanban Board': {
-    kicker: 'Flow of work',
-    title: 'Kanban Board',
-    summary: 'Scan work by status and spot bottlenecks across To Do, In Progress, Review, and Done.',
-    primaryAction: 'Add Card',
-    secondaryAction: 'Review Flow',
-  },
-  Timeline: {
-    kicker: 'Delivery calendar',
-    title: 'Timeline',
-    summary: 'See planned phases, upcoming work, and schedule shape against the active sprint.',
-    primaryAction: 'Add Timeline Item',
-    secondaryAction: 'Review Dates',
-  },
-  Milestones: {
-    kicker: 'Checkpoint planning',
-    title: 'Milestones',
-    summary: 'Track completion progress for major delivery checkpoints and upcoming targets.',
-    primaryAction: 'Add Milestone',
-    secondaryAction: 'Review Completion',
-  },
   Discussions: {
     kicker: 'Team conversation',
     title: 'Discussions',
@@ -95,7 +67,6 @@ const pageConfigs: Record<string, PageConfig> = {
   },
 };
 
-const formatModelName = (model: ModelDefinition) => `${model.app_label}.${model.name}`;
 const routeMethodCount = (routes: RouteDefinition[]) => new Set(routes.flatMap((route) => route.methods)).size;
 const latestModels = (models: ModelDefinition[]) => [...models].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || '')).slice(0, 4);
 const allKanbanCards = (dashboardData: DashboardData) => dashboardData.kanbanColumns.flatMap((column) => (
@@ -110,16 +81,8 @@ const metadataNumber = (data: FeaturePageData | null, key: string) => {
 function getMetrics(page: string, data: FeaturePageData | null, dashboardData: DashboardData): Metric[] {
   const models = data?.models || [];
   const routes = data?.routes || [];
-  const totalFields = models.reduce((sum, model) => sum + model.fields.length, 0);
 
   switch (page) {
-    case 'UI Builder':
-      return [
-        { label: 'Pages', value: metadataNumber(data, 'pages'), detail: 'screens in builder inventory' },
-        { label: 'Components', value: metadataNumber(data, 'components'), detail: 'tracked UI components' },
-        { label: 'Models', value: models.length, detail: `${totalFields} bindable fields` },
-        { label: 'Routes', value: routes.length, detail: 'available API bindings' },
-      ];
     case 'Workflows':
       return [
         { label: 'Activities', value: dashboardData.activities.length, detail: 'recent project events' },
@@ -140,26 +103,6 @@ function getMetrics(page: string, data: FeaturePageData | null, dashboardData: D
         { label: 'High', value: dashboardData.stats.highTasks, detail: 'high priority' },
         { label: 'Medium', value: dashboardData.stats.mediumTasks, detail: 'medium priority' },
         { label: 'Low', value: dashboardData.stats.lowTasks, detail: 'low priority' },
-      ];
-    case 'Kanban Board':
-      return dashboardData.kanbanColumns.map((column) => ({
-        label: column.title,
-        value: column.count,
-        detail: `${column.cards.length} preview cards`,
-      }));
-    case 'Timeline':
-      return [
-        { label: 'Phases', value: dashboardData.timelineRows.length, detail: 'timeline rows' },
-        { label: 'Sprint', value: dashboardData.sprint.progress, detail: dashboardData.sprint.dateRange },
-        { label: 'Progress', value: `${dashboardData.project.progress}%`, detail: dashboardData.project.estimatedCompletion },
-        { label: 'Milestones', value: dashboardData.stats.totalMilestones, detail: 'linked checkpoints' },
-      ];
-    case 'Milestones':
-      return [
-        { label: 'Completed', value: dashboardData.stats.completedMilestones, detail: 'finished checkpoints' },
-        { label: 'Total', value: dashboardData.stats.totalMilestones, detail: 'planned milestones' },
-        { label: 'Progress', value: `${dashboardData.project.progress}%`, detail: 'project completion' },
-        { label: 'Open tasks', value: dashboardData.stats.openTasks, detail: 'remaining work' },
       ];
     case 'Discussions':
       return [
@@ -220,63 +163,6 @@ function CompactList<T>({
   );
 }
 
-function KanbanPreview({ dashboardData }: { dashboardData: DashboardData }) {
-  return (
-    <section className="ff-card ff-workspace-panel ff-workspace-panel-wide">
-      <div className="ff-section-header">
-        <h2>Board Preview</h2>
-        <span>{dashboardData.stats.totalTasks}</span>
-      </div>
-      <div className="ff-workspace-kanban">
-        {dashboardData.kanbanColumns.map((column) => (
-          <div className={`ff-kanban-column ${column.tone}`} key={column.title}>
-            <div className="ff-kanban-head">
-              <strong>{column.title}</strong>
-              <span>{column.count}</span>
-            </div>
-            {column.cards.length > 0 ? column.cards.map((card) => (
-              <article className="ff-kanban-item" key={`${column.title}-${card.title}`}>
-                <strong>{card.title}</strong>
-                <div>
-                  <span className={`ff-priority ${card.tone}`}>{card.priority}</span>
-                  <span>{card.owner}</span>
-                </div>
-              </article>
-            )) : <div className="ff-workspace-empty-column">No cards</div>}
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function TimelinePreview({ rows }: { rows: TimelineRow[] }) {
-  return (
-    <section className="ff-card ff-workspace-panel ff-workspace-panel-wide">
-      <div className="ff-section-header">
-        <h2>Timeline Preview</h2>
-        <span>{rows.length}</span>
-      </div>
-      {rows.length > 0 ? (
-        <div className="ff-workspace-timeline">
-          <div className="ff-timeline-head">
-            <span>Phase</span>
-            {['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7'].map((week) => <strong key={week}>{week}</strong>)}
-          </div>
-          {rows.map((row) => (
-            <div className="ff-timeline-row" key={row.label}>
-              <span>{row.label}</span>
-              <div className="ff-timeline-track">
-                <div className="ff-timeline-bar" style={{ left: `${row.start}%`, width: `${row.width}%`, background: row.color }} />
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : <div className="ff-empty-state">No timeline rows have been created yet.</div>}
-    </section>
-  );
-}
-
 function ActivityItem({ activity }: { activity: Activity }) {
   return (
     <article>
@@ -309,47 +195,6 @@ function renderWorkspaceContent(page: string, data: FeaturePageData | null, dash
   const cards = allKanbanCards(dashboardData);
 
   switch (page) {
-    case 'UI Builder':
-      return (
-        <div className="ff-workspace-grid">
-          <CompactList
-            title="Binding Context"
-            count={models.length}
-            items={latestModels(models)}
-            emptyText="No models are available for UI binding yet."
-            renderItem={(model) => (
-              <article key={model.id}>
-                <strong>{formatModelName(model)}</strong>
-                <p>{model.description || `${model.fields.length} bindable fields`}</p>
-              </article>
-            )}
-          />
-          <CompactList
-            title="Route Sources"
-            count={routes.length}
-            items={routes.slice(0, 4)}
-            emptyText="No routes are available for component bindings yet."
-            renderItem={(route) => (
-              <article key={route.id}>
-                <strong>{route.url_pattern}</strong>
-                <p>{route.methods.join(', ')} for {route.model_name}</p>
-              </article>
-            )}
-          />
-          <CompactList
-            title="Screen Inventory"
-            count={metadataNumber(data, 'pages')}
-            items={['Dashboard', 'List page', 'Create/Edit form', 'Detail view']}
-            emptyText="No screens have been drafted yet."
-            renderItem={(item) => (
-              <article key={item}>
-                <strong>{item}</strong>
-                <p>Recommended screen type for the current app structure.</p>
-              </article>
-            )}
-          />
-        </div>
-      );
     case 'Workflows':
       return (
         <div className="ff-workspace-grid">
@@ -466,49 +311,6 @@ function renderWorkspaceContent(page: string, data: FeaturePageData | null, dash
               </article>
             )}
           />
-        </div>
-      );
-    case 'Kanban Board':
-      return (
-        <div className="ff-workspace-grid">
-          <KanbanPreview dashboardData={dashboardData} />
-        </div>
-      );
-    case 'Timeline':
-      return (
-        <div className="ff-workspace-grid">
-          <TimelinePreview rows={dashboardData.timelineRows} />
-          <CompactList
-            title="Upcoming Milestones"
-            count={dashboardData.milestones.length}
-            items={dashboardData.milestones.slice(0, 4)}
-            emptyText="No milestones are linked to the timeline yet."
-            renderItem={(milestone) => (
-              <article key={milestone.title}>
-                <strong>{milestone.title}</strong>
-                <p>{milestone.date} · {milestone.percent}% complete</p>
-              </article>
-            )}
-          />
-        </div>
-      );
-    case 'Milestones':
-      return (
-        <div className="ff-workspace-grid">
-          <CompactList
-            title="Milestone Progress"
-            count={dashboardData.milestones.length}
-            items={dashboardData.milestones}
-            emptyText="No milestones have been created yet."
-            renderItem={(milestone) => (
-              <article className="ff-workspace-progress-item" key={milestone.title}>
-                <strong>{milestone.title}</strong>
-                <p>{milestone.date}</p>
-                <div className="ff-progress"><span style={{ width: `${milestone.percent}%`, background: milestone.tone }} /></div>
-              </article>
-            )}
-          />
-          <TimelinePreview rows={dashboardData.timelineRows.slice(0, 4)} />
         </div>
       );
     case 'Discussions':

@@ -13,6 +13,7 @@ interface AppShellProps {
     notificationCount: number;
     notifications: Activity[];
     pendingInvitations: ProjectInvitation[];
+    onRespondInvitation: (invitationId: number, action: 'accept' | 'decline') => void;
     searchValue: string;
     sprint: SprintSummary;
     onRespondInvitation: (invitationId: number, responseAction: 'accept' | 'decline') => void;
@@ -30,6 +31,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     notificationCount,
     notifications,
     pendingInvitations,
+    onRespondInvitation,
     searchValue,
     sprint,
     onRespondInvitation,
@@ -49,6 +51,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                         notificationCount={notificationCount}
                         notifications={notifications}
                         pendingInvitations={pendingInvitations}
+                        onRespondInvitation={onRespondInvitation}
                         searchValue={searchValue}
                         onRespondInvitation={onRespondInvitation}
                         onSearchChange={onSearchChange}
