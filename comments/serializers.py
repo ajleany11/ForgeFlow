@@ -19,6 +19,7 @@ from api_designer.models import ApiEndpoint
 from designer.models import CanvasState
 from models_routing.models import ModelDefinition, RouteDefinition
 from projects.models import Task
+from projects.permissions import has_project_access
 from ui_builder.models import Page, PageComponent
 from workflows.models import Workflow
 
@@ -155,8 +156,7 @@ class CommentSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {'entity_id': 'This entity has no associated project and cannot be commented on.'}
                 )
-            user = request.user
-            if not (project.created_by == user or project.members.filter(user=user).exists()):
+            if not has_project_access(project, request.user):
                 raise serializers.ValidationError(
                     {'entity_id': 'You do not have access to this entity.'}
                 )

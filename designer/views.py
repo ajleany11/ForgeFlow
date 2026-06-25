@@ -26,9 +26,9 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from models_routing.models import ModelDefinition, RelationshipDefinition
+from models_routing.models import FIELD_TYPE_REGISTRY, ModelDefinition, RelationshipDefinition
 from projects.models import Project
-from projects.permissions import assert_project_write_access
+from projects.permissions import assert_project_write_access, has_project_access
 
 from .models import CanvasState
 from .serializers import (
@@ -106,21 +106,6 @@ class ERDDataView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
-    # Maps FieldDefinition.field_type short codes to full Django field class names.
-    FIELD_TYPE_DISPLAY = {
-        'char': 'CharField',
-        'text': 'TextField',
-        'int': 'IntegerField',
-        'float': 'FloatField',
-        'bool': 'BooleanField',
-        'date': 'DateField',
-        'datetime': 'DateTimeField',
-        'json': 'JSONField',
-        'email': 'EmailField',
-        'slug': 'SlugField',
-        'url': 'URLField',
-    }
-
     # Maps RelationshipDefinition.relationship_type codes to Django relationship class names.
     REL_TYPE_DISPLAY = {
         'fk': 'ForeignKey',
@@ -194,7 +179,7 @@ class ERDDataView(APIView):
                     'id': f.id,
                     'name': f.name,
                     'field_type': f.field_type,
-                    'field_type_display': self.FIELD_TYPE_DISPLAY.get(f.field_type, f.field_type),
+                    'field_type_display': FIELD_TYPE_REGISTRY.get(f.field_type, {}).get('django_field', f.field_type),
                     'required': f.required,
                     'unique': f.unique,
                     'default': f.default,
@@ -343,19 +328,14 @@ class CanvasStateViewSet(viewsets.ModelViewSet):
 
         Called from perform_create to validate the project before saving.
         """
-        user = self.request.user
         project = get_object_or_404(Project, id=project_id)
-        owns = project.created_by == user
-        is_member = project.members.filter(user=user).exists()
-        if not (owns or is_member):
+        if not has_project_access(project, self.request.user):
             raise PermissionDenied("You do not have access to this project.")
         return project
 
     def _check_canvas_access(self, canvas):
         """Raise PermissionDenied if the user cannot access the canvas's project."""
-        user = self.request.user
-        project = canvas.project
-        if project.created_by != user and not project.members.filter(user=user).exists():
+        if not has_project_access(canvas.project, self.request.user):
             raise PermissionDenied("You do not have access to this canvas.")
 
     def perform_create(self, serializer):

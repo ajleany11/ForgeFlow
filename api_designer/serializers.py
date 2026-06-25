@@ -18,24 +18,13 @@ DRFPreviewSerializer     — the full preview request; resolves fields from a
 from django.db import models as db_models
 from rest_framework import serializers
 
-from models_routing.models import ModelDefinition, RouteDefinition
+from models_routing.models import FIELD_TYPE_REGISTRY, ModelDefinition, RouteDefinition
 
 from .models import ApiEndpoint, ApiSchema, PERMISSION_CHOICES
 
-# Maps FieldDefinition.field_type short codes to DRF serializer field class names.
-FIELD_TYPE_MAPPING = {
-    'char': 'CharField',
-    'text': 'CharField',
-    'int': 'IntegerField',
-    'float': 'FloatField',
-    'bool': 'BooleanField',
-    'date': 'DateField',
-    'datetime': 'DateTimeField',
-    'json': 'JSONField',
-    'email': 'EmailField',
-    'slug': 'SlugField',
-    'url': 'URLField',
-}
+# Maps FieldDefinition.field_type short codes to DRF serializer field class
+# names, derived from the shared FIELD_TYPE_REGISTRY (models_routing.models).
+FIELD_TYPE_MAPPING = {code: meta['drf_field'] for code, meta in FIELD_TYPE_REGISTRY.items()}
 
 # Field types that accept allow_blank=True in DRF (all produce string output).
 CHAR_LIKE_FIELDS = {'CharField', 'EmailField', 'SlugField', 'URLField', 'TextField'}

@@ -242,6 +242,27 @@ class ProjectViewSet(viewsets.ModelViewSet):
         assert_project_write_access(instance, self.request.user)
         instance.delete()
 
+    def _log_activity(self, project, activity_type, description, metadata=None):
+        """Record an Activity entry for the dashboard feed, attributed to the requesting user."""
+        Activity.objects.create(
+            project=project, user=self.request.user, activity_type=activity_type,
+            description=description, metadata=metadata or {},
+        )
+
+    def _get_scoped_or_404(self, model, error_label, **lookup):
+        """
+        Try model.objects.get(**lookup); return (obj, None) on success or
+        (None, Response) with a clean 404 on DoesNotExist, or on ValueError/
+        TypeError (a malformed id in the URL would otherwise surface as a 500).
+        """
+        try:
+            return model.objects.get(**lookup), None
+        except (model.DoesNotExist, ValueError, TypeError):
+            return None, Response(
+                {'error': f'{error_label} not found in this project'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
     # ==================== MEMBER ENDPOINTS ====================
 
     def _is_owner(self, project, user):
@@ -357,10 +378,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
         Both PATCH and DELETE refuse to leave a project with zero owners.
         """
         project = self.get_object()
-        try:
-            member = ProjectMember.objects.get(project=project, id=member_id)
-        except (ProjectMember.DoesNotExist, ValueError, TypeError):
-            return Response({'error': 'Member not found in this project'}, status=status.HTTP_404_NOT_FOUND)
+        member, error = self._get_scoped_or_404(ProjectMember, 'Member', project=project, id=member_id)
+        if error:
+            return error
         if request.method == 'GET':
             return Response(ProjectMemberSerializer(member).data)
 
@@ -459,10 +479,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
             target_status = serializer.validated_data.get('status', 'todo')
             next_position = Task.objects.filter(project=project, status=target_status).count()
             task = serializer.save(project=project, position=next_position)
-            Activity.objects.create(
-                project=project, user=request.user, activity_type='created',
-                description=f'Created task: {task.title}',
-                metadata={'task_id': task.id, 'task_title': task.title},
+            self._log_activity(
+                project, 'created', f'Created task: {task.title}',
+                {'task_id': task.id, 'task_title': task.title},
             )
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -477,20 +496,16 @@ class ProjectViewSet(viewsets.ModelViewSet):
         DELETE — delete the task; emits 'deleted' Activity.
         """
         project = self.get_object()
-        try:
-            task = Task.objects.get(project=project, id=task_id)
-        except (Task.DoesNotExist, ValueError, TypeError):
-            return Response({'error': 'Task not found in this project'}, status=status.HTTP_404_NOT_FOUND)
+        task, error = self._get_scoped_or_404(Task, 'Task', project=project, id=task_id)
+        if error:
+            return error
         if request.method == 'GET':
             return Response(TaskSerializer(task).data)
         assert_project_write_access(project, request.user)
         if request.method == 'DELETE':
             task_title = task.title
             task.delete()
-            Activity.objects.create(
-                project=project, user=request.user, activity_type='deleted',
-                description=f'Deleted task: {task_title}', metadata={'task_title': task_title},
-            )
+            self._log_activity(project, 'deleted', f'Deleted task: {task_title}', {'task_title': task_title})
             return Response({'message': 'Task deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = TaskSerializer(task, data=request.data, partial=partial)
@@ -507,16 +522,15 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 return sprint_error
             updated_task = serializer.save()
             if partial and 'status' in request.data:
-                Activity.objects.create(
-                    project=project, user=request.user, activity_type='updated',
-                    description=f'Task "{updated_task.title}" status changed to {updated_task.get_status_display()}',
-                    metadata={'task_id': updated_task.id, 'new_status': updated_task.status},
+                self._log_activity(
+                    project, 'updated',
+                    f'Task "{updated_task.title}" status changed to {updated_task.get_status_display()}',
+                    {'task_id': updated_task.id, 'new_status': updated_task.status},
                 )
             else:
-                Activity.objects.create(
-                    project=project, user=request.user, activity_type='updated',
-                    description=f'Updated task: {updated_task.title}',
-                    metadata={'task_id': updated_task.id, 'task_title': updated_task.title},
+                self._log_activity(
+                    project, 'updated', f'Updated task: {updated_task.title}',
+                    {'task_id': updated_task.id, 'task_title': updated_task.title},
                 )
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -578,10 +592,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        try:
-            task = Task.objects.get(project=project, id=task_id)
-        except (Task.DoesNotExist, ValueError, TypeError):
-            return Response({'error': 'Task not found in this project.'}, status=status.HTTP_404_NOT_FOUND)
+        task, error = self._get_scoped_or_404(Task, 'Task', project=project, id=task_id)
+        if error:
+            return error
 
         old_status = task.status
         if new_status != old_status:
@@ -613,12 +626,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
             Task.objects.bulk_update(column_tasks, ['status', 'position'])
 
         if new_status != old_status:
-            Activity.objects.create(
-                project=project,
-                user=request.user,
-                activity_type='updated',
-                description=f'Moved task "{task.title}" from {old_status} to {new_status}',
-                metadata={'task_id': task.id, 'old_status': old_status, 'new_status': new_status},
+            self._log_activity(
+                project, 'updated', f'Moved task "{task.title}" from {old_status} to {new_status}',
+                {'task_id': task.id, 'old_status': old_status, 'new_status': new_status},
             )
 
         task.refresh_from_db()
@@ -683,10 +693,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
         serializer = MilestoneSerializer(data=request.data)
         if serializer.is_valid():
             milestone = serializer.save(project=project)
-            Activity.objects.create(
-                project=project, user=request.user, activity_type='created',
-                description=f'Created milestone: {milestone.title}',
-                metadata={'milestone_id': milestone.id, 'milestone_title': milestone.title},
+            self._log_activity(
+                project, 'created', f'Created milestone: {milestone.title}',
+                {'milestone_id': milestone.id, 'milestone_title': milestone.title},
             )
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -700,20 +709,16 @@ class ProjectViewSet(viewsets.ModelViewSet):
         DELETE — delete the milestone; emits 'deleted' Activity.
         """
         project = self.get_object()
-        try:
-            milestone = Milestone.objects.get(project=project, id=milestone_id)
-        except (Milestone.DoesNotExist, ValueError, TypeError):
-            return Response({'error': 'Milestone not found in this project'}, status=status.HTTP_404_NOT_FOUND)
+        milestone, error = self._get_scoped_or_404(Milestone, 'Milestone', project=project, id=milestone_id)
+        if error:
+            return error
         if request.method == 'GET':
             return Response(MilestoneSerializer(milestone).data)
         assert_project_write_access(project, request.user)
         if request.method == 'DELETE':
             title = milestone.title
             milestone.delete()
-            Activity.objects.create(
-                project=project, user=request.user, activity_type='deleted',
-                description=f'Deleted milestone: {title}', metadata={'milestone_title': title},
-            )
+            self._log_activity(project, 'deleted', f'Deleted milestone: {title}', {'milestone_title': title})
             return Response({'message': 'Milestone deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = MilestoneSerializer(milestone, data=request.data, partial=partial)
@@ -721,16 +726,14 @@ class ProjectViewSet(viewsets.ModelViewSet):
             updated = serializer.save()
             if partial and 'completed' in request.data:
                 status_text = 'completed' if updated.completed else 'marked as incomplete'
-                Activity.objects.create(
-                    project=project, user=request.user, activity_type='updated',
-                    description=f'Milestone "{updated.title}" {status_text}',
-                    metadata={'milestone_id': updated.id, 'completed': updated.completed},
+                self._log_activity(
+                    project, 'updated', f'Milestone "{updated.title}" {status_text}',
+                    {'milestone_id': updated.id, 'completed': updated.completed},
                 )
             else:
-                Activity.objects.create(
-                    project=project, user=request.user, activity_type='updated',
-                    description=f'Updated milestone: {updated.title}',
-                    metadata={'milestone_id': updated.id, 'milestone_title': updated.title},
+                self._log_activity(
+                    project, 'updated', f'Updated milestone: {updated.title}',
+                    {'milestone_id': updated.id, 'milestone_title': updated.title},
                 )
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -750,10 +753,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
         serializer = SprintSerializer(data=request.data)
         if serializer.is_valid():
             sprint = serializer.save(project=project)
-            Activity.objects.create(
-                project=project, user=request.user, activity_type='created',
-                description=f'Created sprint: {sprint.name}',
-                metadata={'sprint_id': sprint.id, 'sprint_name': sprint.name},
+            self._log_activity(
+                project, 'created', f'Created sprint: {sprint.name}',
+                {'sprint_id': sprint.id, 'sprint_name': sprint.name},
             )
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -767,29 +769,24 @@ class ProjectViewSet(viewsets.ModelViewSet):
         DELETE — delete the sprint; emits 'deleted' Activity.
         """
         project = self.get_object()
-        try:
-            sprint = Sprint.objects.get(project=project, id=sprint_id)
-        except (Sprint.DoesNotExist, ValueError, TypeError):
-            return Response({'error': 'Sprint not found in this project'}, status=status.HTTP_404_NOT_FOUND)
+        sprint, error = self._get_scoped_or_404(Sprint, 'Sprint', project=project, id=sprint_id)
+        if error:
+            return error
         if request.method == 'GET':
             return Response(SprintSerializer(sprint).data)
         assert_project_write_access(project, request.user)
         if request.method == 'DELETE':
             name = sprint.name
             sprint.delete()
-            Activity.objects.create(
-                project=project, user=request.user, activity_type='deleted',
-                description=f'Deleted sprint: {name}', metadata={'sprint_name': name},
-            )
+            self._log_activity(project, 'deleted', f'Deleted sprint: {name}', {'sprint_name': name})
             return Response({'message': 'Sprint deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = SprintSerializer(sprint, data=request.data, partial=partial)
         if serializer.is_valid():
             updated = serializer.save()
-            Activity.objects.create(
-                project=project, user=request.user, activity_type='updated',
-                description=f'Updated sprint: {updated.name}',
-                metadata={'sprint_id': updated.id, 'sprint_name': updated.name},
+            self._log_activity(
+                project, 'updated', f'Updated sprint: {updated.name}',
+                {'sprint_id': updated.id, 'sprint_name': updated.name},
             )
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -816,10 +813,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
     def timeline_detail(self, request, pk=None, event_id=None):
         """GET / PUT / PATCH / DELETE for a single timeline event."""
         project = self.get_object()
-        try:
-            event = TimelineEvent.objects.get(project=project, id=event_id)
-        except (TimelineEvent.DoesNotExist, ValueError, TypeError):
-            return Response({'error': 'Timeline event not found in this project'}, status=status.HTTP_404_NOT_FOUND)
+        event, error = self._get_scoped_or_404(TimelineEvent, 'Timeline event', project=project, id=event_id)
+        if error:
+            return error
         if request.method == 'GET':
             return Response(TimelineEventSerializer(event).data)
         assert_project_write_access(project, request.user)
@@ -859,10 +855,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
         DELETE — delete an activity entry (admin/cleanup only; no replacement).
         """
         project = self.get_object()
-        try:
-            activity = Activity.objects.get(project=project, id=activity_id)
-        except (Activity.DoesNotExist, ValueError, TypeError):
-            return Response({'error': 'Activity not found in this project'}, status=status.HTTP_404_NOT_FOUND)
+        activity, error = self._get_scoped_or_404(Activity, 'Activity', project=project, id=activity_id)
+        if error:
+            return error
         if request.method == 'GET':
             return Response(ActivitySerializer(activity).data)
         assert_project_write_access(project, request.user)

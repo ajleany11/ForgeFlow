@@ -1,5 +1,36 @@
 from django.db import IntegrityError, models, transaction
 
+# Single source of truth for FieldDefinition.field_type short codes. Several
+# apps (designer, api_designer, generator) each used to maintain their own
+# copy of "code -> Django field name" / "code -> DRF field name" mappings;
+# they now all derive from this registry instead of drifting independently.
+FIELD_TYPE_REGISTRY = {
+    'char':     {'django_field': 'CharField',     'drf_field': 'CharField',     'description': 'Short text up to 200 characters', 'model_kwargs': {'max_length': 255}},
+    'text':     {'django_field': 'TextField',     'drf_field': 'CharField',     'description': 'Long text, unlimited length',      'model_kwargs': {}},
+    'int':      {'django_field': 'IntegerField',  'drf_field': 'IntegerField',  'description': 'Whole number',                    'model_kwargs': {}},
+    'float':    {'django_field': 'FloatField',    'drf_field': 'FloatField',    'description': 'Decimal number',                  'model_kwargs': {}},
+    'bool':     {'django_field': 'BooleanField',  'drf_field': 'BooleanField',  'description': 'True or False',                   'model_kwargs': {}},
+    'date':     {'django_field': 'DateField',     'drf_field': 'DateField',     'description': 'Date only (YYYY-MM-DD)',          'model_kwargs': {}},
+    'datetime': {'django_field': 'DateTimeField', 'drf_field': 'DateTimeField', 'description': 'Date and time',                   'model_kwargs': {}},
+    'json':     {'django_field': 'JSONField',     'drf_field': 'JSONField',     'description': 'Arbitrary JSON data',             'model_kwargs': {}},
+    'email':    {'django_field': 'EmailField',    'drf_field': 'EmailField',    'description': 'Validated email address',         'model_kwargs': {}},
+    'slug':     {'django_field': 'SlugField',     'drf_field': 'SlugField',     'description': 'URL-safe identifier',             'model_kwargs': {}},
+    'url':      {'django_field': 'URLField',      'drf_field': 'URLField',      'description': 'Validated URL',                   'model_kwargs': {}},
+}
+
+# Names that conflict with Django auto-fields, Python builtins, or keywords.
+# Shared by models_routing's own model/field validation (views.py) and by
+# FieldDefinitionSerializer.validate_name (serializers.py) — previously two
+# independently-maintained copies of the same set.
+RESERVED_FIELD_NAMES = {
+    'id', 'pk', 'created_at', 'updated_at',
+    'class', 'def', 'import', 'from', 'return', 'if', 'for', 'while', 'pass',
+    'object', 'type', 'lambda', 'none', 'true', 'false', 'and', 'or', 'not',
+    'in', 'is', 'del', 'with', 'as', 'try', 'except', 'finally', 'raise',
+    'yield', 'global', 'nonlocal', 'assert', 'break', 'continue', 'else',
+    'elif', 'print', 'list', 'dict', 'set', 'tuple',
+}
+
 
 class ModelDefinition(models.Model):
     project = models.ForeignKey('projects.Project', on_delete=models.CASCADE, related_name='models')
@@ -21,17 +52,7 @@ class ModelDefinition(models.Model):
 
 class FieldDefinition(models.Model):
     FIELD_TYPE_CHOICES = [
-        ('char', 'CharField'),
-        ('text', 'TextField'),
-        ('int', 'IntegerField'),
-        ('float', 'FloatField'),
-        ('bool', 'BooleanField'),
-        ('date', 'DateField'),
-        ('datetime', 'DateTimeField'),
-        ('json', 'JSONField'),
-        ('email', 'EmailField'),
-        ('slug', 'SlugField'),
-        ('url', 'URLField'),
+        (code, meta['django_field']) for code, meta in FIELD_TYPE_REGISTRY.items()
     ]
 
     model = models.ForeignKey(ModelDefinition, on_delete=models.CASCADE, related_name='fields')

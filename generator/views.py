@@ -1,12 +1,38 @@
+import io
+import zipfile
+
+from django.http import HttpResponse
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from projects.models import Project
+from projects.permissions import assert_project_write_access, has_project_access
 
+from .codegen import FRONTEND_PLACEHOLDER_README, build_docs_readme, generate_files_for_project
 from .ir import build_ir_for_project
-from .serializers import CodeGenerationSerializer, IRRequestSerializer
+from .models import GeneratedFile
+from .serializers import (
+    CodeGenerationSerializer,
+    GenerateRequestSerializer,
+    GeneratedFileSerializer,
+    GeneratedFileSummarySerializer,
+    IRRequestSerializer,
+)
 from .validators import validate_ir
+
+
+def _get_project_for_user(project_id, user):
+    """Return (project, error_response). error_response is None on success."""
+    try:
+        project = Project.objects.get(id=project_id)
+    except Project.DoesNotExist:
+        return None, Response({'detail': 'Project not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+    if not has_project_access(project, user):
+        return None, Response({'detail': 'You do not have access to this project.'}, status=status.HTTP_403_FORBIDDEN)
+
+    return project, None
 
 
 class GeneratorViewSet(viewsets.ViewSet):
@@ -22,21 +48,11 @@ class GeneratorViewSet(viewsets.ViewSet):
         """
         serializer = IRRequestSerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
-        project_id = serializer.validated_data['project_id']
+        project, error = _get_project_for_user(serializer.validated_data['project_id'], request.user)
+        if error:
+            return error
 
-        try:
-            project = Project.objects.get(id=project_id)
-        except Project.DoesNotExist:
-            return Response({'detail': 'Project not found.'}, status=status.HTTP_404_NOT_FOUND)
-
-        user = request.user
-        if not (
-            project.created_by == user
-            or project.members.filter(user=user).exists()
-        ):
-            return Response({'detail': 'You do not have access to this project.'}, status=status.HTTP_403_FORBIDDEN)
-
-        ir = build_ir_for_project(project_id)
+        ir = build_ir_for_project(project.id)
         return Response(ir, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=['post'], url_path='ir/validate')
@@ -75,3 +91,127 @@ class GeneratorViewSet(viewsets.ViewSet):
         content = f'# {name} — generated {language} stub\n\n"""Placeholder for {name}."""\n'
 
         return Response({'name': name, 'language': language, 'content': content})
+
+    @action(detail=False, methods=['post'], url_path='generate')
+    def generate(self, request):
+        """
+        POST /api/generator/generate/
+
+        Body: {"project_id": <id>}
+
+        Builds the project's IR, validates it, generates Django models,
+        serializers, viewsets, urls, admin registration, and basic tests
+        (grouped per app_label), and persists them as GeneratedFile rows —
+        replacing any files previously generated for this project. Returns
+        the resulting file tree (without content; fetch via /files/<id>/).
+        """
+        serializer = GenerateRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        project, error = _get_project_for_user(serializer.validated_data['project_id'], request.user)
+        if error:
+            return error
+
+        assert_project_write_access(project, request.user)
+
+        ir = build_ir_for_project(project.id)
+        if not ir.get('models'):
+            return Response(
+                {'detail': 'This project has no models defined yet — nothing to generate.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        errors = validate_ir(ir)
+        if errors:
+            return Response({'detail': 'The project IR failed validation.', 'errors': errors},
+                             status=status.HTTP_400_BAD_REQUEST)
+
+        generated = generate_files_for_project(ir)
+
+        GeneratedFile.objects.filter(project=project).delete()
+        files = GeneratedFile.objects.bulk_create([
+            GeneratedFile(
+                project=project,
+                app_label=item['app_label'],
+                category=item['category'],
+                path=item['path'],
+                content=item['content'],
+            )
+            for item in generated
+        ])
+
+        return Response(
+            GeneratedFileSummarySerializer(files, many=True).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(detail=False, methods=['get'], url_path='files')
+    def files(self, request):
+        """
+        GET /api/generator/files/?project_id=<id>
+
+        Lists the most recently generated files for a project (file-tree view,
+        no content — fetch a single file's content via /files/<id>/).
+        """
+        serializer = IRRequestSerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        project, error = _get_project_for_user(serializer.validated_data['project_id'], request.user)
+        if error:
+            return error
+
+        queryset = GeneratedFile.objects.filter(project=project)
+        return Response(GeneratedFileSummarySerializer(queryset, many=True).data)
+
+    @action(detail=False, methods=['get'], url_path=r'files/(?P<file_id>\d+)')
+    def file_detail(self, request, file_id=None):
+        """GET /api/generator/files/<file_id>/ — full content of one generated file."""
+        try:
+            generated_file = GeneratedFile.objects.select_related('project').get(id=file_id)
+        except GeneratedFile.DoesNotExist:
+            return Response({'detail': 'Generated file not found.'}, status=status.HTTP_404_NOT_FOUND)
+
+        _, error = _get_project_for_user(generated_file.project_id, request.user)
+        if error:
+            return error
+
+        return Response(GeneratedFileSerializer(generated_file).data)
+
+    @action(detail=False, methods=['get'], url_path='export')
+    def export(self, request):
+        """
+        GET /api/generator/export/?project_id=<id>
+
+        Downloads all previously generated files for a project as a zip
+        ("export package"). Run /generate/ first if no files exist yet.
+
+        The package is laid out as:
+          backend/<app_label>/{models,serializers,views,urls,admin,tests}.py
+          frontend/README.md   (placeholder — frontend generation isn't built yet)
+          docs/README.md       (generated app/file index + integration steps)
+        """
+        serializer = IRRequestSerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        project, error = _get_project_for_user(serializer.validated_data['project_id'], request.user)
+        if error:
+            return error
+
+        queryset = GeneratedFile.objects.filter(project=project)
+        if not queryset.exists():
+            return Response(
+                {'detail': 'No generated files for this project yet. Run /generate/ first.'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
+            for folder in ('backend/', 'frontend/', 'docs/'):
+                archive.writestr(folder, '')
+
+            for generated_file in queryset:
+                archive.writestr(f'backend/{generated_file.path}', generated_file.content)
+
+            archive.writestr('frontend/README.md', FRONTEND_PLACEHOLDER_README)
+            archive.writestr('docs/README.md', build_docs_readme(project.name, project.slug, queryset))
+
+        response = HttpResponse(buffer.getvalue(), content_type='application/zip')
+        response['Content-Disposition'] = f'attachment; filename="{project.slug}-generated.zip"'
+        return response

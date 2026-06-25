@@ -27,7 +27,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from projects.permissions import assert_project_write_access
+from projects.permissions import assert_project_write_access, has_project_access
 
 from .models import ComponentBinding, Page, PageComponent
 from .serializers import (
@@ -58,9 +58,7 @@ def _check_page_access(page, user):
     authenticated user — they are unattached drafts.
     """
     project = page.project
-    if project is None:
-        return
-    if project.created_by != user and not project.members.filter(user=user).exists():
+    if project is not None and not has_project_access(project, user):
         raise PermissionDenied('You do not have access to this page.')
 
 
@@ -155,7 +153,7 @@ class PageViewSet(viewsets.ModelViewSet):
         project = serializer.validated_data.get('project')
         if project:
             user = self.request.user
-            if project.created_by != user and not project.members.filter(user=user).exists():
+            if not has_project_access(project, user):
                 raise PermissionDenied('You do not have access to this project.')
             assert_project_write_access(project, user)
         serializer.save()
@@ -165,7 +163,7 @@ class PageViewSet(viewsets.ModelViewSet):
         project = serializer.validated_data.get('project', serializer.instance.project)
         if project:
             user = self.request.user
-            if project.created_by != user and not project.members.filter(user=user).exists():
+            if not has_project_access(project, user):
                 raise PermissionDenied('You do not have access to this project.')
             assert_project_write_access(project, user)
         serializer.save()
