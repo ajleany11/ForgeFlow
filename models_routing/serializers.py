@@ -157,6 +157,41 @@ class ModelDefinitionSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['created_at', 'updated_at']
 
+    def validate_name(self, value):
+        """
+        Enforce Python identifier rules, mirroring FieldDefinitionSerializer.validate_name.
+
+        Model names are emitted as bare Python class names by both the API
+        Designer's DRF code preview and the code generator's models.py output
+        (e.g. `class {name}(models.Model):`) — a name containing spaces or
+        other invalid characters produces syntactically broken generated code.
+        """
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('Model name cannot be empty.')
+        if not re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', value):
+            raise serializers.ValidationError(
+                'Model name must be a valid identifier: letters, digits, and underscores only, '
+                'and cannot start with a digit.'
+            )
+        if value.lower() in RESERVED_FIELD_NAMES:
+            raise serializers.ValidationError(
+                f'"{value}" is a reserved word and cannot be used as a model name.'
+            )
+        return value
+
+    def validate_app_label(self, value):
+        """Enforce Python identifier rules — app_label becomes a folder/app name in generated code."""
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('App label cannot be empty.')
+        if not re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*$', value):
+            raise serializers.ValidationError(
+                'App label must be a valid identifier: letters, digits, and underscores only, '
+                'and cannot start with a digit.'
+            )
+        return value
+
 
 class RelationshipDefinitionSerializer(serializers.ModelSerializer):
     """

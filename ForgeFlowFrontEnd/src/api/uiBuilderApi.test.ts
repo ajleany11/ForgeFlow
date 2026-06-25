@@ -44,7 +44,7 @@ describe('uiBuilderApi', () => {
   });
 
   it('creates a page component for manual QA', async () => {
-    const payload = { component_id: 'orders-table', component_type: 'table', label: 'Orders' };
+    const payload = { component_id: 'orders-table', component_type: 'table' as const, label: 'Orders' };
     vi.mocked(api.post).mockResolvedValue({ data: { id: 9, ...payload } });
 
     await createPageComponent(3, payload);

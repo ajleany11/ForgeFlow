@@ -18,19 +18,46 @@ export type ComponentType =
   | 'chart'
   | 'tabs';
 
+export type BindingType = 'field' | 'action' | 'state' | 'route' | 'context';
+
+export type ComponentBinding = {
+  id: number;
+  component: number;
+  component_type?: ComponentType;
+  component_label?: string;
+  page_id?: number;
+  page_name?: string;
+  binding_type: BindingType;
+  binding_type_display?: string;
+  source: string;
+  property_name: string;
+  settings: Record<string, unknown>;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type ComponentBindingPayload = {
+  binding_type: BindingType;
+  source: string;
+  property_name: string;
+  settings?: Record<string, unknown>;
+};
+
 export type PageComponent = {
   id: number;
-  page: number;
+  page?: number;
   component_id: string;
   component_type: ComponentType;
-  component_type_display: string;
+  component_type_display?: string;
   label: string;
-  config: Record<string, unknown>;
+  config?: Record<string, unknown>;
   order: number;
-  parent: number | null;
-  children_count: number;
-  created_at: string;
-  updated_at: string;
+  parent?: number | null;
+  children_count?: number;
+  binding_count?: number;
+  bindings?: ComponentBinding[];
+  created_at?: string;
+  updated_at?: string;
 };
 
 export type UIPage = {
@@ -50,6 +77,22 @@ export type UIPage = {
 
 export type UIPageSummary = Omit<UIPage, 'components' | 'metadata'>;
 
+// Lightweight page summary used by the data-binding workspace (UIBuilderPage +
+// UIBuilderComponentList) — a leaner alternative to UIPageSummary that only
+// requires the fields the binding workspace actually reads.
+export type UIBuilderPage = {
+  id: number;
+  project: number | null;
+  name: string;
+  slug: string;
+  status: PageStatus;
+  status_display?: string;
+  description?: string;
+  component_count: number;
+  created_at?: string;
+  updated_at?: string;
+};
+
 const basePath = '/ui-builder';
 
 // --- Pages ---
@@ -61,6 +104,11 @@ export async function getPages(params?: { project?: number; status?: PageStatus 
 
 export async function getPage(pageId: number): Promise<UIPage> {
   const response = await api.get<UIPage>(`${basePath}/pages/${pageId}/`);
+  return response.data;
+}
+
+export async function getUIBuilderPages(projectId: number): Promise<UIBuilderPage[]> {
+  const response = await api.get<UIBuilderPage[]>(`${basePath}/pages/`, { params: { project: projectId } });
   return response.data;
 }
 
@@ -99,6 +147,16 @@ export type CreateComponentPayload = {
   parent?: number | null;
 };
 
+export async function getPageComponents(pageId: number): Promise<PageComponent[]> {
+  const response = await api.get<PageComponent[]>(`${basePath}/pages/${pageId}/components/`);
+  return response.data;
+}
+
+export async function getPageComponent(componentId: number): Promise<PageComponent> {
+  const response = await api.get<PageComponent>(`${basePath}/components/${componentId}/`);
+  return response.data;
+}
+
 export async function createPageComponent(
   pageId: number,
   payload: CreateComponentPayload
@@ -123,6 +181,37 @@ export async function updatePageComponent(
 
 export async function deletePageComponent(pageId: number, componentPk: number): Promise<void> {
   await api.delete(`${basePath}/pages/${pageId}/components/${componentPk}/`);
+}
+
+// --- Component bindings (nested under a component) ---
+
+export async function getComponentBindings(componentId: number): Promise<ComponentBinding[]> {
+  const response = await api.get<ComponentBinding[]>(`${basePath}/components/${componentId}/bindings/`);
+  return response.data;
+}
+
+export async function createComponentBinding(
+  componentId: number,
+  payload: ComponentBindingPayload
+): Promise<ComponentBinding> {
+  const response = await api.post<ComponentBinding>(`${basePath}/components/${componentId}/bindings/`, payload);
+  return response.data;
+}
+
+export async function updateComponentBinding(
+  componentId: number,
+  bindingId: number,
+  payload: Partial<ComponentBindingPayload>
+): Promise<ComponentBinding> {
+  const response = await api.patch<ComponentBinding>(
+    `${basePath}/components/${componentId}/bindings/${bindingId}/`,
+    payload
+  );
+  return response.data;
+}
+
+export async function deleteComponentBinding(componentId: number, bindingId: number): Promise<void> {
+  await api.delete(`${basePath}/components/${componentId}/bindings/${bindingId}/`);
 }
 
 // --- Utility ---

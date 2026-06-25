@@ -25,7 +25,7 @@ function buildTree(components: PageComponent[]): TreeNode[] {
   const roots: TreeNode[] = [];
 
   byId.forEach((node) => {
-    if (node.parent !== null && byId.has(node.parent)) {
+    if (node.parent != null && byId.has(node.parent)) {
       byId.get(node.parent)!.children.push(node);
     } else {
       roots.push(node);
