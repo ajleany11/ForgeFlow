@@ -11,7 +11,6 @@ type HeaderProps = {
   pendingInvitations: ProjectInvitation[];
   onRespondInvitation: (invitationId: number, action: 'accept' | 'decline') => void;
   searchValue: string;
-  onRespondInvitation: (invitationId: number, responseAction: 'accept' | 'decline') => void;
   onSearchChange: (value: string) => void;
 };
 
@@ -25,7 +24,6 @@ export const Header: React.FC<HeaderProps> = ({
   pendingInvitations,
   onRespondInvitation,
   searchValue,
-  onRespondInvitation,
   onSearchChange,
 }) => {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -124,7 +122,7 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
                   </article>
                 ))}
-                {visibleNotifications.length > 0 ? visibleNotifications.map((activity) => (
+                {visibleNotifications.map((activity) => (
                   <article className="ff-notification-item" key={`${activity.name}-${activity.time}-${activity.action}`}>
                     <span className="ff-avatar ff-avatar-small" style={{ background: activity.color }}>{activity.avatar}</span>
                     <div>
@@ -133,9 +131,10 @@ export const Header: React.FC<HeaderProps> = ({
                     </div>
                     <span className={`ff-tag ${activity.tagTone}`}>{activity.tag}</span>
                   </article>
-                )) : pendingInvitations.length === 0 && (
+                ))}
+                {pendingInvitations.length === 0 && visibleNotifications.length === 0 && (
                   <div className="ff-notification-empty">No notifications yet.</div>
-                ) : null}
+                )}
               </div>
             </section>
           )}

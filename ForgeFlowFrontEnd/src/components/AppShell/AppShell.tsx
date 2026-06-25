@@ -16,7 +16,6 @@ interface AppShellProps {
     onRespondInvitation: (invitationId: number, action: 'accept' | 'decline') => void;
     searchValue: string;
     sprint: SprintSummary;
-    onRespondInvitation: (invitationId: number, responseAction: 'accept' | 'decline') => void;
     onSearchChange: (value: string) => void;
     onNavigate: (page: string) => void;
 }
@@ -34,7 +33,6 @@ export const AppShell: React.FC<AppShellProps> = ({
     onRespondInvitation,
     searchValue,
     sprint,
-    onRespondInvitation,
     onSearchChange,
     onNavigate,
 }) => {
@@ -53,7 +51,6 @@ export const AppShell: React.FC<AppShellProps> = ({
                         pendingInvitations={pendingInvitations}
                         onRespondInvitation={onRespondInvitation}
                         searchValue={searchValue}
-                        onRespondInvitation={onRespondInvitation}
                         onSearchChange={onSearchChange}
                     />
                     <main className="ff-main-content">
