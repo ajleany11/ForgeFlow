@@ -340,7 +340,7 @@ class APIDesignerViewSet(viewsets.ViewSet):
           router:     "<Python source string>",
         }
         """
-        serializer = DRFPreviewSerializer(data=request.data)
+        serializer = DRFPreviewSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
 
         serializer_name = serializer.build_serializer_name()

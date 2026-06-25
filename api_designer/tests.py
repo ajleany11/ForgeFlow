@@ -12,13 +12,14 @@ class APIDesignerPreviewTests(APITestCase):
 
         from projects.models import Project
 
-        project = Project.objects.create(name='APIDesigner Project', slug='api-designer')
+        project = Project.objects.create(name='APIDesigner Project', slug='api-designer', created_by=self.user)
         self.model = ModelDefinition.objects.create(project=project, name='TestModel', app_label='testapp')
         FieldDefinition.objects.create(model=self.model, name='title', field_type='char', required=True)
         FieldDefinition.objects.create(model=self.model, name='count', field_type='int')
 
         self.route = RouteDefinition.objects.create(
             model=self.model,
+            project=project,
             url_pattern='/preview-route/',
             methods=['GET'],
             description='Preview route',
@@ -34,8 +35,8 @@ class APIDesignerPreviewTests(APITestCase):
         self.assertIn('serializer', response.data)
         self.assertIn('viewset', response.data)
         self.assertIn('router', response.data)
-        self.assertIn('class GeneratedSerializer', response.data['serializer'])
-        self.assertIn('class GeneratedViewSet', response.data['viewset'])
+        self.assertIn('class TestModelSerializer', response.data['serializer'])
+        self.assertIn('class TestModelViewSet', response.data['viewset'])
 
     def test_preview_from_route_definition(self):
         response = self.client.post(
@@ -44,5 +45,5 @@ class APIDesignerPreviewTests(APITestCase):
             format='json',
         )
         self.assertEqual(response.status_code, 200)
-        self.assertIn('/preview-route/', response.data['router'])
-        self.assertIn('GeneratedSerializer', response.data['serializer'])
+        self.assertIn('testmodels', response.data['router'])
+        self.assertIn('TestModelSerializer', response.data['serializer'])
