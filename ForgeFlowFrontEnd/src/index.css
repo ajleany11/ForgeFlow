@@ -3253,6 +3253,14 @@ a {
   line-height: 1.1;
 }
 
+.ff-database-explorer-layout {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
+  gap: 16px;
+  align-items: stretch;
+}
+
 .ff-database-canvas {
   position: relative;
   min-height: 680px;
@@ -3262,6 +3270,22 @@ a {
     linear-gradient(rgba(29, 95, 143, 0.08) 1px, transparent 1px),
     linear-gradient(90deg, rgba(29, 95, 143, 0.08) 1px, transparent 1px);
   background-size: 28px 28px;
+}
+
+.ff-database-canvas .ff-architecture-workspace {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.ff-database-canvas .react-flow__node.selected .ff-database-table {
+  border-color: var(--ff-primary);
+  box-shadow: 0 0 0 3px rgba(101, 70, 216, 0.16), 0 18px 38px rgba(26, 39, 74, 0.16);
+}
+
+.ff-database-canvas .react-flow__edge-textbg {
+  fill: #f8faff;
 }
 
 .ff-database-stage {
@@ -3308,6 +3332,19 @@ a {
   border-radius: 8px;
   background: #ffffff;
   box-shadow: 0 14px 34px rgba(26, 39, 74, 0.12);
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  text-align: left;
+}
+
+.ff-database-table:hover {
+  border-color: var(--ff-primary);
+  box-shadow: 0 14px 34px rgba(26, 39, 74, 0.16);
+}
+
+.ff-database-table.selected {
+  border-color: var(--ff-primary);
+  box-shadow: 0 0 0 3px rgba(101, 70, 216, 0.16), 0 18px 38px rgba(26, 39, 74, 0.16);
 }
 
 .ff-database-table header {
@@ -3392,1090 +3429,162 @@ a {
   font-weight: 800;
 }
 
-/* ============================================
-   WORKFLOW DESIGNER STYLES
-   ============================================ */
-
-/* Workflow Page Layout */
-.ff-workflow-page {
-  width: 100%;
-  max-width: 1600px;
-  margin: 0 auto;
+.ff-database-detail-panel {
+  min-width: 0;
+  max-height: 780px;
   display: grid;
-  gap: 18px;
-}
-
-.ff-workflow-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 24px;
-}
-
-.ff-workflow-header h1 {
-  margin: 0;
-  color: var(--ff-text);
-  font-size: 34px;
-  line-height: 1.1;
-  letter-spacing: 0;
-}
-
-.ff-workflow-header p {
-  max-width: 760px;
-  margin: 8px 0 0;
-  color: var(--ff-muted);
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-.ff-workflow-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-/* Workflow Layout - 3 columns */
-.ff-workflow-layout {
-  display: grid;
-  grid-template-columns: 220px 1fr 320px;
+  align-content: start;
   gap: 16px;
-  min-height: 700px;
-}
-
-.ff-workflow-layout.no-palette {
-  grid-template-columns: 1fr 320px;
-}
-
-/* Node Palette */
-.ff-workflow-palette {
-  background: var(--ff-surface);
+  overflow: auto;
+  padding: 18px;
   border: 1px solid var(--ff-border);
   border-radius: var(--ff-radius);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-height: 700px;
-  overflow-y: auto;
+  background: #ffffff;
+  box-shadow: var(--ff-shadow);
 }
 
-.ff-workflow-palette-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--ff-border-soft);
+.ff-database-detail-panel.collapsed {
+  align-content: center;
 }
 
-.ff-workflow-palette-header h3 {
-  margin: 0;
-  font-size: 14px;
-  color: var(--ff-text);
+.ff-database-detail-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: start;
 }
 
-.ff-palette-count {
-  font-size: 11px;
+.ff-database-detail-header span,
+.ff-database-detail-section .ff-section-header span,
+.ff-database-detail-metrics span {
   color: var(--ff-muted);
-  font-weight: 600;
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
 }
 
-.ff-workflow-palette-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.ff-database-detail-header h2 {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--ff-text);
+  font-size: 24px;
+  line-height: 1.1;
 }
 
-.ff-palette-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--ff-border-soft);
-  border-radius: 6px;
-  background: var(--ff-surface);
-  cursor: grab;
-  transition: all 0.15s ease;
-  text-align: left;
-  width: 100%;
+.ff-database-detail-header p {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--ff-muted);
+  font-size: 13px;
+  line-height: 1.45;
 }
 
-.ff-palette-item:hover {
-  border-color: var(--ff-primary);
-  background: #f8f6ff;
-  transform: translateY(-1px);
-}
-
-.ff-palette-item:active {
-  cursor: grabbing;
-}
-
-.ff-palette-icon {
+.ff-database-detail-header button {
   width: 32px;
   height: 32px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
+  border: 1px solid var(--ff-border);
+  border-radius: 7px;
+  color: #44506a;
+  background: #ffffff;
   font-size: 14px;
-  flex-shrink: 0;
+  font-weight: 900;
 }
 
-.ff-palette-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.ff-palette-info strong {
-  font-size: 13px;
-  color: var(--ff-text);
-}
-
-.ff-palette-info span {
-  font-size: 11px;
-  color: var(--ff-muted);
-}
-
-.ff-palette-hint {
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--ff-border-soft);
-  font-size: 11px;
-  color: var(--ff-subtle);
-  text-align: center;
-}
-
-/* Canvas Wrapper */
-.ff-workflow-canvas-wrapper {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.ff-workflow-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 12px;
-  background: var(--ff-surface);
-  border: 1px solid var(--ff-border);
-  border-radius: var(--ff-radius);
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.ff-toolbar-group {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.ff-toolbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ff-workflow-status {
-  font-size: 12px;
-  color: var(--ff-muted);
-}
-
-.ff-workflow-status strong {
-  color: var(--ff-text);
-}
-
-/* Canvas */
-.ff-workflow-canvas {
-  flex: 1;
-  min-height: 500px;
-  background: var(--ff-surface);
-  border: 1px solid var(--ff-border);
-  border-radius: var(--ff-radius);
-  overflow: hidden;
-  position: relative;
-}
-
-.ff-workflow-canvas .react-flow__attribution {
-  font-size: 9px;
-}
-
-/* Workflow Nodes (rendered inside a React Flow node wrapper, which handles
-   absolute positioning/translation — this element stays in normal flow) */
-.ff-workflow-node {
-  min-width: 160px;
-  min-height: 64px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-  border: 2px solid transparent;
-  border-radius: 10px;
-  background: var(--ff-surface);
-  box-shadow: 0 4px 12px rgba(26, 39, 74, 0.08);
-  transition: box-shadow 0.15s ease;
-  text-align: left;
-  user-select: none;
-}
-
-.ff-workflow-node:hover {
-  box-shadow: 0 6px 20px rgba(26, 39, 74, 0.14);
-}
-
-.ff-workflow-node.selected {
-  border-color: var(--ff-primary);
-  box-shadow: 0 0 0 3px rgba(101, 70, 216, 0.15), 0 8px 24px rgba(26, 39, 74, 0.12);
-}
-
-.ff-workflow-node .react-flow__handle {
-  width: 9px;
-  height: 9px;
-  background: var(--ff-muted);
-  border: 2px solid var(--ff-surface);
-}
-
-.ff-workflow-node .react-flow__handle:hover {
-  background: var(--ff-primary);
-}
-
-.ff-workflow-node.start {
-  border-left: 4px solid #45b965;
-}
-
-.ff-workflow-node.end {
-  border-left: 4px solid #ef476f;
-}
-
-.ff-workflow-node.task {
-  border-left: 4px solid #6546d8;
-}
-
-.ff-workflow-node.approval {
-  border-left: 4px solid #3678dc;
-}
-
-.ff-workflow-node.condition {
-  border-left: 4px solid #f7b538;
-}
-
-.ff-workflow-node.notification {
-  border-left: 4px solid #d48a1f;
-}
-
-.ff-workflow-node-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-size: 16px;
-  flex-shrink: 0;
-}
-
-.ff-workflow-node-content {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.ff-workflow-node-content strong {
-  font-size: 13px;
-  color: var(--ff-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.ff-workflow-node-content span {
-  font-size: 11px;
-  color: var(--ff-muted);
-}
-
-/* Empty State */
-.ff-workflow-empty-state {
-  position: absolute;
-  z-index: 5;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  text-align: center;
-  padding: 40px;
-  max-width: 420px;
-}
-
-.ff-empty-icon {
-  font-size: 48px;
-  margin-bottom: 16px;
-  display: block;
-}
-
-.ff-workflow-empty-state strong {
-  display: block;
-  font-size: 20px;
-  color: var(--ff-text);
-  margin-bottom: 8px;
-}
-
-.ff-workflow-empty-state p {
-  color: var(--ff-muted);
-  font-size: 14px;
-  margin-bottom: 20px;
-  line-height: 1.5;
-}
-
-.ff-empty-actions {
-  display: flex;
-  gap: 10px;
-  justify-content: center;
-  flex-wrap: wrap;
-}
-
-/* Properties Panel */
-.ff-workflow-properties {
-  background: var(--ff-surface);
-  border: 1px solid var(--ff-border);
-  border-radius: var(--ff-radius);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-height: 700px;
-  overflow-y: auto;
-}
-
-.ff-workflow-properties-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 200px;
-  color: var(--ff-muted);
-  font-size: 13px;
-  text-align: center;
-}
-
-.ff-workflow-properties-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--ff-border-soft);
-}
-
-.ff-workflow-properties-header h3 {
-  margin: 0;
-  font-size: 14px;
-  color: var(--ff-text);
-}
-
-.ff-workflow-status-badge {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 3px 12px;
-  border-radius: 12px;
-  text-transform: uppercase;
-}
-
-.ff-workflow-status-badge.active {
-  background: #e4f7e9;
-  color: #178449;
-}
-
-.ff-workflow-status-badge.draft {
-  background: #edf1f7;
-  color: #65708a;
-}
-
-.ff-workflow-status-badge.archived {
-  background: #ffe7ec;
-  color: #c5324e;
-}
-
-.ff-node-type-badge {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 12px;
-  text-transform: uppercase;
-}
-
-.ff-node-type-badge.start {
-  background: #e4f7e9;
-  color: #178449;
-}
-
-.ff-node-type-badge.end {
-  background: #ffe7ec;
-  color: #c5324e;
-}
-
-.ff-node-type-badge.task {
-  background: #eee9ff;
-  color: #5b3dcc;
-}
-
-.ff-node-type-badge.approval {
-  background: #e8f1ff;
-  color: #2864bd;
-}
-
-.ff-node-type-badge.condition {
-  background: #fff3d5;
-  color: #9b650d;
-}
-
-.ff-node-type-badge.notification {
-  background: #fef3e0;
-  color: #9b6f1f;
-}
-
-.ff-connection-badge {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 12px;
-  background: #edf1f7;
-  color: #65708a;
-  text-transform: uppercase;
-}
-
-.ff-workflow-properties-form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.ff-workflow-properties-form label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.ff-workflow-properties-form label span {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--ff-text);
-}
-
-.ff-workflow-properties-form input,
-.ff-workflow-properties-form textarea,
-.ff-workflow-properties-form select {
-  padding: 8px 12px;
-  border: 1px solid var(--ff-border);
-  border-radius: 6px;
-  font-size: 13px;
-  background: var(--ff-surface);
-  color: var(--ff-text);
-  transition: border-color 0.15s ease;
-  width: 100%;
-}
-
-.ff-workflow-properties-form input:focus,
-.ff-workflow-properties-form textarea:focus,
-.ff-workflow-properties-form select:focus {
-  outline: none;
-  border-color: var(--ff-primary);
-  box-shadow: 0 0 0 3px rgba(101, 70, 216, 0.1);
-}
-
-.ff-workflow-properties-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 4px;
-}
-
-.ff-workflow-properties-actions .ff-button {
-  flex: 1;
-  min-width: 80px;
-}
-
-.ff-workflow-node-metadata {
-  margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--ff-border-soft);
-}
-
-.ff-workflow-node-metadata dl {
+.ff-database-detail-metrics {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 4px 16px;
-  margin: 0;
-  font-size: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
 }
 
-.ff-workflow-node-metadata dt {
-  color: var(--ff-muted);
-  font-weight: 600;
-}
-
-.ff-workflow-node-metadata dd {
-  margin: 0;
-  color: var(--ff-text);
-  font-family: monospace;
-  font-size: 11px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Validation Panel */
-.ff-workflow-validation {
-  background: var(--ff-surface);
-  border: 1px solid var(--ff-border);
-  border-radius: var(--ff-radius);
-  overflow: hidden;
-}
-
-.ff-workflow-validation.valid {
-  border-color: #45b965;
-}
-
-.ff-workflow-validation.invalid {
-  border-color: #ef476f;
-}
-
-.ff-validation-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 16px;
-  cursor: pointer;
-  user-select: none;
-}
-
-.ff-validation-header:hover {
-  background: var(--ff-bg);
-}
-
-.ff-validation-status {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.ff-validation-badge {
-  font-size: 12px;
-  font-weight: 700;
-  padding: 3px 12px;
-  border-radius: 12px;
-}
-
-.ff-validation-badge.pass {
-  background: #e4f7e9;
-  color: #178449;
-}
-
-.ff-validation-badge.fail {
-  background: #ffe7ec;
-  color: #c5324e;
-}
-
-.ff-validation-summary {
-  font-size: 12px;
-  color: var(--ff-muted);
-}
-
-.ff-validation-toggle {
-  background: none;
+.ff-database-detail-metrics div {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  padding: 12px;
   border: 1px solid var(--ff-border-soft);
-  border-radius: 4px;
-  width: 24px;
-  height: 24px;
-  font-size: 14px;
-  color: var(--ff-muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  border-radius: 7px;
+  background: #fbfcff;
 }
 
-.ff-validation-body {
-  padding: 12px 16px 16px;
-  border-top: 1px solid var(--ff-border-soft);
-}
-
-/* Validation Tabs */
-.ff-validation-tabs {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 12px;
-  border-bottom: 1px solid var(--ff-border-soft);
-}
-
-.ff-validation-tab {
-  padding: 6px 14px;
-  border: none;
-  background: transparent;
-  color: var(--ff-muted);
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-  transition: all 0.15s ease;
-}
-
-.ff-validation-tab:hover {
+.ff-database-detail-metrics strong {
   color: var(--ff-text);
+  font-size: 22px;
+  line-height: 1;
 }
 
-.ff-validation-tab.active {
-  color: var(--ff-primary);
-  border-bottom-color: var(--ff-primary);
-}
-
-.ff-validation-metrics {
+.ff-database-detail-section {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.ff-metric-item {
-  text-align: center;
-  padding: 8px;
-  background: var(--ff-bg);
-  border-radius: 6px;
-}
-
-.ff-metric-item strong {
-  display: block;
-  font-size: 20px;
-  color: var(--ff-text);
-}
-
-.ff-metric-item span {
-  font-size: 11px;
-  color: var(--ff-muted);
-}
-
-.ff-metric-item.warning strong {
-  color: #f7b538;
-}
-
-.ff-validation-issues {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-height: 150px;
-  overflow-y: auto;
-}
-
-.ff-issue-item {
-  display: flex;
-  align-items: center;
   gap: 10px;
-  padding: 8px 12px;
-  border-radius: 6px;
-  font-size: 13px;
 }
 
-.ff-issue-item.error {
-  background: #fff7ed;
-  border-left: 3px solid #ef476f;
-}
-
-.ff-issue-item.warning {
-  background: #fffaf0;
-  border-left: 3px solid #f7b538;
-}
-
-.ff-issue-item.info {
-  background: #f4f8ff;
-  border-left: 3px solid #3678dc;
-}
-
-.ff-issue-icon {
-  font-size: 14px;
-  flex-shrink: 0;
-}
-
-.ff-issue-message {
-  flex: 1;
-  color: var(--ff-text);
-}
-
-.ff-issue-locate {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 10px;
-  border: 1px solid var(--ff-border);
-  border-radius: 4px;
-  background: var(--ff-surface);
-  color: var(--ff-text);
-  cursor: pointer;
-}
-
-.ff-issue-locate:hover {
-  background: var(--ff-bg);
-}
-
-/* Simulation Results */
-.ff-simulation-results {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.ff-simulation-metrics {
+.ff-database-detail-fields,
+.ff-database-detail-relationships {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.ff-database-detail-fields article,
+.ff-database-detail-relationships article,
+.ff-database-detail-empty {
+  min-width: 0;
+  display: grid;
   gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 7px;
+  background: #fbfcff;
 }
 
-.ff-simulation-path {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 200px;
-  overflow-y: auto;
-  padding: 8px;
-  background: var(--ff-bg);
-  border-radius: 6px;
-}
-
-.ff-simulation-path > strong {
-  font-size: 12px;
-  color: var(--ff-muted);
-  margin-bottom: 4px;
-}
-
-.ff-simulation-step {
+.ff-database-detail-fields article > div:first-child,
+.ff-database-detail-relationships article > div:first-child {
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: background 0.15s ease;
-  font-size: 13px;
-}
-
-.ff-simulation-step:hover {
-  background: var(--ff-border-soft);
-}
-
-.ff-simulation-step.start {
-  border-left: 3px solid #45b965;
-}
-
-.ff-simulation-step.end {
-  border-left: 3px solid #ef476f;
-}
-
-.ff-simulation-step.task {
-  border-left: 3px solid #6546d8;
-}
-
-.ff-simulation-step.approval {
-  border-left: 3px solid #3678dc;
-}
-
-.ff-simulation-step.condition {
-  border-left: 3px solid #f7b538;
-}
-
-.ff-simulation-step.notification {
-  border-left: 3px solid #d48a1f;
-}
-
-.ff-step-number {
-  font-weight: 700;
-  color: var(--ff-muted);
-  font-size: 11px;
-  min-width: 24px;
-}
-
-.ff-step-label {
-  flex: 1;
-  color: var(--ff-text);
-}
-
-.ff-step-type {
-  font-size: 10px;
-  color: var(--ff-muted);
-  text-transform: uppercase;
-  font-weight: 600;
-}
-
-.ff-step-edge {
-  font-size: 11px;
-  color: var(--ff-primary);
-  font-style: italic;
-}
-
-.ff-simulation-unvisited {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px;
-  background: #fff7ed;
-  border-radius: 6px;
-  border: 1px solid #ffd5b5;
-}
-
-.ff-simulation-unvisited > strong {
-  font-size: 12px;
-  color: #9d3d12;
-}
-
-.ff-unvisited-node {
-  display: flex;
   justify-content: space-between;
-  padding: 4px 8px;
-  font-size: 13px;
-  cursor: pointer;
-  border-radius: 4px;
+  gap: 10px;
 }
 
-.ff-unvisited-node:hover {
-  background: rgba(255, 213, 181, 0.3);
-}
-
-.ff-unvisited-node .ff-node-type {
-  font-size: 10px;
-  color: var(--ff-muted);
-  text-transform: uppercase;
-}
-
-.ff-validation-actions {
-  margin-top: 12px;
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.ff-validation-empty,
-.ff-validation-error,
-.ff-validation-loading {
-  padding: 16px;
-  text-align: center;
-  color: var(--ff-muted);
-  font-size: 13px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-
-.ff-validation-error {
-  color: #c5324e;
-}
-
-.ff-metric-item.error strong {
-  color: #ef476f;
-}
-
-/* Node Palette - search + empty state */
-.ff-palette-search {
-  padding: 8px 10px;
-  border: 1px solid var(--ff-border);
-  border-radius: 6px;
-  font-size: 12px;
+.ff-database-detail-fields strong,
+.ff-database-detail-relationships strong,
+.ff-database-detail-empty strong {
+  overflow-wrap: anywhere;
   color: var(--ff-text);
-  background: var(--ff-surface);
+  font-size: 13px;
 }
 
-.ff-palette-search:focus {
-  outline: none;
-  border-color: var(--ff-primary);
-  box-shadow: 0 0 0 2px rgba(101, 70, 216, 0.12);
-}
-
-.ff-palette-empty {
-  padding: 16px 8px;
-  text-align: center;
-  font-size: 12px;
+.ff-database-detail-fields article > div:first-child span,
+.ff-database-detail-relationships article > div:first-child span {
+  flex: 0 0 auto;
   color: var(--ff-muted);
-}
-
-/* Toolbar small button variant (e.g. Auto Arrange) */
-.ff-button-small {
-  height: 32px;
-  padding: 0 12px;
-  font-size: 12px;
-  width: auto;
-}
-
-/* Node Properties - tabs */
-.ff-properties-tabs {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid var(--ff-border-soft);
-  margin-bottom: 4px;
-}
-
-.ff-properties-tab {
-  flex: 1;
-  padding: 8px 4px;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ff-muted);
-  background: transparent;
-  border: none;
-  border-bottom: 2px solid transparent;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.ff-properties-tab:hover {
-  color: var(--ff-text);
-}
-
-.ff-properties-tab.active {
-  color: var(--ff-primary);
-  border-bottom-color: var(--ff-primary);
-}
-
-.ff-properties-hint {
-  margin: 0;
   font-size: 11px;
+  font-weight: 800;
+}
+
+.ff-database-detail-fields p,
+.ff-database-detail-relationships p,
+.ff-database-detail-empty p {
+  margin: 0;
+  overflow-wrap: anywhere;
   color: var(--ff-muted);
+  font-size: 12px;
   line-height: 1.4;
 }
 
-.ff-inline-fields {
-  display: flex;
-  gap: 8px;
-}
-
-.ff-inline-fields input {
-  flex: 1;
-}
-
-.ff-inline-fields select {
-  flex: 1;
-}
-
-/* Toggle switch rows (Allow Rejection, Allow Reassignment, Require Comment) */
-.ff-toggle-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-direction: row;
-}
-
-.ff-toggle-row > span:first-child {
-  font-size: 13px;
-  color: var(--ff-text);
-  font-weight: 500;
-}
-
-.ff-toggle-switch {
-  position: relative;
-  display: inline-block;
-  width: 36px;
-  height: 20px;
-  flex-shrink: 0;
-}
-
-.ff-toggle-switch input {
-  position: absolute;
-  inset: 0;
-  margin: 0;
-  opacity: 0;
-  cursor: pointer;
-  z-index: 1;
-}
-
-.ff-toggle-track {
-  position: absolute;
-  inset: 0;
-  background: var(--ff-border);
-  border-radius: 999px;
-  transition: background 0.15s ease;
-}
-
-.ff-toggle-track::before {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 16px;
-  height: 16px;
-  background: var(--ff-surface);
-  border-radius: 50%;
-  transition: transform 0.15s ease;
-  box-shadow: 0 1px 2px rgba(17, 25, 54, 0.25);
-}
-
-.ff-toggle-switch input:checked + .ff-toggle-track {
-  background: var(--ff-primary);
-}
-
-.ff-toggle-switch input:checked + .ff-toggle-track::before {
-  transform: translateX(16px);
-}
-
-/* Outgoing paths list (Conditions tab) */
-.ff-outgoing-paths {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.ff-outgoing-paths-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ff-muted);
-}
-
-.ff-outgoing-path-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--ff-border-soft);
-  border-radius: 6px;
-  background: var(--ff-surface);
-  font-size: 12px;
-  color: var(--ff-text);
-  cursor: pointer;
-  text-align: left;
-}
-
-.ff-outgoing-path-item:hover {
-  border-color: var(--ff-primary);
-  background: #f8f6ff;
-}
-
-.ff-outgoing-path-target {
-  color: var(--ff-muted);
-  font-size: 11px;
-}
-
-/* Edge label presets (Yes/No/Approved/Rejected) */
-.ff-preset-chips {
+.ff-database-detail-badges {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: -4px;
 }
 
-.ff-preset-chip {
-  padding: 4px 10px;
-  font-size: 11px;
-  font-weight: 600;
-  border: 1px solid var(--ff-border);
-  border-radius: 999px;
-  background: var(--ff-bg);
-  color: var(--ff-muted);
-  cursor: pointer;
+.ff-database-detail-badges span {
+  padding: 4px 7px;
+  border-radius: 5px;
+  color: #39435c;
+  background: #eef4ff;
+  font-size: 10px;
+  font-weight: 900;
+  text-transform: uppercase;
 }
-
-.ff-preset-chip:hover {
-  border-color: var(--ff-primary);
-  color: var(--ff-primary);
-}
-
-/* ============================================
-   END WORKFLOW DESIGNER STYLES
-   ============================================ */
 
 .ff-workspace-page {
   width: 100%;
@@ -4674,905 +3783,6 @@ a {
   height: 8px;
 }
 
-/* ============================================
-   API DESIGNER STYLES (merged from T-037APIDesignerEndpointList)
-   ============================================ */
-
-.ff-api-designer-page {
-  width: 100%;
-  min-width: 0;
-  display: grid;
-  gap: 18px;
-  max-width: 1600px;
-  margin: 0 auto;
-}
-
-.ff-api-designer-summary {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(180px, 1fr));
-  gap: 14px;
-}
-
-.ff-api-designer-summary > div {
-  display: grid;
-  gap: 8px;
-  min-height: 92px;
-  padding: 16px;
-  border: 1px solid var(--ff-border);
-  border-radius: var(--ff-radius);
-  background: #ffffff;
-  box-shadow: var(--ff-shadow);
-}
-
-.ff-api-designer-summary span,
-.ff-api-panel-header span,
-.ff-api-detail-heading span,
-.ff-api-detail-form label > span,
-.ff-api-readonly-grid span {
-  color: var(--ff-muted);
-  font-size: 11px;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.ff-api-designer-summary strong {
-  overflow: hidden;
-  color: var(--ff-text);
-  font-size: 22px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ff-api-designer-layout {
-  display: grid;
-  grid-template-columns: minmax(300px, 0.8fr) minmax(0, 1.5fr);
-  gap: 16px;
-  align-items: start;
-}
-
-.ff-api-panel {
-  min-width: 0;
-  display: grid;
-  gap: 14px;
-  padding: 16px;
-  border: 1px solid var(--ff-border);
-  border-radius: var(--ff-radius);
-  background: #ffffff;
-  box-shadow: var(--ff-shadow);
-}
-
-.ff-api-list-panel {
-  align-content: start;
-}
-
-.ff-api-panel-header,
-.ff-api-detail-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.ff-api-panel-header strong {
-  display: inline-grid;
-  place-items: center;
-  min-width: 28px;
-  height: 28px;
-  border-radius: 7px;
-  color: var(--ff-primary-dark);
-  background: #edf0ff;
-  font-size: 12px;
-}
-
-.ff-api-endpoint-list {
-  display: grid;
-  gap: 9px;
-}
-
-.ff-api-endpoint-item {
-  width: 100%;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  min-height: 68px;
-  padding: 11px;
-  border: 1px solid var(--ff-border-soft);
-  border-radius: 7px;
-  color: var(--ff-text);
-  background: #fbfcff;
-  text-align: left;
-}
-
-.ff-api-endpoint-item:hover,
-.ff-api-endpoint-item.selected {
-  border-color: rgba(101, 70, 216, 0.34);
-  background: #f4f1ff;
-}
-
-.ff-api-endpoint-item > span:last-child {
-  min-width: 0;
-  display: grid;
-  gap: 4px;
-}
-
-.ff-api-endpoint-item strong,
-.ff-api-endpoint-item small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ff-api-endpoint-item strong {
-  font-size: 13px;
-}
-
-.ff-api-endpoint-item small {
-  color: var(--ff-muted);
-  font-size: 12px;
-}
-
-.ff-api-method {
-  display: inline-grid;
-  place-items: center;
-  min-width: 58px;
-  min-height: 28px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  color: #2f3a56;
-  background: #edf1f8;
-  font-size: 11px;
-  font-weight: 900;
-}
-
-.ff-api-method-get {
-  color: #1d6b43;
-  background: #e2f7eb;
-}
-
-.ff-api-method-post {
-  color: #2b62b3;
-  background: #e7f0ff;
-}
-
-.ff-api-method-put,
-.ff-api-method-patch {
-  color: #8a5b0f;
-  background: #fff2d0;
-}
-
-.ff-api-method-delete {
-  color: #a22f46;
-  background: #ffe4ea;
-}
-
-.ff-api-empty-state {
-  display: grid;
-  gap: 8px;
-  padding: 24px 18px;
-  border: 1px dashed var(--ff-border);
-  border-radius: 7px;
-  color: var(--ff-muted);
-  background: #fbfcff;
-  text-align: center;
-}
-
-.ff-api-empty-state strong {
-  color: var(--ff-text);
-  font-size: 15px;
-}
-
-.ff-api-empty-state p {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.ff-api-loading-list {
-  display: grid;
-  gap: 10px;
-}
-
-.ff-api-loading-list span {
-  height: 68px;
-  border-radius: 7px;
-  background: linear-gradient(90deg, #f3f6fb, #e9eef8, #f3f6fb);
-  background-size: 200% 100%;
-  animation: ff-loading-pulse 1.4s ease-in-out infinite;
-}
-
-.ff-api-detail-panel {
-  align-content: start;
-}
-
-.ff-api-detail-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 14px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--ff-border-soft);
-}
-
-.ff-api-detail-heading h2,
-.ff-api-detail-heading p {
-  margin: 0;
-}
-
-.ff-api-detail-heading h2 {
-  margin-top: 5px;
-  color: var(--ff-text);
-  font-size: 24px;
-  line-height: 1.16;
-}
-
-.ff-api-detail-heading p {
-  margin-top: 5px;
-  color: var(--ff-muted);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.ff-api-detail-form {
-  display: grid;
-  gap: 14px;
-}
-
-.ff-api-detail-form label {
-  display: grid;
-  gap: 7px;
-}
-
-.ff-api-detail-form input,
-.ff-api-detail-form select,
-.ff-api-detail-form textarea {
-  width: 100%;
-  min-height: 42px;
-  padding: 9px 11px;
-  border: 1px solid var(--ff-border);
-  border-radius: 7px;
-  outline: 0;
-  color: var(--ff-text);
-  background: #ffffff;
-}
-
-.ff-api-detail-form textarea {
-  min-height: 108px;
-  resize: vertical;
-}
-
-.ff-api-detail-form input:focus,
-.ff-api-detail-form select:focus,
-.ff-api-detail-form textarea:focus {
-  border-color: var(--ff-primary);
-  box-shadow: 0 0 0 3px rgba(101, 70, 216, 0.1);
-}
-
-.ff-api-detail-form input[aria-invalid="true"] {
-  border-color: var(--ff-red);
-}
-
-.ff-api-form-grid,
-.ff-api-readonly-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.ff-api-readonly-grid > div {
-  min-width: 0;
-  display: grid;
-  gap: 6px;
-  padding: 12px;
-  border: 1px solid var(--ff-border-soft);
-  border-radius: 7px;
-  background: #fbfcff;
-}
-
-.ff-api-readonly-grid strong {
-  overflow-wrap: anywhere;
-  color: var(--ff-text);
-  font-size: 13px;
-}
-
-.ff-api-deferred-note {
-  padding: 12px;
-  border: 1px solid #dce4f4;
-  border-radius: 7px;
-  color: #4d5b78;
-  background: #f8fbff;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-@keyframes ff-loading-pulse {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
-}
-
-@media (max-width: 980px) {
-  .ff-api-designer-layout,
-  .ff-api-designer-summary {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 640px) {
-  .ff-api-form-grid,
-  .ff-api-readonly-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .ff-api-detail-heading {
-    align-items: stretch;
-    flex-direction: column;
-  }
-}
-
-/* ============================================
-   END API DESIGNER STYLES
-   ============================================ */
-
-@media (max-width: 1500px) {
-  .ff-sidebar {
-    width: 232px;
-    flex-basis: 232px;
-    gap: 18px;
-    padding: 20px 12px;
-  }
-
-  .ff-brand {
-    font-size: 19px;
-  }
-
-  .ff-nav-section a {
-    gap: 8px;
-    padding: 8px 10px;
-  }
-
-  .ff-main-content {
-    padding: 24px;
-  }
-
-  .ff-stats-grid {
-    grid-template-columns: repeat(3, minmax(180px, 1fr));
-  }
-
-  .ff-dashboard-grid {
-    grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.35fr);
-  }
-
-  .ff-feature-grid {
-    grid-template-columns: repeat(2, minmax(260px, 1fr));
-  }
-
-  .ff-workspace-grid {
-    grid-template-columns: repeat(2, minmax(260px, 1fr));
-  }
-
-  .ff-model-grid {
-    grid-template-columns: repeat(2, minmax(260px, 1fr));
-  }
-
-  .ff-settings-grid {
-    grid-template-columns: repeat(2, minmax(260px, 1fr));
-  }
-
-  .ff-timeline-card,
-  .ff-kanban-card {
-    grid-column: span 1;
-  }
-
-  /* Workflow responsive */
-  .ff-workflow-layout {
-    grid-template-columns: 200px 1fr 280px;
-  }
-
-  .ff-workflow-layout.no-palette {
-    grid-template-columns: 1fr 280px;
-  }
-}
-
-@media (max-width: 1280px) {
-  .ff-stats-grid {
-    grid-template-columns: repeat(3, minmax(170px, 1fr));
-  }
-
-  .ff-dashboard-grid {
-    grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.15fr);
-  }
-
-  .ff-timeline-card {
-    overflow-x: auto;
-  }
-}
-
-@media (max-width: 1200px) {
-  .ff-header {
-    flex-wrap: wrap;
-    gap: 12px;
-    padding: 14px 18px;
-  }
-
-  .ff-project-picker {
-    flex: 1 1 320px;
-  }
-
-  .ff-header-search {
-    order: 3;
-    flex: 1 1 100%;
-    min-width: 0;
-    margin-left: 0;
-  }
-
-  .ff-header-actions {
-    margin-left: auto;
-  }
-
-  .ff-main-content {
-    padding: 18px;
-  }
-
-  .ff-stats-grid {
-    grid-template-columns: repeat(2, minmax(220px, 1fr));
-  }
-
-  .ff-dashboard-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ff-feature-hero {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .ff-workspace-hero {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .ff-architecture-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .ff-architecture-actions,
-  .ff-architecture-toolbar {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .ff-architecture-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .ff-architecture-details {
-    border-top: 1px solid var(--ff-border);
-    border-left: 0;
-  }
-
-  .ff-feature-actions {
-    justify-content: flex-start;
-  }
-
-  .ff-model-catalog-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .ff-relationship-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .ff-route-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .ff-relationship-node-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .ff-feature-metrics,
-  .ff-feature-grid,
-  .ff-workspace-metrics,
-  .ff-workspace-grid,
-  .ff-database-summary,
-  .ff-settings-grid {
-    grid-template-columns: repeat(2, minmax(220px, 1fr));
-  }
-
-  .ff-timeline-card,
-  .ff-kanban-card {
-    grid-column: auto;
-  }
-
-  /* Workflow responsive */
-  .ff-workflow-layout {
-    grid-template-columns: 1fr 280px;
-    grid-template-rows: auto 1fr;
-  }
-
-  .ff-workflow-layout.no-palette {
-    grid-template-rows: 1fr;
-  }
-
-  .ff-workflow-palette {
-    grid-row: 1;
-    grid-column: 1;
-    max-height: none;
-    flex-direction: row;
-    flex-wrap: wrap;
-    padding: 12px 16px;
-  }
-
-  .ff-workflow-palette-header {
-    width: 100%;
-  }
-
-  .ff-workflow-palette-list {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-
-  .ff-palette-item {
-    width: auto;
-    min-width: 120px;
-    flex: 1;
-  }
-
-  .ff-workflow-canvas-wrapper {
-    grid-row: 2;
-    grid-column: 1;
-  }
-
-  .ff-workflow-properties {
-    grid-row: 1 / 3;
-    grid-column: 2;
-    max-height: none;
-  }
-}
-
-@media (max-width: 900px) {
-  .ff-shell-body {
-    flex-direction: column;
-  }
-
-  .ff-sidebar {
-    position: static;
-    width: 100%;
-    height: auto;
-    flex-basis: auto;
-    padding: 18px;
-  }
-
-  .ff-sidebar-nav {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .ff-sprint-card {
-    margin-top: 0;
-  }
-
-  .ff-header {
-    flex-wrap: wrap;
-    padding: 16px;
-  }
-
-  .ff-project-picker,
-  .ff-header-search,
-  .ff-header-actions {
-    flex-basis: 100%;
-    width: 100%;
-    min-width: 0;
-    margin-left: 0;
-  }
-
-  .ff-header-actions {
-    justify-content: space-between;
-  }
-
-  .ff-notifications-menu {
-    flex: 1 1 100%;
-    width: 100%;
-  }
-
-  .ff-notification-button {
-    width: 100%;
-    height: 40px;
-    justify-content: flex-start;
-    padding: 0 12px;
-    border: 1px solid var(--ff-border);
-    border-radius: 7px;
-    background: #ffffff;
-  }
-
-  .ff-notification-label {
-    display: inline;
-  }
-
-  .ff-notification-badge {
-    top: 11px;
-    right: 12px;
-  }
-
-  .ff-notifications-panel {
-    position: static;
-    width: 100%;
-    margin-top: 10px;
-  }
-
-  .ff-main-content {
-    padding: 16px;
-  }
-
-  .ff-dashboard-top {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .ff-dashboard-actions {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
-  .ff-project-switcher {
-    flex: 1 1 220px;
-  }
-
-  .ff-project-switcher-button {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .ff-project-switcher-menu {
-    right: auto;
-    left: 0;
-    width: min(360px, calc(100vw - 32px));
-  }
-}
-
-@media (max-width: 768px) {
-  .ff-sidebar-nav,
-  .ff-stats-grid,
-  .ff-feature-strip,
-  .ff-feature-metrics,
-  .ff-feature-grid,
-  .ff-workspace-strip,
-  .ff-workspace-metrics,
-  .ff-workspace-grid,
-  .ff-database-summary,
-  .ff-model-grid,
-  .ff-settings-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .ff-workspace-list article {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .ff-workspace-list article .ff-tag {
-    grid-column: 2;
-    justify-self: start;
-  }
-
-  .ff-model-catalog-state.error {
-    grid-template-columns: 1fr;
-  }
-
-  .ff-field-drawer {
-    width: 100%;
-  }
-
-  .ff-field-drawer-body {
-    padding: 16px;
-  }
-
-  .ff-field-form-row {
-    grid-template-columns: 1fr;
-  }
-
-  .ff-relationship-node-grid,
-  .ff-relationship-form-row {
-    grid-template-columns: 1fr;
-  }
-
-  .ff-relationship-edge {
-    grid-template-columns: 1fr;
-  }
-
-  .ff-relationship-edge::before,
-  .ff-relationship-edge::after {
-    display: none;
-  }
-
-  .ff-relationship-row-main,
-  .ff-relationship-row-actions {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .ff-route-row-main,
-  .ff-route-row-actions {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .ff-model-card-footer {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .ff-model-card-actions {
-    justify-content: flex-start;
-  }
-
-  .ff-task-overview {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .ff-activity-item,
-  .ff-graph-item {
-    grid-template-columns: auto 1fr;
-  }
-
-  .ff-activity-item .ff-tag,
-  .ff-graph-item > span:last-child {
-    grid-column: 2;
-    justify-self: start;
-  }
-
-  .ff-milestone-item {
-    grid-template-columns: 38px 1fr;
-  }
-
-  .ff-milestone-item > span:not(.ff-milestone-icon) {
-    grid-column: 2;
-  }
-
-  .ff-progress.slim {
-    grid-column: 2;
-  }
-
-  .ff-button {
-    flex: 1 1 140px;
-  }
-
-  .ff-project-switcher {
-    flex: 1 1 100%;
-    width: 100%;
-  }
-
-  .ff-project-switcher-menu {
-    position: static;
-    width: 100%;
-    margin-top: 10px;
-  }
-
-  /* Workflow responsive */
-  .ff-workflow-layout {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto 1fr;
-  }
-
-  .ff-workflow-palette {
-    grid-row: 1;
-    grid-column: 1;
-  }
-
-  .ff-workflow-palette-list {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-
-  .ff-palette-item {
-    min-width: 100px;
-    flex: 0 0 auto;
-  }
-
-  .ff-workflow-canvas-wrapper {
-    grid-row: 2;
-    grid-column: 1;
-  }
-
-  .ff-workflow-properties {
-    grid-row: 3;
-    grid-column: 1;
-    max-height: 400px;
-  }
-
-  .ff-workflow-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .ff-workflow-header-actions {
-    width: 100%;
-  }
-
-  .ff-workflow-node {
-    min-width: 120px;
-    min-height: 54px;
-    padding: 8px 12px;
-  }
-
-  .ff-workflow-node-icon {
-    width: 28px;
-    height: 28px;
-    font-size: 12px;
-  }
-
-  .ff-workflow-node-content strong {
-    font-size: 12px;
-  }
-
-  .ff-validation-metrics {
-    grid-template-columns: repeat(2, 1fr);
-  }
-
-  .ff-simulation-metrics {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 480px) {
-  .ff-workflow-node {
-    min-width: 100px;
-    min-height: 48px;
-    padding: 6px 10px;
-    gap: 8px;
-  }
-
-  .ff-workflow-node-icon {
-    width: 24px;
-    height: 24px;
-    font-size: 10px;
-  }
-
-  .ff-workflow-node-content strong {
-    font-size: 11px;
-  }
-
-  .ff-workflow-node-content span {
-    font-size: 9px;
-  }
-
-  .ff-palette-item {
-    min-width: 80px;
-    padding: 6px 10px;
-  }
-
-  .ff-palette-icon {
-    width: 24px;
-    height: 24px;
-    font-size: 10px;
-  }
-
-  .ff-palette-info strong {
-    font-size: 11px;
-  }
-
-  .ff-palette-info span {
-    font-size: 9px;
-  }
-
-  .ff-workflow-toolbar {
-    padding: 6px 8px;
-  }
-
-  .ff-validation-metrics {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .ff-simulation-metrics {
-    grid-template-columns: 1fr 1fr;
-  }
-}
 /* ============================================
    API DESIGNER STYLES
    ============================================ */
@@ -6471,5 +4681,578 @@ a {
   .ff-uibuilder-pages,
   .ff-uibuilder-settings {
     max-height: 320px;
+  }
+}
+
+/* ============================================
+   END UI BUILDER STYLES
+   ============================================ */
+
+@media (max-width: 1500px) {
+  .ff-sidebar {
+    width: 232px;
+    flex-basis: 232px;
+    gap: 18px;
+    padding: 20px 12px;
+  }
+
+  .ff-brand {
+    font-size: 19px;
+  }
+
+  .ff-nav-section a {
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .ff-main-content {
+    padding: 24px;
+  }
+
+  .ff-stats-grid {
+    grid-template-columns: repeat(3, minmax(180px, 1fr));
+  }
+
+  .ff-dashboard-grid {
+    grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.35fr);
+  }
+
+  .ff-feature-grid {
+    grid-template-columns: repeat(2, minmax(260px, 1fr));
+  }
+
+  .ff-workspace-grid {
+    grid-template-columns: repeat(2, minmax(260px, 1fr));
+  }
+
+  .ff-model-grid {
+    grid-template-columns: repeat(2, minmax(260px, 1fr));
+  }
+
+  .ff-settings-grid {
+    grid-template-columns: repeat(2, minmax(260px, 1fr));
+  }
+
+  .ff-timeline-card,
+  .ff-kanban-card {
+    grid-column: span 1;
+  }
+
+  /* Workflow responsive */
+  .ff-workflow-layout {
+    grid-template-columns: 200px 1fr 280px;
+  }
+
+  .ff-workflow-layout.no-palette {
+    grid-template-columns: 1fr 280px;
+  }
+}
+
+@media (max-width: 1280px) {
+  .ff-stats-grid {
+    grid-template-columns: repeat(3, minmax(170px, 1fr));
+  }
+
+  .ff-dashboard-grid {
+    grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.15fr);
+  }
+
+  .ff-timeline-card {
+    overflow-x: auto;
+  }
+}
+
+@media (max-width: 1200px) {
+  .ff-header {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 18px;
+  }
+
+  .ff-project-picker {
+    flex: 1 1 320px;
+  }
+
+  .ff-header-search {
+    order: 3;
+    flex: 1 1 100%;
+    min-width: 0;
+    margin-left: 0;
+  }
+
+  .ff-header-actions {
+    margin-left: auto;
+  }
+
+  .ff-main-content {
+    padding: 18px;
+  }
+
+  .ff-stats-grid {
+    grid-template-columns: repeat(2, minmax(220px, 1fr));
+  }
+
+  .ff-dashboard-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ff-feature-hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ff-workspace-hero {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ff-architecture-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ff-architecture-actions,
+  .ff-architecture-toolbar {
+    justify-content: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .ff-architecture-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-database-explorer-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-database-detail-panel {
+    max-height: none;
+  }
+
+  .ff-architecture-details {
+    border-top: 1px solid var(--ff-border);
+    border-left: 0;
+  }
+
+  .ff-feature-actions {
+    justify-content: flex-start;
+  }
+
+  .ff-model-catalog-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ff-relationship-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-route-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-relationship-node-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ff-feature-metrics,
+  .ff-feature-grid,
+  .ff-workspace-metrics,
+  .ff-workspace-grid,
+  .ff-database-summary,
+  .ff-settings-grid {
+    grid-template-columns: repeat(2, minmax(220px, 1fr));
+  }
+
+  .ff-timeline-card,
+  .ff-kanban-card {
+    grid-column: auto;
+  }
+
+  /* Workflow responsive */
+  .ff-workflow-layout {
+    grid-template-columns: 1fr 280px;
+    grid-template-rows: auto 1fr;
+  }
+
+  .ff-workflow-layout.no-palette {
+    grid-template-rows: 1fr;
+  }
+
+  .ff-workflow-palette {
+    grid-row: 1;
+    grid-column: 1;
+    max-height: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+  }
+
+  .ff-workflow-palette-header {
+    width: 100%;
+  }
+
+  .ff-workflow-palette-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .ff-palette-item {
+    width: auto;
+    min-width: 120px;
+    flex: 1;
+  }
+
+  .ff-workflow-canvas-wrapper {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .ff-workflow-properties {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    max-height: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .ff-shell-body {
+    flex-direction: column;
+  }
+
+  .ff-sidebar {
+    position: static;
+    width: 100%;
+    height: auto;
+    flex-basis: auto;
+    padding: 18px;
+  }
+
+  .ff-sidebar-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ff-sprint-card {
+    margin-top: 0;
+  }
+
+  .ff-header {
+    flex-wrap: wrap;
+    padding: 16px;
+  }
+
+  .ff-project-picker,
+  .ff-header-search,
+  .ff-header-actions {
+    flex-basis: 100%;
+    width: 100%;
+    min-width: 0;
+    margin-left: 0;
+  }
+
+  .ff-header-actions {
+    justify-content: space-between;
+  }
+
+  .ff-notifications-menu {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .ff-notification-button {
+    width: 100%;
+    height: 40px;
+    justify-content: flex-start;
+    padding: 0 12px;
+    border: 1px solid var(--ff-border);
+    border-radius: 7px;
+    background: #ffffff;
+  }
+
+  .ff-notification-label {
+    display: inline;
+  }
+
+  .ff-notification-badge {
+    top: 11px;
+    right: 12px;
+  }
+
+  .ff-notifications-panel {
+    position: static;
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  .ff-main-content {
+    padding: 16px;
+  }
+
+  .ff-dashboard-top {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ff-dashboard-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .ff-project-switcher {
+    flex: 1 1 220px;
+  }
+
+  .ff-project-switcher-button {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .ff-project-switcher-menu {
+    right: auto;
+    left: 0;
+    width: min(360px, calc(100vw - 32px));
+  }
+
+  .ff-database-detail-metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .ff-sidebar-nav,
+  .ff-stats-grid,
+  .ff-feature-strip,
+  .ff-feature-metrics,
+  .ff-feature-grid,
+  .ff-workspace-strip,
+  .ff-workspace-metrics,
+  .ff-workspace-grid,
+  .ff-database-summary,
+  .ff-model-grid,
+  .ff-settings-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-workspace-list article {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .ff-workspace-list article .ff-tag {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .ff-model-catalog-state.error {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-field-drawer {
+    width: 100%;
+  }
+
+  .ff-field-drawer-body {
+    padding: 16px;
+  }
+
+  .ff-field-form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-relationship-node-grid,
+  .ff-relationship-form-row {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-relationship-edge {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-relationship-edge::before,
+  .ff-relationship-edge::after {
+    display: none;
+  }
+
+  .ff-relationship-row-main,
+  .ff-relationship-row-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ff-route-row-main,
+  .ff-route-row-actions {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ff-model-card-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ff-model-card-actions {
+    justify-content: flex-start;
+  }
+
+  .ff-task-overview {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ff-activity-item,
+  .ff-graph-item {
+    grid-template-columns: auto 1fr;
+  }
+
+  .ff-activity-item .ff-tag,
+  .ff-graph-item > span:last-child {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .ff-milestone-item {
+    grid-template-columns: 38px 1fr;
+  }
+
+  .ff-milestone-item > span:not(.ff-milestone-icon) {
+    grid-column: 2;
+  }
+
+  .ff-progress.slim {
+    grid-column: 2;
+  }
+
+  .ff-button {
+    flex: 1 1 140px;
+  }
+
+  .ff-project-switcher {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .ff-project-switcher-menu {
+    position: static;
+    width: 100%;
+    margin-top: 10px;
+  }
+
+  /* Workflow responsive */
+  .ff-workflow-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr;
+  }
+
+  .ff-workflow-palette {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .ff-workflow-palette-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .ff-palette-item {
+    min-width: 100px;
+    flex: 0 0 auto;
+  }
+
+  .ff-workflow-canvas-wrapper {
+    grid-row: 2;
+    grid-column: 1;
+  }
+
+  .ff-workflow-properties {
+    grid-row: 3;
+    grid-column: 1;
+    max-height: 400px;
+  }
+
+  .ff-workflow-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ff-workflow-header-actions {
+    width: 100%;
+  }
+
+  .ff-workflow-node {
+    min-width: 120px;
+    min-height: 54px;
+    padding: 8px 12px;
+  }
+
+  .ff-workflow-node-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+
+  .ff-workflow-node-content strong {
+    font-size: 12px;
+  }
+
+  .ff-validation-metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .ff-simulation-metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .ff-workflow-node {
+    min-width: 100px;
+    min-height: 48px;
+    padding: 6px 10px;
+    gap: 8px;
+  }
+
+  .ff-workflow-node-icon {
+    width: 24px;
+    height: 24px;
+    font-size: 10px;
+  }
+
+  .ff-workflow-node-content strong {
+    font-size: 11px;
+  }
+
+  .ff-workflow-node-content span {
+    font-size: 9px;
+  }
+
+  .ff-palette-item {
+    min-width: 80px;
+    padding: 6px 10px;
+  }
+
+  .ff-palette-icon {
+    width: 24px;
+    height: 24px;
+    font-size: 10px;
+  }
+
+  .ff-palette-info strong {
+    font-size: 11px;
+  }
+
+  .ff-palette-info span {
+    font-size: 9px;
+  }
+
+  .ff-workflow-toolbar {
+    padding: 6px 8px;
+  }
+
+  .ff-validation-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ff-simulation-metrics {
+    grid-template-columns: 1fr 1fr;
   }
 }

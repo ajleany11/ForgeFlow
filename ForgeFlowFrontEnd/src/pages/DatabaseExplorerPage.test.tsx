@@ -7,6 +7,56 @@ vi.mock('../api/databaseErdApi', () => ({
   getDatabaseErd: vi.fn(),
 }));
 
+vi.mock('@xyflow/react', () => ({
+  Background: () => <div data-testid="react-flow-background" />,
+  Controls: () => <div data-testid="react-flow-controls" />,
+  MarkerType: { ArrowClosed: 'arrowclosed' },
+  MiniMap: () => <div data-testid="react-flow-minimap" />,
+  Position: { Left: 'left', Right: 'right' },
+  ReactFlow: ({ children, edges, nodes, nodeTypes, onNodeClick }: {
+    children: React.ReactNode;
+    edges: Array<{ id: string; label?: string }>;
+    nodes: Array<{ id: string; type?: string; data: unknown }>;
+    nodeTypes: Record<string, React.ComponentType<{ data: unknown }>>;
+    onNodeClick?: (event: React.MouseEvent, node: { id: string; type?: string; data: unknown }) => void;
+  }) => (
+    <div data-testid="mock-react-flow">
+      {nodes.map((node) => {
+        const NodeComponent = nodeTypes[node.type || 'default'];
+        return NodeComponent ? (
+          <button
+            aria-label={`Inspect ${(node.data as { name?: string }).name || node.id}`}
+            key={node.id}
+            type="button"
+            onClick={(event) => onNodeClick?.(event, node)}
+          >
+            <NodeComponent data={node.data} />
+          </button>
+        ) : null;
+      })}
+      {edges.map((edge) => <span key={edge.id}>{edge.label}</span>)}
+      {children}
+    </div>
+  ),
+  useReactFlow: () => ({
+    fitView: vi.fn(),
+    getNodes: () => [],
+    getEdges: () => [],
+    setNodes: vi.fn(),
+    setEdges: vi.fn(),
+    addNodes: vi.fn(),
+    addEdges: vi.fn(),
+    updateNode: vi.fn(),
+    updateEdge: vi.fn(),
+    deleteElements: vi.fn(),
+  }),
+  useNodesState: () => [[], vi.fn()],
+  useEdgesState: () => [[], vi.fn()],
+  useOnViewportChange: vi.fn(),
+  ReactFlowProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  useStore: vi.fn(),
+}));
+
 const currentProject = {
   id: 7,
   name: 'Demo Project',
@@ -141,6 +191,56 @@ describe('DatabaseExplorerPage', () => {
     expect(within(customerCard as HTMLElement).getByText('id')).toBeInTheDocument();
   });
 
+  it('opens the detail panel with the selected model details', async () => {
+    render(<DatabaseExplorerPage project={currentProject} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Inspect Customer' }));
+
+    const panel = screen.getByLabelText('Customer details');
+    expect(within(panel).getByRole('heading', { name: 'Customer' })).toBeInTheDocument();
+    expect(within(panel).getByText('Customer records.')).toBeInTheDocument();
+    expect(within(panel).getByText('EmailField')).toBeInTheDocument();
+    expect(within(panel).getByText('PK')).toBeInTheDocument();
+    expect(within(panel).getAllByText('Unique')).toHaveLength(2);
+    expect(within(panel).getByText('No outgoing relationships.')).toBeInTheDocument();
+    expect(within(panel).getAllByText('commerce.Order')).toHaveLength(2);
+    expect(within(panel).getAllByText('ForeignKey')[0]).toBeInTheDocument();
+  });
+
+  it('updates the detail panel when selecting a different model', async () => {
+    render(<DatabaseExplorerPage project={currentProject} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Inspect Customer' }));
+    expect(screen.getByLabelText('Customer details')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Order' }));
+
+    const panel = screen.getByLabelText('Order details');
+    expect(within(panel).getByRole('heading', { name: 'Order' })).toBeInTheDocument();
+    expect(within(panel).getAllByText('crm.Customer')).toHaveLength(2);
+    expect(within(panel).getByText('Field: customer')).toBeInTheDocument();
+    expect(within(panel).getByText('Required relationship')).toBeInTheDocument();
+  });
+
+  it('closes the detail panel back to the empty state', async () => {
+    render(<DatabaseExplorerPage project={currentProject} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Inspect Customer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close model details' }));
+
+    expect(screen.queryByLabelText('Customer details')).not.toBeInTheDocument();
+    expect(screen.getByText('Select a table')).toBeInTheDocument();
+  });
+
+  it('renders the no-selection detail state before a table is selected', async () => {
+    render(<DatabaseExplorerPage project={currentProject} />);
+
+    await screen.findByText('Customer');
+
+    expect(screen.getByLabelText('Model details')).toBeInTheDocument();
+    expect(screen.getByText('Select a table')).toBeInTheDocument();
+  });
+
   it('shows an empty state when the ERD has no models', async () => {
     vi.mocked(getDatabaseErd).mockResolvedValueOnce(buildErdData({
       nodes: [],
@@ -173,6 +273,18 @@ describe('DatabaseExplorerPage', () => {
 
     await waitFor(() => expect(getDatabaseErd).toHaveBeenCalledTimes(2));
     expect(getDatabaseErd).toHaveBeenCalledWith(7);
+  });
+
+  it('clears selected model details after refresh', async () => {
+    render(<DatabaseExplorerPage project={currentProject} />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Inspect Customer' }));
+    expect(screen.getByLabelText('Customer details')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh ERD' }));
+
+    await waitFor(() => expect(getDatabaseErd).toHaveBeenCalledTimes(2));
+    expect(screen.queryByLabelText('Customer details')).not.toBeInTheDocument();
+    expect(screen.getByText('Select a table')).toBeInTheDocument();
   });
 
   it('shows backend errors and retries loading', async () => {
