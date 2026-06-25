@@ -9,6 +9,7 @@ import { DatabaseExplorerPage } from './pages/DatabaseExplorerPage';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
 import { KanbanBoardPage } from './pages/KanbanBoardPage';
 import { MilestonesPage } from './pages/MilestonesPage';
+import { TimelinePage } from './pages/TimelinePage';
 import { UIBuilderPage } from './pages/UIBuilderPage';
 import { WorkflowDesignerPage } from './pages/WorkflowDesignerPage';
 import api from './api/api';
@@ -35,7 +36,6 @@ const featurePages = new Set([
   'Architecture',
   'Models & Routing',
   'Workflows',
-  'Timeline',
   'Discussions',
   'Team',
   'Code Generation',
@@ -384,6 +384,8 @@ const App: React.FC = () => {
         <UIBuilderPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Milestones' ? (
         <MilestonesPage project={currentProject} isReviewer={isReviewer} />
+      ) : activePage === 'Timeline' ? (
+        <TimelinePage project={currentProject} isReviewer={isReviewer} />
       ) : featurePages.has(activePage) ? (
         <FeatureLandingPage
           page={activePage}

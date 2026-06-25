@@ -72,7 +72,6 @@ const fallbackCopy: PageCopy = {
 const workspaceLandingPages = new Set([
   'Workflows',
   'API Designer',
-  'Timeline',
   'Discussions',
   'Team',
 ]);

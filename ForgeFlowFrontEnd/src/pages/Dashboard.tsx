@@ -390,7 +390,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
             )) : <EmptyState message="No timeline items yet." />}
           </div>
-          <a className="ff-link" href="#timeline">View full timeline {'->'}</a>
+          <a className="ff-link" href="#timeline" onClick={(e) => { e.preventDefault(); onNavigate('Timeline'); }}>View full timeline {'->'}</a>
         </section>
 
         <section className="ff-card ff-milestone-card">

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { Activity, DashboardData, KanbanCard, ProjectSummary, TeamMember, TimelineRow } from '../api/dashboardApi';
+import type { Activity, DashboardData, KanbanCard, ProjectSummary, TeamMember } from '../api/dashboardApi';
 import type { FeaturePageData, ModelDefinition, RouteDefinition } from '../api/featurePagesApi';
 import { InviteTeamMemberModal } from '../components/Team/InviteTeamMemberModal';
 import { ManageRolesModal } from '../components/Team/ManageRolesModal';
@@ -50,13 +50,6 @@ const pageConfigs: Record<string, PageConfig> = {
     summary: 'Understand open work, priority mix, ownership, and sprint load before drilling into task details.',
     primaryAction: 'Create Task',
     secondaryAction: 'Review Sprint',
-  },
-  Timeline: {
-    kicker: 'Delivery calendar',
-    title: 'Timeline',
-    summary: 'See planned phases, upcoming work, and schedule shape against the active sprint.',
-    primaryAction: 'Add Timeline Item',
-    secondaryAction: 'Review Dates',
   },
   Discussions: {
     kicker: 'Team conversation',
@@ -110,13 +103,6 @@ function getMetrics(page: string, data: FeaturePageData | null, dashboardData: D
         { label: 'High', value: dashboardData.stats.highTasks, detail: 'high priority' },
         { label: 'Medium', value: dashboardData.stats.mediumTasks, detail: 'medium priority' },
         { label: 'Low', value: dashboardData.stats.lowTasks, detail: 'low priority' },
-      ];
-    case 'Timeline':
-      return [
-        { label: 'Phases', value: dashboardData.timelineRows.length, detail: 'timeline rows' },
-        { label: 'Sprint', value: dashboardData.sprint.progress, detail: dashboardData.sprint.dateRange },
-        { label: 'Progress', value: `${dashboardData.project.progress}%`, detail: dashboardData.project.estimatedCompletion },
-        { label: 'Milestones', value: dashboardData.stats.totalMilestones, detail: 'linked checkpoints' },
       ];
     case 'Discussions':
       return [
@@ -173,33 +159,6 @@ function CompactList<T>({
       <div className="ff-workspace-list">
         {items.length > 0 ? items.map(renderItem) : <div className="ff-empty-state">{emptyText}</div>}
       </div>
-    </section>
-  );
-}
-
-function TimelinePreview({ rows }: { rows: TimelineRow[] }) {
-  return (
-    <section className="ff-card ff-workspace-panel ff-workspace-panel-wide">
-      <div className="ff-section-header">
-        <h2>Timeline Preview</h2>
-        <span>{rows.length}</span>
-      </div>
-      {rows.length > 0 ? (
-        <div className="ff-workspace-timeline">
-          <div className="ff-timeline-head">
-            <span>Phase</span>
-            {['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7'].map((week) => <strong key={week}>{week}</strong>)}
-          </div>
-          {rows.map((row) => (
-            <div className="ff-timeline-row" key={row.label}>
-              <span>{row.label}</span>
-              <div className="ff-timeline-track">
-                <div className="ff-timeline-bar" style={{ left: `${row.start}%`, width: `${row.width}%`, background: row.color }} />
-              </div>
-            </div>
-          ))}
-        </div>
-      ) : <div className="ff-empty-state">No timeline rows have been created yet.</div>}
     </section>
   );
 }
@@ -349,24 +308,6 @@ function renderWorkspaceContent(page: string, data: FeaturePageData | null, dash
               <article key={item}>
                 <strong>{item}</strong>
                 <p>Current planning signal for task work.</p>
-              </article>
-            )}
-          />
-        </div>
-      );
-    case 'Timeline':
-      return (
-        <div className="ff-workspace-grid">
-          <TimelinePreview rows={dashboardData.timelineRows} />
-          <CompactList
-            title="Upcoming Milestones"
-            count={dashboardData.milestones.length}
-            items={dashboardData.milestones.slice(0, 4)}
-            emptyText="No milestones are linked to the timeline yet."
-            renderItem={(milestone) => (
-              <article key={milestone.title}>
-                <strong>{milestone.title}</strong>
-                <p>{milestone.date} · {milestone.percent}% complete</p>
               </article>
             )}
           />

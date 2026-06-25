@@ -5494,3 +5494,140 @@ a {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* TIMELINE PAGE STYLES */
+
+.ff-timelinepage-page {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+
+.ff-timelinepage-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.ff-timelinepage-header h1 {
+  margin: 0;
+  color: var(--ff-text);
+  font-size: 34px;
+  line-height: 1.1;
+}
+
+.ff-timelinepage-header p {
+  max-width: 760px;
+  margin: 8px 0 0;
+  color: var(--ff-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ff-timelinepage-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ff-timelinepage-panel {
+  background: var(--ff-surface);
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ff-timelinepage-gantt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ff-timelinepage-gantt-head {
+  display: grid;
+  grid-template-columns: 160px repeat(6, 1fr);
+  align-items: center;
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--ff-border-soft);
+}
+
+.ff-timelinepage-gantt-head strong {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ff-muted);
+  text-align: right;
+}
+
+.ff-timelinepage-gantt-label-col {
+  display: block;
+}
+
+.ff-timelinepage-gantt-row {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.ff-timelinepage-gantt-label {
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 6px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ff-text);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ff-timelinepage-gantt-label:hover:not(:disabled) {
+  color: var(--ff-primary);
+  text-decoration: underline;
+}
+
+.ff-timelinepage-gantt-label:disabled {
+  cursor: default;
+  color: var(--ff-text);
+}
+
+.ff-timelinepage-gantt-track {
+  position: relative;
+  height: 22px;
+  background: var(--ff-bg);
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 6px;
+}
+
+.ff-timelinepage-gantt-bar {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 4px;
+  min-width: 6px;
+}
+
+@media (max-width: 720px) {
+  .ff-timelinepage-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ff-timelinepage-gantt-head,
+  .ff-timelinepage-gantt-row {
+    grid-template-columns: 110px 1fr;
+  }
+
+  .ff-timelinepage-gantt-head strong:not(:first-child) {
+    display: none;
+  }
+}
