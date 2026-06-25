@@ -1,10 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
   API_HTTP_METHOD_OPTIONS,
-  API_PERMISSION_OPTIONS,
   type ApiEndpoint,
-  type ApiPermission,
-  type ApiSchema,
   type HttpMethod,
   type UpdateApiEndpointPayload,
 } from '../../api/apiDesignerApi';
@@ -16,8 +13,6 @@ type EndpointDetailPanelProps = {
   isSaving: boolean;
   saveError: string | null;
   saveNotice: string | null;
-  schemas: ApiSchema[];
-  onCreateSchema: () => void;
   onSave: (payload: UpdateApiEndpointPayload) => Promise<void>;
 };
 
@@ -26,10 +21,6 @@ type EndpointFormState = {
   method: HttpMethod;
   path: string;
   description: string;
-  permission: ApiPermission;
-  request_schema: string;
-  response_schema: string;
-  tags: string;
 };
 
 const formatDate = (value?: string) => {
@@ -44,8 +35,6 @@ export function EndpointDetailPanel({
   isSaving,
   saveError,
   saveNotice,
-  schemas,
-  onCreateSchema,
   onSave,
 }: EndpointDetailPanelProps) {
   if (!endpoint) {
@@ -66,8 +55,6 @@ export function EndpointDetailPanel({
       isSaving={isSaving}
       saveError={saveError}
       saveNotice={saveNotice}
-      schemas={schemas}
-      onCreateSchema={onCreateSchema}
       onSave={onSave}
     />
   );
@@ -78,16 +65,12 @@ function EndpointDetailForm({
   isSaving,
   saveError,
   saveNotice,
-  schemas,
-  onCreateSchema,
   onSave,
 }: {
   endpoint: ApiEndpoint;
   isSaving: boolean;
   saveError: string | null;
   saveNotice: string | null;
-  schemas: ApiSchema[];
-  onCreateSchema: () => void;
   onSave: (payload: UpdateApiEndpointPayload) => Promise<void>;
 }) {
   const [form, setForm] = useState<EndpointFormState>({
@@ -95,10 +78,6 @@ function EndpointDetailForm({
     method: endpoint.method,
     path: endpoint.path || '',
     description: endpoint.description || '',
-    permission: endpoint.permission || 'IsAuthenticated',
-    request_schema: endpoint.request_schema ? String(endpoint.request_schema) : '',
-    response_schema: endpoint.response_schema ? String(endpoint.response_schema) : '',
-    tags: (endpoint.tags || []).join(', '),
   });
   const [validationError, setValidationError] = useState<string | null>(null);
   const isValid = useMemo(() => form.name.trim().length > 0 && form.path.trim().length > 0, [form.name, form.path]);
@@ -117,13 +96,6 @@ function EndpointDetailForm({
       method: form.method,
       path: form.path.trim(),
       description: form.description.trim(),
-      permission: form.permission,
-      request_schema: form.request_schema || null,
-      response_schema: form.response_schema || null,
-      tags: form.tags
-        .split(',')
-        .map((tag) => tag.trim())
-        .filter(Boolean),
     });
   };
 
@@ -192,75 +164,18 @@ function EndpointDetailForm({
           />
         </label>
 
-        <div className="ff-api-form-grid">
-          <label>
-            <span>Request Schema</span>
-            <select
-              aria-label="Request schema"
-              value={form.request_schema}
-              onChange={(event) => setForm((current) => ({ ...current, request_schema: event.target.value }))}
-            >
-              <option value="">None</option>
-              {schemas.map((schema) => (
-                <option key={schema.id} value={schema.id}>{schema.name}</option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            <span>Response Schema</span>
-            <select
-              aria-label="Response schema"
-              value={form.response_schema}
-              onChange={(event) => setForm((current) => ({ ...current, response_schema: event.target.value }))}
-            >
-              <option value="">None</option>
-              {schemas.map((schema) => (
-                <option key={schema.id} value={schema.id}>{schema.name}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <div className="ff-api-form-grid">
-          <label>
-            <span>Permission</span>
-            <select
-              aria-label="Permission"
-              value={form.permission}
-              onChange={(event) => setForm((current) => ({
-                ...current,
-                permission: event.target.value as ApiPermission,
-              }))}
-            >
-              {API_PERMISSION_OPTIONS.map((permission) => (
-                <option key={permission} value={permission}>{permission}</option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            <span>Tags</span>
-            <input
-              aria-label="Tags"
-              placeholder="customers, public, v1"
-              value={form.tags}
-              onChange={(event) => setForm((current) => ({ ...current, tags: event.target.value }))}
-            />
-          </label>
-        </div>
-
-        <div className="ff-api-schema-tools">
-          <span>{schemas.length} reusable schemas available</span>
-          <button className="ff-button" type="button" onClick={onCreateSchema}>
-            Create schema
-          </button>
-        </div>
-
         <div className="ff-api-readonly-grid">
           <div>
             <span>Route</span>
             <strong>{endpoint.route_path || 'Unlinked'}</strong>
+          </div>
+          <div>
+            <span>Request Schema</span>
+            <strong>{endpoint.request_schema_name || 'None'}</strong>
+          </div>
+          <div>
+            <span>Response Schema</span>
+            <strong>{endpoint.response_schema_name || 'None'}</strong>
           </div>
           <div>
             <span>Project</span>
@@ -274,6 +189,10 @@ function EndpointDetailForm({
             <span>Updated</span>
             <strong>{formatDate(endpoint.updated_at)}</strong>
           </div>
+        </div>
+
+        <div className="ff-api-deferred-note">
+          Permissions and tags are deferred until the backend exposes persistent fields for them.
         </div>
 
         <div className="ff-api-detail-actions">

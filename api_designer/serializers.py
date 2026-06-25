@@ -20,7 +20,7 @@ from rest_framework import serializers
 
 from models_routing.models import FIELD_TYPE_REGISTRY, ModelDefinition, RouteDefinition
 
-from .models import ApiEndpoint, ApiSchema, PERMISSION_CHOICES
+from .models import ApiEndpoint, ApiSchema
 
 # Maps FieldDefinition.field_type short codes to DRF serializer field class
 # names, derived from the shared FIELD_TYPE_REGISTRY (models_routing.models).
@@ -111,7 +111,7 @@ class ApiEndpointSerializer(serializers.ModelSerializer):
     project          — optional FK to Project; access is validated in the view.
 
     Constraints (model level):
-      unique(project, path, method)
+      unique_together = ('path', 'method')
 
     Filters available on GET /api/api-designer/endpoints/
       ?project=<id>          — filter by project ID.
@@ -136,8 +136,6 @@ class ApiEndpointSerializer(serializers.ModelSerializer):
             'method',
             'method_display',
             'description',
-            'permission',
-            'tags',
             'request_schema',
             'request_schema_name',
             'response_schema',
@@ -183,34 +181,6 @@ class ApiEndpointSerializer(serializers.ModelSerializer):
         if not value.startswith('/'):
             raise serializers.ValidationError("Path must start with '/'.")
         return value
-
-    def validate_permission(self, value):
-        """Allow only the DRF permission classes supported by the MVP."""
-        valid = {choice[0] for choice in PERMISSION_CHOICES}
-        if value not in valid:
-            raise serializers.ValidationError(
-                f'"{value}" is not a supported permission. Valid choices: {sorted(valid)}'
-            )
-        return value
-
-    def validate_tags(self, value):
-        """Normalize tags to a trimmed, de-duplicated string array."""
-        if value in (None, ''):
-            return []
-        if not isinstance(value, list):
-            raise serializers.ValidationError('Tags must be a list of strings.')
-
-        normalized = []
-        seen = set()
-        for item in value:
-            if not isinstance(item, str):
-                raise serializers.ValidationError('Tags must be a list of strings.')
-            tag = item.strip()
-            key = tag.lower()
-            if tag and key not in seen:
-                normalized.append(tag)
-                seen.add(key)
-        return normalized
 
 
 # ==================== DRF CODE PREVIEW ====================

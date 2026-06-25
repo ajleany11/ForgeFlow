@@ -36,7 +36,6 @@ const sections: NavSection[] = [
     label: 'Collaboration',
     links: [
       { icon: 'Task', label: 'Tasks' },
-      { icon: 'Spr', label: 'Sprints' },
       { icon: 'Time', label: 'Timeline' },
       { icon: 'Mil', label: 'Milestones' },
       { icon: 'Chat', label: 'Discussions' },
@@ -94,7 +93,7 @@ export const Sidebar = ({ activePage, sprint, onNavigate }: SidebarProps) => {
         <strong>{sprint.name}</strong>
         <div className="ff-sprint-progress"><span style={{ width: `${sprint.progress}%` }} /></div>
         <p>{sprint.dateRange}</p>
-        <button type="button" onClick={() => onNavigate('Sprints')}>View Sprint v</button>
+        <button type="button">View Sprint v</button>
       </div>
     </aside>
   );
