@@ -9,6 +9,7 @@ import { DatabaseExplorerPage } from './pages/DatabaseExplorerPage';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
 import { KanbanBoardPage } from './pages/KanbanBoardPage';
 import { MilestonesPage } from './pages/MilestonesPage';
+import { SprintsPage } from './pages/SprintsPage';
 import { TimelinePage } from './pages/TimelinePage';
 import { UIBuilderPage } from './pages/UIBuilderPage';
 import { WorkflowDesignerPage } from './pages/WorkflowDesignerPage';
@@ -380,6 +381,8 @@ const App: React.FC = () => {
         <WorkflowDesignerPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Tasks' ? (
         <KanbanBoardPage project={currentProject} isReviewer={isReviewer} />
+      ) : activePage === 'Sprints' ? (
+        <SprintsPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'UI Builder' ? (
         <UIBuilderPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Milestones' ? (
