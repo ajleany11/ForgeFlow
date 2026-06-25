@@ -328,7 +328,7 @@ const App: React.FC = () => {
     return <Login onLogin={handleLogin} />;
   }
 
-  const isReviewer = dashboardData.user.role?.toLowerCase() === 'reviewer';
+
 
   // Reviewers can view everything in the active project but can't create,
   // edit, or delete anything — pages that allow editing must check this.
