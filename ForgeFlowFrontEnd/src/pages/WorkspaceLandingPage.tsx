@@ -58,13 +58,6 @@ const pageConfigs: Record<string, PageConfig> = {
     primaryAction: 'Add Timeline Item',
     secondaryAction: 'Review Dates',
   },
-  Milestones: {
-    kicker: 'Checkpoint planning',
-    title: 'Milestones',
-    summary: 'Track completion progress for major delivery checkpoints and upcoming targets.',
-    primaryAction: 'Add Milestone',
-    secondaryAction: 'Review Completion',
-  },
   Discussions: {
     kicker: 'Team conversation',
     title: 'Discussions',
@@ -124,13 +117,6 @@ function getMetrics(page: string, data: FeaturePageData | null, dashboardData: D
         { label: 'Sprint', value: dashboardData.sprint.progress, detail: dashboardData.sprint.dateRange },
         { label: 'Progress', value: `${dashboardData.project.progress}%`, detail: dashboardData.project.estimatedCompletion },
         { label: 'Milestones', value: dashboardData.stats.totalMilestones, detail: 'linked checkpoints' },
-      ];
-    case 'Milestones':
-      return [
-        { label: 'Completed', value: dashboardData.stats.completedMilestones, detail: 'finished checkpoints' },
-        { label: 'Total', value: dashboardData.stats.totalMilestones, detail: 'planned milestones' },
-        { label: 'Progress', value: `${dashboardData.project.progress}%`, detail: 'project completion' },
-        { label: 'Open tasks', value: dashboardData.stats.openTasks, detail: 'remaining work' },
       ];
     case 'Discussions':
       return [
@@ -384,25 +370,6 @@ function renderWorkspaceContent(page: string, data: FeaturePageData | null, dash
               </article>
             )}
           />
-        </div>
-      );
-    case 'Milestones':
-      return (
-        <div className="ff-workspace-grid">
-          <CompactList
-            title="Milestone Progress"
-            count={dashboardData.milestones.length}
-            items={dashboardData.milestones}
-            emptyText="No milestones have been created yet."
-            renderItem={(milestone) => (
-              <article className="ff-workspace-progress-item" key={milestone.title}>
-                <strong>{milestone.title}</strong>
-                <p>{milestone.date}</p>
-                <div className="ff-progress"><span style={{ width: `${milestone.percent}%`, background: milestone.tone }} /></div>
-              </article>
-            )}
-          />
-          <TimelinePreview rows={dashboardData.timelineRows.slice(0, 4)} />
         </div>
       );
     case 'Discussions':

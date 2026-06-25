@@ -408,7 +408,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
             )) : <EmptyState message="No milestones yet." />}
           </div>
-          <a className="ff-link" href="#milestones">View all milestones {'->'}</a>
+          <a className="ff-link" href="#milestones" onClick={(e) => { e.preventDefault(); onNavigate('Milestones'); }}>View all milestones {'->'}</a>
         </section>
 
         <section className="ff-card ff-task-card">

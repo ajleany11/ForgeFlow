@@ -73,7 +73,6 @@ const workspaceLandingPages = new Set([
   'Workflows',
   'API Designer',
   'Timeline',
-  'Milestones',
   'Discussions',
   'Team',
 ]);
