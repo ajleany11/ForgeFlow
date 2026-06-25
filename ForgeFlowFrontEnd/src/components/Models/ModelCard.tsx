@@ -84,9 +84,10 @@ export function ModelCard({ model, isSelected, onManageFields, onEditModel, onDe
             type="button"
             aria-haspopup="dialog"
             aria-expanded={isSelected}
+            disabled={isReviewer}
             onClick={(event) => onManageFields(model, event.currentTarget)}
           >
-            Manage fields
+            {isReviewer ? 'Fields locked' : 'Manage fields'}
           </button>
           {!isReviewer && (
             <>
