@@ -153,7 +153,17 @@ class GeneratorEndpointTests(TestCase):
         import io
         import zipfile
         archive = zipfile.ZipFile(io.BytesIO(response.content))
-        self.assertIn('shop/models.py', archive.namelist())
+        names = archive.namelist()
+        self.assertIn('backend/', names)
+        self.assertIn('frontend/', names)
+        self.assertIn('docs/', names)
+        self.assertIn('backend/shop/models.py', names)
+        self.assertIn('frontend/README.md', names)
+        self.assertIn('docs/README.md', names)
+        self.assertNotIn('shop/models.py', names)
+
+        docs_content = archive.read('docs/README.md').decode('utf-8')
+        self.assertIn('backend/shop/models.py', docs_content)
 
     def test_export_without_generated_files_returns_404(self):
         self.client.force_authenticate(user=self.owner)

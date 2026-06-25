@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from projects.models import Project
 from projects.permissions import assert_project_write_access
 
-from .codegen import generate_files_for_project
+from .codegen import FRONTEND_PLACEHOLDER_README, build_docs_readme, generate_files_for_project
 from .ir import build_ir_for_project
 from .models import GeneratedFile
 from .serializers import (
@@ -182,6 +182,11 @@ class GeneratorViewSet(viewsets.ViewSet):
 
         Downloads all previously generated files for a project as a zip
         ("export package"). Run /generate/ first if no files exist yet.
+
+        The package is laid out as:
+          backend/<app_label>/{models,serializers,views,urls,admin,tests}.py
+          frontend/README.md   (placeholder — frontend generation isn't built yet)
+          docs/README.md       (generated app/file index + integration steps)
         """
         serializer = IRRequestSerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
@@ -198,8 +203,14 @@ class GeneratorViewSet(viewsets.ViewSet):
 
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as archive:
+            for folder in ('backend/', 'frontend/', 'docs/'):
+                archive.writestr(folder, '')
+
             for generated_file in queryset:
-                archive.writestr(generated_file.path, generated_file.content)
+                archive.writestr(f'backend/{generated_file.path}', generated_file.content)
+
+            archive.writestr('frontend/README.md', FRONTEND_PLACEHOLDER_README)
+            archive.writestr('docs/README.md', build_docs_readme(project.name, project.slug, queryset))
 
         response = HttpResponse(buffer.getvalue(), content_type='application/zip')
         response['Content-Disposition'] = f'attachment; filename="{project.slug}-generated.zip"'
