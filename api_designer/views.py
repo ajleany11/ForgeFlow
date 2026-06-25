@@ -24,7 +24,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from projects.permissions import assert_project_write_access
+from projects.permissions import assert_project_write_access, has_project_access
 
 from .models import ApiEndpoint, ApiSchema
 from .serializers import ApiEndpointSerializer, ApiSchemaSerializer, DRFPreviewSerializer
@@ -48,13 +48,7 @@ def _check_project_access(project, user):
     A None project is treated as globally accessible (no project scoping).
     Called during create and update to validate the 'project' FK.
     """
-    if project is None:
-        return
-    has_access = (
-        project.created_by == user or
-        project.members.filter(user=user).exists()
-    )
-    if not has_access:
+    if project is not None and not has_project_access(project, user):
         raise PermissionDenied('You do not have access to this project.')
 
 

@@ -48,7 +48,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from projects.permissions import assert_project_write_access
+from projects.permissions import assert_project_write_access, has_project_access
 
 from .models import Workflow, WorkflowEdge, WorkflowNode
 from .serializers import (
@@ -372,7 +372,7 @@ class WorkflowViewSet(viewsets.ModelViewSet):
         """
         if project is None:
             return
-        if not (project.created_by == user or project.members.filter(user=user).exists()):
+        if not has_project_access(project, user):
             raise PermissionDenied('You do not have access to this project.')
         if require_write:
             assert_project_write_access(project, user)
@@ -781,10 +781,7 @@ class WorkflowNodeViewSet(viewsets.ModelViewSet):
             workflow = Workflow.objects.select_related('project__members').get(pk=workflow_id)
         except Workflow.DoesNotExist:
             raise ValidationError({'workflow': 'Workflow not found.'})
-        if workflow.project and not (
-            workflow.project.created_by == user or
-            workflow.project.members.filter(user=user).exists()
-        ):
+        if workflow.project and not has_project_access(workflow.project, user):
             raise PermissionDenied('You do not have access to this workflow.')
         if require_write:
             assert_project_write_access(workflow.project, user)

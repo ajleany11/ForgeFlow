@@ -23,6 +23,21 @@ which 404s or excludes projects the user isn't a member/creator of.
 from rest_framework.exceptions import PermissionDenied
 
 
+def has_project_access(project, user):
+    """
+    Whether `user` can view `project` at all — i.e. they created it or hold
+    any membership role (owner/developer/reviewer) on it.
+
+    Centralizes a check that used to be re-implemented independently across
+    workflows, ui_builder, designer, api_designer, models_routing, generator,
+    and comments. No-op-safe: returns False for project=None rather than
+    raising, so callers can use it directly in a boolean expression.
+    """
+    if project is None:
+        return False
+    return project.created_by_id == user.id or project.members.filter(user=user).exists()
+
+
 def is_reviewer(project, user):
     """Whether `user`'s membership role on `project` is 'reviewer'."""
     if project is None:

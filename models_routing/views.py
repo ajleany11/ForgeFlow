@@ -29,8 +29,9 @@ All ViewSets scope their querysets to projects the requesting user created or
 is a member of.  _validate_model_access() and _resolve_project() raise
 PermissionDenied when an FK points to an inaccessible project or model.
 
-RESERVED_WORDS — model and field names are rejected if they appear in this set
-to prevent conflicts with Django internals and Python builtins.
+RESERVED_FIELD_NAMES (models.py) — model and field names are rejected if they
+appear in this set, to prevent conflicts with Django internals and Python
+builtins. Shared with FieldDefinitionSerializer.validate_name.
 """
 
 from django.db import models as db_models, transaction
@@ -41,9 +42,11 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from projects.permissions import assert_project_write_access
+from projects.permissions import assert_project_write_access, has_project_access
 
 from .models import (
+    FIELD_TYPE_REGISTRY,
+    RESERVED_FIELD_NAMES,
     FieldDefinition,
     ModelDefinition,
     RelationshipDefinition,
@@ -55,17 +58,6 @@ from .serializers import (
     RelationshipDefinitionSerializer,
     RouteDefinitionSerializer,
 )
-
-# Names that conflict with Django auto-fields, Python builtins, or keywords.
-# Kept in sync with FIELD_RESERVED_WORDS in serializers.py — update both together.
-RESERVED_WORDS = {
-    'id', 'pk', 'created_at', 'updated_at',
-    'class', 'def', 'import', 'from', 'return', 'if', 'for', 'while', 'pass',
-    'object', 'type', 'lambda', 'none', 'true', 'false', 'and', 'or', 'not',
-    'in', 'is', 'del', 'with', 'as', 'try', 'except', 'finally', 'raise',
-    'yield', 'global', 'nonlocal', 'assert', 'break', 'continue', 'else',
-    'elif', 'print', 'list', 'dict', 'set', 'tuple',
-}
 
 
 class ModelDefinitionViewSet(viewsets.ModelViewSet):
@@ -144,11 +136,7 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
         project = serializer.validated_data.get('project')
         if project:
             user = self.request.user
-            has_access = (
-                project.created_by == user or
-                project.members.filter(user=user).exists()
-            )
-            if not has_access:
+            if not has_project_access(project, user):
                 raise PermissionDenied('You do not have access to this project.')
             assert_project_write_access(project, user)
         serializer.save()
@@ -592,13 +580,8 @@ class RouteDefinitionViewSet(viewsets.ModelViewSet):
         """
         if not model or not model.project:
             return None
-        user = self.request.user
         project = model.project
-        has_access = (
-            project.created_by == user or
-            project.members.filter(user=user).exists()
-        )
-        if not has_access:
+        if not has_project_access(project, self.request.user):
             raise PermissionDenied("You do not have access to this model's project.")
         return project
 
@@ -760,28 +743,14 @@ class FieldTypesView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
-    FIELD_TYPE_META = {
-        'char':     {'display': 'CharField',     'description': 'Short text up to 200 characters'},
-        'text':     {'display': 'TextField',     'description': 'Long text, unlimited length'},
-        'int':      {'display': 'IntegerField',  'description': 'Whole number'},
-        'float':    {'display': 'FloatField',    'description': 'Decimal number'},
-        'bool':     {'display': 'BooleanField',  'description': 'True or False'},
-        'date':     {'display': 'DateField',     'description': 'Date only (YYYY-MM-DD)'},
-        'datetime': {'display': 'DateTimeField', 'description': 'Date and time'},
-        'json':     {'display': 'JSONField',     'description': 'Arbitrary JSON data'},
-        'email':    {'display': 'EmailField',    'description': 'Validated email address'},
-        'slug':     {'display': 'SlugField',     'description': 'URL-safe identifier'},
-        'url':      {'display': 'URLField',      'description': 'Validated URL'},
-    }
-
     def get(self, request):
         field_types = [
             {
-                'value': value,
-                'display': meta['display'],
+                'value': code,
+                'display': meta['django_field'],
                 'description': meta['description'],
             }
-            for value, meta in self.FIELD_TYPE_META.items()
+            for code, meta in FIELD_TYPE_REGISTRY.items()
         ]
         return Response({'field_types': field_types})
 
@@ -815,12 +784,12 @@ class ValidationView(APIView):
     ----------------
     model:
       - name and app_label are required
-      - name must not be in RESERVED_WORDS
+      - name must not be in RESERVED_FIELD_NAMES
       - (name, app_label, project) must be unique within the user's projects
 
     fields:
       - name and field_type are required per field
-      - name must not be in RESERVED_WORDS
+      - name must not be in RESERVED_FIELD_NAMES
       - names must be unique within the submitted list
 
     relationships:
@@ -853,7 +822,7 @@ class ValidationView(APIView):
                 errors.append({'field': 'model.name', 'message': 'Model name is required'})
             if not app_label:
                 errors.append({'field': 'model.app_label', 'message': 'App label is required'})
-            if name in RESERVED_WORDS:
+            if name in RESERVED_FIELD_NAMES:
                 errors.append({'field': 'model.name', 'message': f'Model name "{name}" is a reserved word'})
 
             if name and app_label:
@@ -880,7 +849,7 @@ class ValidationView(APIView):
                         'field': f'fields[{idx}].field_type',
                         'message': 'Field type is required'
                     })
-                if field_name in RESERVED_WORDS:
+                if field_name in RESERVED_FIELD_NAMES:
                     errors.append({
                         'field': f'fields[{idx}].name',
                         'message': f'Field name "{field_name}" is a reserved word'

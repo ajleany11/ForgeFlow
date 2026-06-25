@@ -20,22 +20,12 @@ import re
 from rest_framework import serializers
 
 from .models import (
+    RESERVED_FIELD_NAMES,
     FieldDefinition,
     ModelDefinition,
     RelationshipDefinition,
     RouteDefinition,
 )
-
-# Python identifiers that map to Django auto-fields or Python builtins and
-# must not be used as user-defined field names.
-FIELD_RESERVED_WORDS = {
-    'id', 'pk', 'class', 'def', 'import', 'from', 'return', 'if', 'for',
-    'while', 'pass', 'object', 'type', 'lambda', 'none', 'true', 'false',
-    'and', 'or', 'not', 'in', 'is', 'del', 'with', 'as', 'try', 'except',
-    'finally', 'raise', 'yield', 'global', 'nonlocal', 'assert', 'break',
-    'continue', 'else', 'elif', 'print', 'list', 'dict', 'set', 'tuple',
-    'created_at', 'updated_at',
-}
 
 VALID_FIELD_TYPES = {choice[0] for choice in FieldDefinition.FIELD_TYPE_CHOICES}
 
@@ -51,7 +41,7 @@ class FieldDefinitionSerializer(serializers.ModelSerializer):
 
     Writable fields
     ---------------
-    name       — Python identifier; validated against FIELD_RESERVED_WORDS and
+    name       — Python identifier; validated against RESERVED_FIELD_NAMES and
                  the regex ^[a-zA-Z_][a-zA-Z0-9_]*$.
     field_type — must be one of the short codes in FieldDefinition.FIELD_TYPE_CHOICES
                  (char, text, int, float, bool, date, datetime, json, email, slug, url).
@@ -92,7 +82,7 @@ class FieldDefinitionSerializer(serializers.ModelSerializer):
         Rules:
         - Must not be blank after stripping whitespace.
         - Must match ^[a-zA-Z_][a-zA-Z0-9_]*$ (valid Python identifier).
-        - Must not be in FIELD_RESERVED_WORDS (Django auto-fields, builtins,
+        - Must not be in RESERVED_FIELD_NAMES (Django auto-fields, builtins,
           Python keywords).
         """
         value = value.strip()
@@ -103,7 +93,7 @@ class FieldDefinitionSerializer(serializers.ModelSerializer):
                 "Field name must be a valid identifier: letters, digits, and underscores only, "
                 "and cannot start with a digit."
             )
-        if value.lower() in FIELD_RESERVED_WORDS:
+        if value.lower() in RESERVED_FIELD_NAMES:
             raise serializers.ValidationError(
                 f'"{value}" is a reserved word and cannot be used as a field name.'
             )

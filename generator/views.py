@@ -7,7 +7,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from projects.models import Project
-from projects.permissions import assert_project_write_access
+from projects.permissions import assert_project_write_access, has_project_access
 
 from .codegen import FRONTEND_PLACEHOLDER_README, build_docs_readme, generate_files_for_project
 from .ir import build_ir_for_project
@@ -29,7 +29,7 @@ def _get_project_for_user(project_id, user):
     except Project.DoesNotExist:
         return None, Response({'detail': 'Project not found.'}, status=status.HTTP_404_NOT_FOUND)
 
-    if not (project.created_by == user or project.members.filter(user=user).exists()):
+    if not has_project_access(project, user):
         return None, Response({'detail': 'You do not have access to this project.'}, status=status.HTTP_403_FORBIDDEN)
 
     return project, None
