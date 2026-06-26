@@ -8,6 +8,7 @@ import { CodeGenerationPage } from './pages/CodeGenerationPage';
 import { Dashboard } from './pages/Dashboard';
 import { DatabaseExplorerPage } from './pages/DatabaseExplorerPage';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
+import { GitIntegrationPage } from './pages/GitIntegrationPage';
 import { KanbanBoardPage } from './pages/KanbanBoardPage';
 import { MilestonesPage } from './pages/MilestonesPage';
 import { SprintsPage } from './pages/SprintsPage';
@@ -41,7 +42,6 @@ const featurePages = new Set([
   'Discussions',
   'Team',
   'Files',
-  'Git Integration',
   'Deployments',
   'Project Settings',
   'Environments',
@@ -379,6 +379,8 @@ const App: React.FC = () => {
         <ApiDesignerPage project={currentProject} />
       ) : activePage === 'Code Generation' ? (
         <CodeGenerationPage project={currentProject} isReviewer={isReviewer} />
+      ) : activePage === 'Git Integration' ? (
+        <GitIntegrationPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Workflows' ? (
         <WorkflowDesignerPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Tasks' ? (

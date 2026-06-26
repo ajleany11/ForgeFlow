@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     'workflows',
     'generator',
     'comments',
+    'git_integration',
     "corsheaders",
 ]
 

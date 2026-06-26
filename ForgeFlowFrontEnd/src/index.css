@@ -1587,6 +1587,16 @@ a {
   font-weight: 700;
 }
 
+.ff-model-form-note {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #dce4f4;
+  border-radius: 7px;
+  color: #4d5b78;
+  background: #f8fbff;
+  font-size: 12px;
+}
+
 .ff-model-dialog-actions {
   display: flex;
   align-items: center;
@@ -7311,4 +7321,134 @@ a {
   .ff-codegen-workbench .ff-codegen-files-panel {
     grid-column: auto;
   }
+}
+
+/* ============================================
+   GIT INTEGRATION STYLES
+   ============================================ */
+
+.ff-gitintegration-page {
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+
+.ff-gitintegration-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+}
+
+.ff-gitintegration-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.ff-gitintegration-detail-grid > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ff-gitintegration-detail-grid span {
+  color: var(--ff-muted);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.ff-gitintegration-detail-grid strong {
+  color: var(--ff-text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.ff-gitintegration-detail-grid strong a {
+  color: var(--ff-primary-dark);
+  text-decoration: none;
+}
+
+.ff-gitintegration-detail-grid strong a:hover {
+  text-decoration: underline;
+}
+
+.ff-gitintegration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ff-gitintegration-provider-badge {
+  padding: 3px 12px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  background: #edf1f7;
+  color: #65708a;
+}
+
+.ff-gitintegration-provider-badge.github {
+  background: #1a1f2b;
+  color: #ffffff;
+}
+
+.ff-gitintegration-sync-badge {
+  padding: 3px 12px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  background: #edf1f7;
+  color: #65708a;
+}
+
+.ff-gitintegration-sync-badge.success {
+  background: #e4f7e9;
+  color: #178449;
+}
+
+.ff-gitintegration-sync-badge.error {
+  background: #ffe7ec;
+  color: #c5324e;
+}
+
+.ff-gitintegration-commit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 7px;
+  background: #fbfcff;
+}
+
+.ff-gitintegration-commit-message {
+  margin: 0;
+  color: var(--ff-text);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ff-gitintegration-commit-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  color: var(--ff-muted);
+  font-size: 12px;
+}
+
+.ff-gitintegration-commit-meta a {
+  color: var(--ff-primary-dark);
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  text-decoration: none;
+}
+
+.ff-gitintegration-commit-meta a:hover {
+  text-decoration: underline;
 }
