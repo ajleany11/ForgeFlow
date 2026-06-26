@@ -7,6 +7,7 @@ import { ApiDesignerPage } from './pages/ApiDesignerPage';
 import { CodeGenerationPage } from './pages/CodeGenerationPage';
 import { Dashboard } from './pages/Dashboard';
 import { DatabaseExplorerPage } from './pages/DatabaseExplorerPage';
+import { DeploymentPage } from './pages/DeploymentPage';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
 import { GitIntegrationPage } from './pages/GitIntegrationPage';
 import { KanbanBoardPage } from './pages/KanbanBoardPage';
@@ -41,8 +42,6 @@ const featurePages = new Set([
   'Workflows',
   'Discussions',
   'Team',
-  'Files',
-  'Deployments',
   'Project Settings',
   'Environments',
   'Permissions',
@@ -393,6 +392,10 @@ const App: React.FC = () => {
         <MilestonesPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Timeline' ? (
         <TimelinePage project={currentProject} isReviewer={isReviewer} />
+      ) : activePage === 'Files' ? (
+        <GeneratedFilesPage project={currentProject} isReviewer={isReviewer} />
+      ) : activePage === 'Deployments' ? (
+        <DeploymentPage project={currentProject} onNavigate={setActivePage} />
       ) : featurePages.has(activePage) ? (
         <FeatureLandingPage
           page={activePage}
