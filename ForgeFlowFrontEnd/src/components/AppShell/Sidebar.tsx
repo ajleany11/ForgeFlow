@@ -65,10 +65,10 @@ const sections: NavSection[] = [
 export const Sidebar = ({ activePage, sprint, onNavigate }: SidebarProps) => {
   return (
     <aside className="ff-sidebar">
-      <div className="ff-brand">
+      <button type="button" className="ff-brand" onClick={() => onNavigate('Dashboard')}>
         <span className="ff-brand-mark">F</span>
         <strong>ForgeFlow</strong>
-      </div>
+      </button>
 
       <nav className="ff-sidebar-nav" aria-label="Main navigation">
         {sections.map((section) => (

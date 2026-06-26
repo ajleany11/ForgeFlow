@@ -96,6 +96,13 @@ a {
   gap: 12px;
   padding: 0 8px 10px;
   font-size: 20px;
+  background: none;
+  border: none;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font-family: inherit;
 }
 
 .ff-brand-mark,
