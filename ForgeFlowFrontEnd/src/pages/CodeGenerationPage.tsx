@@ -6,7 +6,7 @@ import {
   exportGeneratedCode,
   generateCode,
   getGeneratedFile,
-  getGeneratedFiles,
+  getGeneratedFileSummaries,
   getProjectIR,
   triggerBlobDownload,
   validateProjectIR,
@@ -86,7 +86,7 @@ export function CodeGenerationPage({ project, isReviewer = false }: CodeGenerati
     }
     setIsLoadingFiles(true);
     try {
-      const files = await getGeneratedFiles(projectId);
+      const files = await getGeneratedFileSummaries(projectId);
       setGeneratedFiles(files);
     } catch {
       setGeneratedFiles([]);
