@@ -4,9 +4,12 @@ import {
   adaptGeneratedFileTree,
   adaptValidationResponse,
   downloadExportPackage,
+  formatGeneratorApiError,
+  getDeploymentReadiness,
   getGeneratedFiles,
   validateProjectForGeneration,
 } from './generatorApi';
+import axios from 'axios';
 
 vi.mock('./api', () => ({
   default: {
@@ -36,12 +39,12 @@ describe('generatorApi', () => {
 
     const result = await validateProjectForGeneration(7);
 
-    expect(mockedGet).toHaveBeenCalledWith('/generator/ir/', {
+    expect(mockedGet).toHaveBeenCalledWith('generator/ir/', {
       params: {
         project_id: 7,
       },
     });
-    expect(mockedPost).toHaveBeenCalledWith('/generator/ir/validate/', ir);
+    expect(mockedPost).toHaveBeenCalledWith('generator/ir/validate/', ir);
     expect(result.issues[0]).toMatchObject({
       severity: 'error',
       area: 'models',
@@ -75,7 +78,7 @@ describe('generatorApi', () => {
 
     const tree = await getGeneratedFiles(7);
 
-    expect(mockedGet).toHaveBeenCalledWith('/generator/files/', {
+    expect(mockedGet).toHaveBeenCalledWith('generator/files/', {
       params: {
         project_id: 7,
       },
@@ -109,7 +112,7 @@ describe('generatorApi', () => {
 
     await downloadExportPackage(7, 'demo-project');
 
-    expect(mockedGet).toHaveBeenCalledWith('/generator/export/', {
+    expect(mockedGet).toHaveBeenCalledWith('generator/export/', {
       params: {
         project_id: 7,
       },
@@ -121,5 +124,55 @@ describe('generatorApi', () => {
     createObjectUrl.mockRestore();
     revokeObjectUrl.mockRestore();
     click.mockRestore();
+  });
+
+  it('resolves generator paths under the shared /api base URL', () => {
+    const client = axios.create({ baseURL: 'http://localhost:8000/api' });
+
+    expect(client.getUri({
+      url: 'generator/files/',
+      params: {
+        project_id: 7,
+      },
+    })).toBe('http://localhost:8000/api/generator/files/?project_id=7');
+  });
+
+  it('formats backend detail from axios errors', () => {
+    const message = formatGeneratorApiError({
+      isAxiosError: true,
+      response: {
+        status: 403,
+        data: {
+          detail: 'You do not have access to this project.',
+        },
+      },
+      config: {
+        method: 'get',
+        url: 'generator/files/',
+      },
+    }, 'Unable to load generated files from the backend.');
+
+    expect(message).toBe(
+      'Unable to load generated files from the backend. You do not have access to this project. (403 GET generator/files/).',
+    );
+  });
+
+  it('keeps deployment readiness renderable when generated files fail to load', async () => {
+    mockedGet
+      .mockResolvedValueOnce({ data: { models: [] } })
+      .mockRejectedValueOnce({
+        isAxiosError: true,
+        response: { status: 500, data: { detail: 'Generator file list failed.' } },
+        config: { method: 'get', url: 'generator/files/' },
+      });
+    mockedPost.mockResolvedValueOnce({ data: { valid: true, errors: [] } });
+
+    const readiness = await getDeploymentReadiness(7);
+
+    expect(readiness.status).toBe('needs_attention');
+    expect(readiness.checks.find((check) => check.id === 'backend-files')).toMatchObject({
+      status: 'warning',
+      detail: expect.stringContaining('Generator file list failed.'),
+    });
   });
 });

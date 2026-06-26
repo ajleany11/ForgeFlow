@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   downloadExportPackage,
+  formatGeneratorApiError,
   getDeploymentReadiness,
   type DeploymentCheckStatus,
   type DeploymentReadiness,
@@ -57,9 +58,9 @@ export function DeploymentPage({ project, onNavigate }: DeploymentPageProps) {
     try {
       const nextReadiness = await getDeploymentReadiness(projectId);
       setReadiness(nextReadiness);
-    } catch {
+    } catch (error) {
       setReadiness(null);
-      setError('Unable to load deployment readiness from project generation data.');
+      setError(formatGeneratorApiError(error, 'Unable to load deployment readiness from project generation data.'));
     } finally {
       setIsLoading(false);
     }
@@ -86,8 +87,8 @@ export function DeploymentPage({ project, onNavigate }: DeploymentPageProps) {
     try {
       await downloadExportPackage(projectId, project.slug);
       setNotice('ZIP export started.');
-    } catch {
-      setError('Unable to download the generated ZIP export.');
+    } catch (error) {
+      setError(formatGeneratorApiError(error, 'Unable to download the generated ZIP export.'));
     } finally {
       setIsDownloading(false);
     }

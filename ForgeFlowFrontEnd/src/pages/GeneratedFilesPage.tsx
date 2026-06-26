@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   downloadExportPackage,
   flattenGeneratedFiles,
+  formatGeneratorApiError,
   generateProjectFiles,
   getGeneratedFileContent,
   getGeneratedFiles,
@@ -173,10 +174,10 @@ export function GeneratedFilesPage({ project, isReviewer }: GeneratedFilesPagePr
         return hasCurrent ? currentId : nextFiles[0]?.fileId ?? null;
       });
       setExpandedFolders(new Set(['backend', ...nextFiles.map((file) => file.path.split('/').slice(0, -1).join('/'))]));
-    } catch {
+    } catch (error) {
       setFileTree([]);
       setSelectedFileId(null);
-      setLoadError('Unable to load generated files from the backend.');
+      setLoadError(formatGeneratorApiError(error, 'Unable to load generated files from the backend.'));
     } finally {
       setIsLoadingFiles(false);
     }
@@ -204,14 +205,13 @@ export function GeneratedFilesPage({ project, isReviewer }: GeneratedFilesPagePr
       }
 
       setIsLoadingContent(true);
-      setLoadError(null);
 
       try {
         const content = await getGeneratedFileContent(selectedFile.fileId);
         setSelectedContent(content);
-      } catch {
+      } catch (error) {
         setSelectedContent(null);
-        setLoadError('Unable to load the selected generated file.');
+        setLoadError(formatGeneratorApiError(error, 'Unable to load the selected generated file.'));
       } finally {
         setIsLoadingContent(false);
       }
@@ -231,9 +231,9 @@ export function GeneratedFilesPage({ project, isReviewer }: GeneratedFilesPagePr
       const result = await validateProjectForGeneration(projectId);
       setValidation(result);
       setActionNotice(result.valid ? 'Validation passed. Files can be generated.' : 'Validation found issues to review.');
-    } catch {
+    } catch (error) {
       setValidation(null);
-      setLoadError('Unable to run project validation for generation.');
+      setLoadError(formatGeneratorApiError(error, 'Unable to run project validation for generation.'));
     } finally {
       setIsValidating(false);
     }
@@ -253,8 +253,8 @@ export function GeneratedFilesPage({ project, isReviewer }: GeneratedFilesPagePr
       setSelectedFileId(nextFiles[0]?.fileId ?? null);
       setExpandedFolders(new Set(['backend', ...nextFiles.map((file) => file.path.split('/').slice(0, -1).join('/'))]));
       setActionNotice(`Generated ${nextFiles.length} backend file${nextFiles.length === 1 ? '' : 's'} for preview and export.`);
-    } catch {
-      setLoadError('Generate files failed. Confirm this project has models and write access.');
+    } catch (error) {
+      setLoadError(formatGeneratorApiError(error, 'Generate files failed.'));
     } finally {
       setIsGenerating(false);
     }
@@ -269,8 +269,8 @@ export function GeneratedFilesPage({ project, isReviewer }: GeneratedFilesPagePr
     try {
       await downloadExportPackage(projectId, project.slug);
       setActionNotice('ZIP export started.');
-    } catch {
-      setLoadError('Unable to download the generated ZIP export.');
+    } catch (error) {
+      setLoadError(formatGeneratorApiError(error, 'Unable to download the generated ZIP export.'));
     } finally {
       setIsDownloading(false);
     }

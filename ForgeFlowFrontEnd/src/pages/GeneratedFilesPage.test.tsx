@@ -48,6 +48,20 @@ const fileTree = adaptGeneratedFileTree([
   { id: 1, app_label: 'shop', category: 'models', path: 'shop/models.py' },
 ]);
 
+const backendError = (detail: string, url = 'generator/files/') => ({
+  isAxiosError: true,
+  response: {
+    status: 403,
+    data: {
+      detail,
+    },
+  },
+  config: {
+    method: 'get',
+    url,
+  },
+});
+
 describe('GeneratedFilesPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -105,5 +119,39 @@ describe('GeneratedFilesPage', () => {
       expect(getGeneratedFileContent).toHaveBeenCalledWith(1);
     });
     expect(await screen.findByText(/class Widget/i)).toBeInTheDocument();
+  });
+
+  it('shows backend detail when generated files fail to load', async () => {
+    vi.mocked(getGeneratedFiles).mockRejectedValue(backendError('You do not have access to this project.'));
+
+    render(<GeneratedFilesPage project={currentProject} isReviewer={false} />);
+
+    expect(await screen.findByText(/you do not have access to this project/i)).toBeInTheDocument();
+  });
+
+  it('shows backend detail when generation fails', async () => {
+    vi.mocked(generateProjectFiles).mockRejectedValue(backendError('This project has no models defined yet.', 'generator/generate/'));
+
+    render(<GeneratedFilesPage project={currentProject} isReviewer={false} />);
+
+    await screen.findByText(/no generated files yet/i);
+    fireEvent.click(screen.getByRole('button', { name: /generate files/i }));
+
+    expect(await screen.findByText(/this project has no models defined yet/i)).toBeInTheDocument();
+  });
+
+  it('shows backend detail when ZIP export fails', async () => {
+    vi.mocked(getGeneratedFiles).mockResolvedValue(fileTree);
+    vi.mocked(downloadExportPackage).mockRejectedValue(backendError('No generated files for this project yet.', 'generator/export/'));
+
+    render(<GeneratedFilesPage project={currentProject} isReviewer={false} />);
+
+    await screen.findByText('models.py');
+    fireEvent.click(screen.getByRole('button', { name: /download zip/i }));
+
+    await waitFor(() => {
+      expect(downloadExportPackage).toHaveBeenCalledWith(7, 'demo-project');
+    });
+    expect(await screen.findByText(/no generated files for this project yet/i)).toBeInTheDocument();
   });
 });

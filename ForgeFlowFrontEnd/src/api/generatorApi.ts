@@ -1,3 +1,4 @@
+import axios from 'axios';
 import api from './api';
 
 export type GenerationTarget = {
@@ -95,7 +96,15 @@ type BackendGeneratedFileDetail = BackendGeneratedFileSummary & {
   created_at?: string;
 };
 
-const generatorBasePath = '/generator';
+const generatorBasePath = 'generator';
+const generatorPaths = {
+  ir: `${generatorBasePath}/ir/`,
+  irValidate: `${generatorBasePath}/ir/validate/`,
+  generate: `${generatorBasePath}/generate/`,
+  files: `${generatorBasePath}/files/`,
+  fileDetail: (fileId: number | string) => `${generatorBasePath}/files/${fileId}/`,
+  export: `${generatorBasePath}/export/`,
+};
 
 const environmentVariables: DeploymentReadiness['environmentVariables'] = [
   {
@@ -180,6 +189,40 @@ export function inferGeneratedFileLanguage(path: string): GeneratedFileLanguage 
   if (path.endsWith('.json')) return 'json';
   if (path.endsWith('.md')) return 'markdown';
   return 'text';
+}
+
+function stringifyBackendDetail(detail: unknown): string | null {
+  if (typeof detail === 'string' && detail.trim()) return detail;
+  if (Array.isArray(detail) && detail.length > 0) {
+    return detail.map((item) => stringifyBackendDetail(item) || String(item)).join(' ');
+  }
+  if (detail && typeof detail === 'object') {
+    const values = Object.values(detail as Record<string, unknown>)
+      .map((value) => stringifyBackendDetail(value))
+      .filter(Boolean);
+    return values.length > 0 ? values.join(' ') : JSON.stringify(detail);
+  }
+  return null;
+}
+
+export function formatGeneratorApiError(error: unknown, fallback: string): string {
+  if (!axios.isAxiosError(error)) return fallback;
+
+  const status = error.response?.status;
+  const method = error.config?.method?.toUpperCase();
+  const url = error.config?.url;
+  const responseData = error.response?.data;
+  const backendDetail = stringifyBackendDetail(
+    responseData && typeof responseData === 'object' && 'detail' in responseData
+      ? (responseData as { detail?: unknown }).detail
+      : responseData,
+  );
+  const requestLabel = [status, method, url].filter(Boolean).join(' ');
+
+  if (backendDetail && requestLabel) return `${fallback} ${backendDetail} (${requestLabel}).`;
+  if (backendDetail) return `${fallback} ${backendDetail}.`;
+  if (requestLabel) return `${fallback} (${requestLabel}).`;
+  return fallback;
 }
 
 function normalizeValidationSeverity(level?: string): ValidationIssueSeverity {
@@ -290,7 +333,7 @@ export function flattenGeneratedFiles(nodes: GeneratedFileNode[]): GeneratedFile
 }
 
 export async function getGeneratorIr(projectId: number | string): Promise<GeneratorIr> {
-  const response = await api.get<GeneratorIr>(`${generatorBasePath}/ir/`, {
+  const response = await api.get<GeneratorIr>(generatorPaths.ir, {
     params: {
       project_id: projectId,
     },
@@ -300,19 +343,19 @@ export async function getGeneratorIr(projectId: number | string): Promise<Genera
 
 export async function validateProjectForGeneration(projectId: number | string): Promise<ValidationResult> {
   const ir = await getGeneratorIr(projectId);
-  const response = await api.post<BackendValidationResponse>(`${generatorBasePath}/ir/validate/`, ir);
+  const response = await api.post<BackendValidationResponse>(generatorPaths.irValidate, ir);
   return adaptValidationResponse(response.data);
 }
 
 export async function generateProjectFiles(projectId: number | string): Promise<GeneratedFileNode[]> {
-  const response = await api.post<BackendGeneratedFileSummary[]>(`${generatorBasePath}/generate/`, {
+  const response = await api.post<BackendGeneratedFileSummary[]>(generatorPaths.generate, {
     project_id: projectId,
   });
   return adaptGeneratedFileTree(response.data);
 }
 
 export async function getGeneratedFiles(projectId: number | string): Promise<GeneratedFileNode[]> {
-  const response = await api.get<BackendGeneratedFileSummary[]>(`${generatorBasePath}/files/`, {
+  const response = await api.get<BackendGeneratedFileSummary[]>(generatorPaths.files, {
     params: {
       project_id: projectId,
     },
@@ -321,7 +364,7 @@ export async function getGeneratedFiles(projectId: number | string): Promise<Gen
 }
 
 export async function getGeneratedFileContent(fileId: number | string): Promise<GeneratedFileContent> {
-  const response = await api.get<BackendGeneratedFileDetail>(`${generatorBasePath}/files/${fileId}/`);
+  const response = await api.get<BackendGeneratedFileDetail>(generatorPaths.fileDetail(fileId));
   return {
     id: String(response.data.id),
     path: `backend/${response.data.path}`,
@@ -331,7 +374,7 @@ export async function getGeneratedFileContent(fileId: number | string): Promise<
 }
 
 export async function downloadExportPackage(projectId: number | string, projectSlug: string): Promise<void> {
-  const response = await api.get<Blob>(`${generatorBasePath}/export/`, {
+  const response = await api.get<Blob>(generatorPaths.export, {
     params: {
       project_id: projectId,
     },
@@ -349,10 +392,19 @@ export async function downloadExportPackage(projectId: number | string, projectS
 }
 
 export async function getDeploymentReadiness(projectId: number | string): Promise<DeploymentReadiness> {
-  const [validation, fileTree] = await Promise.all([
-    validateProjectForGeneration(projectId),
-    getGeneratedFiles(projectId),
-  ]);
+  const validation = await validateProjectForGeneration(projectId);
+  let fileTree: GeneratedFileNode[] = [];
+  let fileLoadWarning: string | null = null;
+
+  try {
+    fileTree = await getGeneratedFiles(projectId);
+  } catch (error) {
+    fileLoadWarning = formatGeneratorApiError(
+      error,
+      'Generated files could not be loaded for deployment readiness.',
+    );
+  }
+
   const files = flattenGeneratedFiles(fileTree);
   const generatedFileCount = files.length;
   const hasGeneratedFiles = generatedFileCount > 0;
@@ -385,12 +437,12 @@ export async function getDeploymentReadiness(projectId: number | string): Promis
       {
         id: 'backend-files',
         label: 'Django backend files generated',
-        status: hasCoreDjangoFiles ? 'passed' : hasGeneratedFiles ? 'warning' : 'failed',
-        detail: hasCoreDjangoFiles
+        status: fileLoadWarning ? 'warning' : hasCoreDjangoFiles ? 'passed' : hasGeneratedFiles ? 'warning' : 'failed',
+        detail: fileLoadWarning || (hasCoreDjangoFiles
           ? 'Generated Django models, serializers, views, and urls are available.'
           : hasGeneratedFiles
             ? 'Some generated files exist, but the expected Django file set is incomplete.'
-            : 'Run generation before preparing a deployment export.',
+            : 'Generation has not run yet. Open Generated Files and run generation before preparing a deployment export.'),
       },
       {
         id: 'export-package',

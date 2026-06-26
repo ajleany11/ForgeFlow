@@ -48,6 +48,20 @@ const readiness: DeploymentReadiness = {
   ],
 };
 
+const backendError = (detail: string) => ({
+  isAxiosError: true,
+  response: {
+    status: 403,
+    data: {
+      detail,
+    },
+  },
+  config: {
+    method: 'get',
+    url: 'generator/ir/',
+  },
+});
+
 describe('DeploymentPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -77,6 +91,15 @@ describe('DeploymentPage', () => {
 
     expect(await screen.findByText(/no generated export is available yet/i)).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /download zip/i })[0]).toBeDisabled();
+  });
+
+  it('shows backend detail when readiness validation fails', async () => {
+    vi.mocked(getDeploymentReadiness).mockRejectedValue(backendError('You do not have access to this project.'));
+
+    render(<DeploymentPage project={currentProject} onNavigate={vi.fn()} />);
+
+    expect(await screen.findByText(/you do not have access to this project/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
   });
 
   it('navigates back to Generated Files from the final export call to action', async () => {
