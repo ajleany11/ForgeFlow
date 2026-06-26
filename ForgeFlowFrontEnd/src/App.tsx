@@ -4,6 +4,7 @@ import { AppShell } from './components/AppShell/AppShell';
 import { Login } from './components/Login';
 import { ArchitectureDesignerPage } from './pages/ArchitectureDesignerPage';
 import { ApiDesignerPage } from './pages/ApiDesignerPage';
+import { CodeGenerationPage } from './pages/CodeGenerationPage';
 import { Dashboard } from './pages/Dashboard';
 import { DatabaseExplorerPage } from './pages/DatabaseExplorerPage';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
@@ -39,7 +40,6 @@ const featurePages = new Set([
   'Workflows',
   'Discussions',
   'Team',
-  'Code Generation',
   'Files',
   'Git Integration',
   'Deployments',
@@ -377,6 +377,8 @@ const App: React.FC = () => {
         <DatabaseExplorerPage project={currentProject} />
       ) : activePage === 'API Designer' ? (
         <ApiDesignerPage project={currentProject} />
+      ) : activePage === 'Code Generation' ? (
+        <CodeGenerationPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Workflows' ? (
         <WorkflowDesignerPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Tasks' ? (

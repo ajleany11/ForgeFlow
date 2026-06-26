@@ -7062,3 +7062,246 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================
+   CODE GENERATION STYLES
+   ============================================ */
+
+.ff-codegen-page {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+
+.ff-codegen-steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(160px, 1fr));
+  gap: 14px;
+}
+
+.ff-codegen-step {
+  display: grid;
+  gap: 8px;
+  min-height: 80px;
+  padding: 14px 16px;
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  background: var(--ff-surface);
+  box-shadow: var(--ff-shadow);
+}
+
+.ff-codegen-step span {
+  color: var(--ff-muted);
+  font-size: 11px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.ff-codegen-step strong {
+  color: var(--ff-text);
+  font-size: 18px;
+}
+
+.ff-codegen-step.done {
+  border-color: rgba(69, 185, 101, 0.4);
+}
+
+.ff-codegen-step.done strong {
+  color: #178449;
+}
+
+.ff-codegen-step.active {
+  border-color: rgba(101, 70, 216, 0.4);
+}
+
+.ff-codegen-step.active strong {
+  color: var(--ff-primary-dark);
+}
+
+.ff-codegen-step.error strong {
+  color: #c5324e;
+}
+
+.ff-codegen-workbench {
+  display: grid;
+  grid-template-columns: minmax(240px, 0.8fr) minmax(240px, 0.8fr) minmax(380px, 1.4fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.ff-codegen-panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+}
+
+.ff-codegen-summary-list {
+  display: grid;
+  gap: 8px;
+}
+
+.ff-codegen-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 7px;
+  background: #fbfcff;
+  font-size: 13px;
+}
+
+.ff-codegen-summary-row span {
+  color: var(--ff-muted);
+}
+
+.ff-codegen-summary-row strong {
+  color: var(--ff-text);
+}
+
+.ff-codegen-output-list,
+.ff-codegen-issue-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  color: var(--ff-muted);
+}
+
+.ff-codegen-issue-list {
+  color: #c5324e;
+}
+
+.ff-codegen-files-panel {
+  max-height: 640px;
+}
+
+.ff-codegen-files-layout {
+  display: grid;
+  grid-template-columns: minmax(160px, 0.7fr) minmax(260px, 1.3fr);
+  gap: 14px;
+  min-height: 0;
+}
+
+.ff-codegen-file-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 560px;
+  overflow-y: auto;
+  font-size: 12px;
+}
+
+.ff-codegen-tree-root {
+  color: var(--ff-muted);
+  font-weight: 700;
+  padding: 4px 0;
+}
+
+.ff-codegen-tree-app {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.ff-codegen-tree-app-label {
+  padding: 4px 0 4px 10px;
+  color: var(--ff-text);
+  font-weight: 700;
+}
+
+.ff-codegen-tree-file {
+  display: flex;
+  align-items: center;
+  padding: 6px 10px 6px 22px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ff-muted);
+  text-align: left;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+}
+
+.ff-codegen-tree-file:hover {
+  background: var(--ff-bg);
+  color: var(--ff-text);
+}
+
+.ff-codegen-tree-file.selected {
+  background: #f1edff;
+  color: var(--ff-primary-dark);
+  font-weight: 700;
+}
+
+.ff-codegen-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ff-codegen-viewer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ff-border-soft);
+  font-size: 12px;
+}
+
+.ff-codegen-viewer-header span {
+  color: var(--ff-muted);
+  overflow-wrap: anywhere;
+}
+
+.ff-codegen-viewer-header strong {
+  color: var(--ff-text);
+  flex-shrink: 0;
+}
+
+.ff-codegen-viewer-code {
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 7px;
+  background: #f8fafc;
+  color: #1a274a;
+  font-size: 12px;
+  line-height: 1.6;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+  max-height: 560px;
+  overflow: auto;
+  white-space: pre;
+}
+
+@media (max-width: 1280px) {
+  .ff-codegen-workbench {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ff-codegen-files-panel {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 900px) {
+  .ff-codegen-steps {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ff-codegen-workbench,
+  .ff-codegen-files-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-codegen-workbench .ff-codegen-files-panel {
+    grid-column: auto;
+  }
+}
