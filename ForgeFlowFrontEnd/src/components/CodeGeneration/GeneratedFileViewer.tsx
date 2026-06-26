@@ -1,5 +1,5 @@
 // components/CodeGeneration/GeneratedFileViewer.tsx
-import { CATEGORY_FILENAMES, type GeneratedFile } from '../../api/generatorApi';
+import { fileBaseName, FRONTEND_CATEGORIES, type GeneratedFile } from '../../api/generatorApi';
 
 type GeneratedFileViewerProps = {
   file: GeneratedFile | null;
@@ -17,11 +17,13 @@ export function GeneratedFileViewer({ file, isLoading }: GeneratedFileViewerProp
     );
   }
 
+  const topFolder = FRONTEND_CATEGORIES.includes(file.category) ? 'frontend' : 'backend';
+
   return (
     <div className="ff-codegen-viewer" aria-label="Generated file content">
       <div className="ff-codegen-viewer-header">
-        <span>backend/{file.path}</span>
-        <strong>{CATEGORY_FILENAMES[file.category]}</strong>
+        <span>{topFolder}/{file.path}</span>
+        <strong>{fileBaseName(file.path)}</strong>
       </div>
       <pre className="ff-codegen-viewer-code">
         <code>{file.content}</code>

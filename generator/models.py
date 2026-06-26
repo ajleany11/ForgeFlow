@@ -9,7 +9,13 @@ class GeneratedFile(models.Model):
         ('urls', 'URLs'),
         ('admin', 'Admin'),
         ('tests', 'Tests'),
+        ('frontend_api', 'Frontend API Client'),
+        ('frontend_component', 'Frontend Component'),
     ]
+
+    # Categories whose files belong under the export package's frontend/
+    # folder rather than backend/ — see generator/views.py's export action.
+    FRONTEND_CATEGORIES = {'frontend_api', 'frontend_component'}
 
     project = models.ForeignKey('projects.Project', on_delete=models.CASCADE, related_name='generated_files')
     app_label = models.CharField(max_length=200)

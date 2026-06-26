@@ -1,7 +1,15 @@
 // api/generatorApi.ts
 import api from './api';
 
-export type GeneratedFileCategory = 'models' | 'serializers' | 'views' | 'urls' | 'admin' | 'tests';
+export type GeneratedFileCategory =
+  | 'models' | 'serializers' | 'views' | 'urls' | 'admin' | 'tests'
+  | 'frontend_api' | 'frontend_component';
+
+export const BACKEND_CATEGORIES: GeneratedFileCategory[] = [
+  'models', 'serializers', 'views', 'urls', 'admin', 'tests',
+];
+
+export const FRONTEND_CATEGORIES: GeneratedFileCategory[] = ['frontend_api', 'frontend_component'];
 
 export type GeneratedFileSummary = {
   id: number;
@@ -131,15 +139,6 @@ export async function exportGeneratedCode(projectId: number): Promise<Blob> {
   return response.data;
 }
 
-export const CATEGORY_FILENAMES: Record<GeneratedFileCategory, string> = {
-  models: 'models.py',
-  serializers: 'serializers.py',
-  views: 'views.py',
-  urls: 'urls.py',
-  admin: 'admin.py',
-  tests: 'tests.py',
-};
-
 export const CATEGORY_LABELS: Record<GeneratedFileCategory, string> = {
   models: 'Models',
   serializers: 'Serializers',
@@ -147,13 +146,21 @@ export const CATEGORY_LABELS: Record<GeneratedFileCategory, string> = {
   urls: 'URLs',
   admin: 'Admin',
   tests: 'Tests',
+  frontend_api: 'API Clients',
+  frontend_component: 'Components',
 };
 
 export const CATEGORY_ORDER: GeneratedFileCategory[] = [
-  'models', 'serializers', 'views', 'urls', 'admin', 'tests',
+  ...BACKEND_CATEGORIES, ...FRONTEND_CATEGORIES,
 ];
 
-export function groupFilesByApp(files: GeneratedFileSummary[]): Array<{ appLabel: string; files: GeneratedFileSummary[] }> {
+export function fileBaseName(path: string): string {
+  return path.split('/').pop() ?? path;
+}
+
+export type AppFileGroup = { appLabel: string; files: GeneratedFileSummary[] };
+
+function groupByApp(files: GeneratedFileSummary[]): AppFileGroup[] {
   const byApp = new Map<string, GeneratedFileSummary[]>();
   for (const file of files) {
     const bucket = byApp.get(file.app_label) ?? [];
@@ -166,6 +173,14 @@ export function groupFilesByApp(files: GeneratedFileSummary[]): Array<{ appLabel
       appLabel,
       files: [...appFiles].sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category)),
     }));
+}
+
+export function groupFilesBySection(files: GeneratedFileSummary[]): { backend: AppFileGroup[]; frontend: AppFileGroup[] } {
+  const isFrontend = (file: GeneratedFileSummary) => FRONTEND_CATEGORIES.includes(file.category);
+  return {
+    backend: groupByApp(files.filter((f) => !isFrontend(f))),
+    frontend: groupByApp(files.filter(isFrontend)),
+  };
 }
 
 export function triggerBlobDownload(blob: Blob, filename: string) {

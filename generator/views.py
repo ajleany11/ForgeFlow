@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from projects.models import Project
 from projects.permissions import assert_project_write_access, has_project_access
 
-from .codegen import FRONTEND_PLACEHOLDER_README, build_docs_readme, generate_files_for_project
+from .codegen import build_docs_readme, generate_files_for_project
 from .ir import build_ir_for_project
 from .models import GeneratedFile
 from .serializers import (
@@ -99,11 +99,13 @@ class GeneratorViewSet(viewsets.ViewSet):
 
         Body: {"project_id": <id>}
 
-        Builds the project's IR, validates it, generates Django models,
-        serializers, viewsets, urls, admin registration, and basic tests
-        (grouped per app_label), and persists them as GeneratedFile rows —
-        replacing any files previously generated for this project. Returns
-        the resulting file tree (without content; fetch via /files/<id>/).
+        Builds the project's IR, validates it, generates a Django backend
+        (models, serializers, viewsets, urls, admin registration, and basic
+        tests, grouped per app_label) plus a React/TypeScript frontend (an
+        axios API client and a basic table component per model), and
+        persists them as GeneratedFile rows — replacing any files previously
+        generated for this project. Returns the resulting file tree (without
+        content; fetch via /files/<id>/).
         """
         serializer = GenerateRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -185,8 +187,9 @@ class GeneratorViewSet(viewsets.ViewSet):
 
         The package is laid out as:
           backend/<app_label>/{models,serializers,views,urls,admin,tests}.py
-          frontend/README.md   (placeholder — frontend generation isn't built yet)
-          docs/README.md       (generated app/file index + integration steps)
+          frontend/src/services/<model>.api.ts      (axios API client per model)
+          frontend/src/components/<Model>Table.tsx  (basic React table per model)
+          docs/README.md                            (generated app/file index + integration steps)
         """
         serializer = IRRequestSerializer(data=request.query_params)
         serializer.is_valid(raise_exception=True)
@@ -207,9 +210,9 @@ class GeneratorViewSet(viewsets.ViewSet):
                 archive.writestr(folder, '')
 
             for generated_file in queryset:
-                archive.writestr(f'backend/{generated_file.path}', generated_file.content)
+                top_folder = 'frontend/' if generated_file.category in GeneratedFile.FRONTEND_CATEGORIES else 'backend/'
+                archive.writestr(f'{top_folder}{generated_file.path}', generated_file.content)
 
-            archive.writestr('frontend/README.md', FRONTEND_PLACEHOLDER_README)
             archive.writestr('docs/README.md', build_docs_readme(project.name, project.slug, queryset))
 
         response = HttpResponse(buffer.getvalue(), content_type='application/zip')

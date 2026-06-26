@@ -196,7 +196,7 @@ export function CodeGenerationPage({ project, isReviewer = false }: CodeGenerati
         <div>
           <span className="ff-feature-kicker">Code generation</span>
           <h1 id="codegen-title">Code Generation Center</h1>
-          <p>Validate {project.name || 'this project'}'s design and generate a production-ready Django backend from it.</p>
+          <p>Validate {project.name || 'this project'}'s design and generate a production-ready Django backend and React frontend from it.</p>
         </div>
         <div className="ff-architecture-actions">
           <button className="ff-button" type="button" onClick={handleValidate} disabled={!ir || isValidating}>
@@ -301,10 +301,11 @@ export function CodeGenerationPage({ project, isReviewer = false }: CodeGenerati
             <h2>What Gets Generated</h2>
           </div>
           <ul className="ff-codegen-output-list">
-            <li>Django models, one file per app</li>
-            <li>DRF serializers, viewsets, and URL routers</li>
-            <li>Admin registration for every model</li>
-            <li>Basic create + serializer-roundtrip tests</li>
+            <li>Backend: Django models, one file per app</li>
+            <li>Backend: DRF serializers, viewsets, and URL routers</li>
+            <li>Backend: admin registration and basic tests per model</li>
+            <li>Frontend: an axios API client per model</li>
+            <li>Frontend: a basic React table component per model</li>
           </ul>
         </section>
 
@@ -327,7 +328,7 @@ export function CodeGenerationPage({ project, isReviewer = false }: CodeGenerati
             <div className="ff-empty-state">
               {modelCount === 0
                 ? 'Add at least one model in Models & Routing before generating code.'
-                : 'Click "Generate Code" to build the backend for this project.'}
+                : 'Click "Generate Code" to build the backend and frontend for this project.'}
             </div>
           )}
         </section>
