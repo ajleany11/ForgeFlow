@@ -1,5 +1,10 @@
 // api/generatorApi.ts
+import axios from 'axios';
 import api from './api';
+
+// ---------------------------------------------------------------------------
+// Categories
+// ---------------------------------------------------------------------------
 
 export type GeneratedFileCategory =
   | 'models' | 'serializers' | 'views' | 'urls' | 'admin' | 'tests'
@@ -11,19 +16,46 @@ export const BACKEND_CATEGORIES: GeneratedFileCategory[] = [
 
 export const FRONTEND_CATEGORIES: GeneratedFileCategory[] = ['frontend_api', 'frontend_component'];
 
+export const CATEGORY_LABELS: Record<GeneratedFileCategory, string> = {
+  models: 'Models',
+  serializers: 'Serializers',
+  views: 'Views',
+  urls: 'URLs',
+  admin: 'Admin',
+  tests: 'Tests',
+  frontend_api: 'API Clients',
+  frontend_component: 'Components',
+};
+
+export const CATEGORY_ORDER: GeneratedFileCategory[] = [
+  ...BACKEND_CATEGORIES, ...FRONTEND_CATEGORIES,
+];
+
+// ---------------------------------------------------------------------------
+// Raw backend shapes (GeneratedFile model, flat) — shared by both the simple
+// CodeGenerationPage flat-list view and GeneratedFilesPage's tree view below.
+// ---------------------------------------------------------------------------
+
 export type GeneratedFileSummary = {
   id: number;
   app_label: string;
   category: GeneratedFileCategory;
   path: string;
-  updated_at: string;
+  updated_at?: string;
 };
 
 export type GeneratedFile = GeneratedFileSummary & {
   project: number;
   content: string;
-  created_at: string;
+  created_at?: string;
 };
+
+export type BackendGeneratedFileSummary = GeneratedFileSummary;
+type BackendGeneratedFileDetail = GeneratedFile;
+
+// ---------------------------------------------------------------------------
+// IR types (project design graph) — used by CodeGenerationPage's Design Summary.
+// ---------------------------------------------------------------------------
 
 export type IRField = {
   id: number;
@@ -99,109 +131,15 @@ export type ProjectIR = {
   workflows: IRWorkflow[];
 };
 
-export type ValidationIssue = { level: string; message: string };
+export type GeneratorIr = Record<string, unknown>;
 
-export type ValidationResult = {
-  valid: boolean;
-  errors: ValidationIssue[];
-};
+// ---------------------------------------------------------------------------
+// Validation — LegacyValidationIssue is the backend's raw {level, message}
+// shape; ValidationIssue is the richer, frontend-only shape (severity/area/
+// blocking) that GeneratedFilesPage and DeploymentPage are built around.
+// ---------------------------------------------------------------------------
 
-export async function getProjectIR(projectId: number): Promise<ProjectIR> {
-  const response = await api.get<ProjectIR>('/generator/ir/', { params: { project_id: projectId } });
-  return response.data;
-}
-
-export async function validateProjectIR(ir: ProjectIR): Promise<ValidationResult> {
-  const response = await api.post<ValidationResult>('/generator/ir/validate/', ir);
-  return response.data;
-}
-
-export async function generateCode(projectId: number): Promise<GeneratedFileSummary[]> {
-  const response = await api.post<GeneratedFileSummary[]>('/generator/generate/', { project_id: projectId });
-  return response.data;
-}
-
-export async function getGeneratedFiles(projectId: number): Promise<GeneratedFileSummary[]> {
-  const response = await api.get<GeneratedFileSummary[]>('/generator/files/', { params: { project_id: projectId } });
-  return response.data;
-}
-
-export async function getGeneratedFile(fileId: number): Promise<GeneratedFile> {
-  const response = await api.get<GeneratedFile>(`/generator/files/${fileId}/`);
-  return response.data;
-}
-
-export async function exportGeneratedCode(projectId: number): Promise<Blob> {
-  const response = await api.get(`/generator/export/`, {
-    params: { project_id: projectId },
-    responseType: 'blob',
-  });
-  return response.data;
-}
-
-export const CATEGORY_LABELS: Record<GeneratedFileCategory, string> = {
-  models: 'Models',
-  serializers: 'Serializers',
-  views: 'Views',
-  urls: 'URLs',
-  admin: 'Admin',
-  tests: 'Tests',
-  frontend_api: 'API Clients',
-  frontend_component: 'Components',
-};
-
-export const CATEGORY_ORDER: GeneratedFileCategory[] = [
-  ...BACKEND_CATEGORIES, ...FRONTEND_CATEGORIES,
-];
-
-export function fileBaseName(path: string): string {
-  return path.split('/').pop() ?? path;
-}
-
-export type AppFileGroup = { appLabel: string; files: GeneratedFileSummary[] };
-
-function groupByApp(files: GeneratedFileSummary[]): AppFileGroup[] {
-  const byApp = new Map<string, GeneratedFileSummary[]>();
-  for (const file of files) {
-    const bucket = byApp.get(file.app_label) ?? [];
-    bucket.push(file);
-    byApp.set(file.app_label, bucket);
-  }
-  return Array.from(byApp.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([appLabel, appFiles]) => ({
-      appLabel,
-      files: [...appFiles].sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category)),
-    }));
-}
-
-export function groupFilesBySection(files: GeneratedFileSummary[]): { backend: AppFileGroup[]; frontend: AppFileGroup[] } {
-  const isFrontend = (file: GeneratedFileSummary) => FRONTEND_CATEGORIES.includes(file.category);
-  return {
-    backend: groupByApp(files.filter((f) => !isFrontend(f))),
-    frontend: groupByApp(files.filter(isFrontend)),
-  };
-}
-
-export function triggerBlobDownload(blob: Blob, filename: string) {
-  const url = window.URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  window.URL.revokeObjectURL(url);
-}
-import axios from 'axios';
-import api from './api';
-
-export type GenerationTarget = {
-  django: boolean;
-  react: boolean;
-  docs: boolean;
-  config: boolean;
-};
+export type LegacyValidationIssue = { level: string; message: string };
 
 export type ValidationIssueSeverity = 'error' | 'warning' | 'info';
 export type ValidationIssueArea = 'models' | 'api' | 'ui' | 'workflow' | 'generator' | 'deployment';
@@ -216,7 +154,68 @@ export type ValidationIssue = {
 
 export type ValidationResult = {
   valid: boolean;
+  errors: LegacyValidationIssue[];
   issues: ValidationIssue[];
+};
+
+type BackendValidationError = {
+  level?: string;
+  message?: string;
+};
+
+type BackendValidationResponse = {
+  valid: boolean;
+  errors?: BackendValidationError[];
+};
+
+function normalizeValidationSeverity(level?: string): ValidationIssueSeverity {
+  if (level === 'warning') return 'warning';
+  if (level === 'info') return 'info';
+  return 'error';
+}
+
+function inferValidationArea(message: string): ValidationIssueArea {
+  const lowered = message.toLowerCase();
+  if (lowered.includes('model')) return 'models';
+  if (lowered.includes('endpoint')) return 'api';
+  if (lowered.includes('page') || lowered.includes('slug')) return 'ui';
+  if (lowered.includes('workflow')) return 'workflow';
+  return 'generator';
+}
+
+export function adaptValidationResponse(response: BackendValidationResponse): ValidationResult {
+  const errors = (response.errors || []).map((error) => ({
+    level: error.level || 'error',
+    message: error.message || 'Generation validation issue.',
+  }));
+  const issues = errors.map((error, index) => {
+    const severity = normalizeValidationSeverity(error.level);
+
+    return {
+      id: `validation-${index + 1}`,
+      severity,
+      area: inferValidationArea(error.message),
+      message: error.message,
+      blocking: severity === 'error',
+    };
+  });
+
+  return {
+    valid: response.valid && issues.every((issue) => !issue.blocking),
+    errors,
+    issues,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Generation targets / deployment readiness — used by DeploymentPage.
+// ---------------------------------------------------------------------------
+
+export type GenerationTarget = {
+  django: boolean;
+  react: boolean;
+  docs: boolean;
+  config: boolean;
 };
 
 export type GeneratedFileLanguage = 'python' | 'typescript' | 'tsx' | 'json' | 'markdown' | 'text';
@@ -263,32 +262,6 @@ export type DeploymentReadiness = {
     purpose: string;
     included: boolean;
   }[];
-};
-
-export type GeneratorIr = Record<string, unknown>;
-
-type BackendValidationError = {
-  level?: string;
-  message?: string;
-};
-
-type BackendValidationResponse = {
-  valid: boolean;
-  errors?: BackendValidationError[];
-};
-
-export type BackendGeneratedFileSummary = {
-  id: number;
-  app_label: string;
-  category: string;
-  path: string;
-  updated_at?: string;
-};
-
-type BackendGeneratedFileDetail = BackendGeneratedFileSummary & {
-  project: number;
-  content: string;
-  created_at?: string;
 };
 
 const generatorBasePath = 'generator';
@@ -420,41 +393,6 @@ export function formatGeneratorApiError(error: unknown, fallback: string): strin
   return fallback;
 }
 
-function normalizeValidationSeverity(level?: string): ValidationIssueSeverity {
-  if (level === 'warning') return 'warning';
-  if (level === 'info') return 'info';
-  return 'error';
-}
-
-function inferValidationArea(message: string): ValidationIssueArea {
-  const lowered = message.toLowerCase();
-  if (lowered.includes('model')) return 'models';
-  if (lowered.includes('endpoint')) return 'api';
-  if (lowered.includes('page') || lowered.includes('slug')) return 'ui';
-  if (lowered.includes('workflow')) return 'workflow';
-  return 'generator';
-}
-
-export function adaptValidationResponse(response: BackendValidationResponse): ValidationResult {
-  const issues = (response.errors || []).map((error, index) => {
-    const severity = normalizeValidationSeverity(error.level);
-    const message = error.message || 'Generation validation issue.';
-
-    return {
-      id: `validation-${index + 1}`,
-      severity,
-      area: inferValidationArea(message),
-      message,
-      blocking: severity === 'error',
-    };
-  });
-
-  return {
-    valid: response.valid && issues.every((issue) => !issue.blocking),
-    issues,
-  };
-}
-
 function folderNode(path: string, name: string): GeneratedFileNode {
   return {
     id: path,
@@ -475,6 +413,13 @@ function sortTree(nodes: GeneratedFileNode[]): GeneratedFileNode[] {
       if (left.type !== right.type) return left.type === 'folder' ? -1 : 1;
       return left.name.localeCompare(right.name);
     });
+}
+
+function rootNodeWithSortedChildren(root: GeneratedFileNode): GeneratedFileNode {
+  return {
+    ...root,
+    children: sortTree(root.children || []),
+  };
 }
 
 export function adaptGeneratedFileTree(files: BackendGeneratedFileSummary[]): GeneratedFileNode[] {
@@ -512,13 +457,6 @@ export function adaptGeneratedFileTree(files: BackendGeneratedFileSummary[]): Ge
   return root.children?.length ? [rootNodeWithSortedChildren(root)] : [];
 }
 
-function rootNodeWithSortedChildren(root: GeneratedFileNode): GeneratedFileNode {
-  return {
-    ...root,
-    children: sortTree(root.children || []),
-  };
-}
-
 export function flattenGeneratedFiles(nodes: GeneratedFileNode[]): GeneratedFileNode[] {
   return nodes.flatMap((node) => (
     node.type === 'file'
@@ -526,6 +464,92 @@ export function flattenGeneratedFiles(nodes: GeneratedFileNode[]): GeneratedFile
       : flattenGeneratedFiles(node.children || [])
   ));
 }
+
+// ---------------------------------------------------------------------------
+// File tree grouping (flat, app-grouped) — used by CodeGenerationPage's
+// simpler GeneratedFileTree/GeneratedFileViewer components.
+// ---------------------------------------------------------------------------
+
+export function fileBaseName(path: string): string {
+  return path.split('/').pop() ?? path;
+}
+
+export type AppFileGroup = { appLabel: string; files: GeneratedFileSummary[] };
+
+function groupByApp(files: GeneratedFileSummary[]): AppFileGroup[] {
+  const byApp = new Map<string, GeneratedFileSummary[]>();
+  for (const file of files) {
+    const bucket = byApp.get(file.app_label) ?? [];
+    bucket.push(file);
+    byApp.set(file.app_label, bucket);
+  }
+  return Array.from(byApp.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([appLabel, appFiles]) => ({
+      appLabel,
+      files: [...appFiles].sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category)),
+    }));
+}
+
+export function groupFilesBySection(files: GeneratedFileSummary[]): { backend: AppFileGroup[]; frontend: AppFileGroup[] } {
+  const isFrontend = (file: GeneratedFileSummary) => FRONTEND_CATEGORIES.includes(file.category);
+  return {
+    backend: groupByApp(files.filter((f) => !isFrontend(f))),
+    frontend: groupByApp(files.filter(isFrontend)),
+  };
+}
+
+export function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = window.URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.URL.revokeObjectURL(url);
+}
+
+// ---------------------------------------------------------------------------
+// API calls — simple/flat surface (CodeGenerationPage)
+// ---------------------------------------------------------------------------
+
+export async function getProjectIR(projectId: number): Promise<ProjectIR> {
+  const response = await api.get<ProjectIR>('/generator/ir/', { params: { project_id: projectId } });
+  return response.data;
+}
+
+export async function validateProjectIR(ir: ProjectIR): Promise<ValidationResult> {
+  const response = await api.post<BackendValidationResponse>('/generator/ir/validate/', ir);
+  return adaptValidationResponse(response.data);
+}
+
+export async function generateCode(projectId: number): Promise<GeneratedFileSummary[]> {
+  const response = await api.post<GeneratedFileSummary[]>('/generator/generate/', { project_id: projectId });
+  return response.data;
+}
+
+export async function getGeneratedFileSummaries(projectId: number): Promise<GeneratedFileSummary[]> {
+  const response = await api.get<GeneratedFileSummary[]>('/generator/files/', { params: { project_id: projectId } });
+  return response.data;
+}
+
+export async function getGeneratedFile(fileId: number): Promise<GeneratedFile> {
+  const response = await api.get<GeneratedFile>(`/generator/files/${fileId}/`);
+  return response.data;
+}
+
+export async function exportGeneratedCode(projectId: number): Promise<Blob> {
+  const response = await api.get(`/generator/export/`, {
+    params: { project_id: projectId },
+    responseType: 'blob',
+  });
+  return response.data;
+}
+
+// ---------------------------------------------------------------------------
+// API calls — richer/tree surface (GeneratedFilesPage, DeploymentPage)
+// ---------------------------------------------------------------------------
 
 export async function getGeneratorIr(projectId: number | string): Promise<GeneratorIr> {
   const response = await api.get<GeneratorIr>(generatorPaths.ir, {
@@ -575,15 +599,7 @@ export async function downloadExportPackage(projectId: number | string, projectS
     },
     responseType: 'blob',
   });
-  const blob = response.data;
-  const url = window.URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = `${projectSlug || 'forgeflow-project'}-generated.zip`;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  window.URL.revokeObjectURL(url);
+  triggerBlobDownload(response.data, `${projectSlug || 'forgeflow-project'}-generated.zip`);
 }
 
 export async function getDeploymentReadiness(projectId: number | string): Promise<DeploymentReadiness> {

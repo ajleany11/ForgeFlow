@@ -28,11 +28,18 @@ const currentProject = {
 
 const emptyValidation: ValidationResult = {
   valid: true,
+  errors: [],
   issues: [],
 };
 
 const blockingValidation: ValidationResult = {
   valid: false,
+  errors: [
+    {
+      level: 'error',
+      message: "Model 'Order' has no fields",
+    },
+  ],
   issues: [
     {
       id: 'validation-1',
