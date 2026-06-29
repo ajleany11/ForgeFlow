@@ -419,12 +419,14 @@ a {
 }
 
 .ff-header-search {
-  position: relative;
-  flex: 1 1 280px;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  flex: 0 0 auto;
   gap: 10px;
-  width: auto;
+  width: min(440px, calc(100% - 500px));
   min-width: 220px;
-  margin-left: auto;
+  margin-left: 0;
   padding: 0 14px;
   height: 44px;
   border: 1px solid var(--ff-border);
@@ -6724,6 +6726,9 @@ a {
   }
 
   .ff-header-search {
+    position: static;
+    left: auto;
+    transform: none;
     order: 3;
     flex: 1 1 100%;
     min-width: 0;
@@ -6899,6 +6904,12 @@ a {
     width: 100%;
     min-width: 0;
     margin-left: 0;
+  }
+
+  .ff-header-search {
+    position: static;
+    left: auto;
+    transform: none;
   }
 
   .ff-header-actions {

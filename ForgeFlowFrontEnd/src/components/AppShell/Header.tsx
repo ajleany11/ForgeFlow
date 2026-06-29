@@ -388,7 +388,6 @@ export const Header: React.FC<HeaderProps> = ({
             </section>
           )}
         </div>
-        <button type="button" aria-label="Help" className="ff-icon-button">?</button>
         <div className="ff-header-user" ref={accountMenuRef}>
           <button
             type="button"
