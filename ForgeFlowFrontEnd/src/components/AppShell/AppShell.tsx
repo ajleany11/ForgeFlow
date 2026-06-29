@@ -10,6 +10,7 @@ interface AppShellProps {
     projectName: string;
     projects: ProjectSummary[];
     currentProjectSlug: string;
+    currentProjectId: number | null;
     isSwitchingProject: boolean;
     onSwitchProject: (projectSlug: string) => Promise<void>;
     onOpenCreateProject: () => void;
@@ -37,6 +38,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     projectName,
     projects,
     currentProjectSlug,
+    currentProjectId,
     isSwitchingProject,
     onSwitchProject,
     onOpenCreateProject,
@@ -66,6 +68,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                         projectName={projectName}
                         projects={projects}
                         currentProjectSlug={currentProjectSlug}
+                        currentProjectId={currentProjectId}
                         isSwitchingProject={isSwitchingProject}
                         onSwitchProject={onSwitchProject}
                         onOpenCreateProject={onOpenCreateProject}
@@ -83,6 +86,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                         onRespondInvitation={onRespondInvitation}
                         searchValue={searchValue}
                         onSearchChange={onSearchChange}
+                        onNavigate={onNavigate}
                     />
                     <main className="ff-main-content">
                         {children}

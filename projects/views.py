@@ -37,6 +37,9 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from comments.models import DiscussionThread
+from models_routing.models import ModelDefinition, RouteDefinition
+
 from .activity import log_project_activity
 from .models import (
     Activity,
@@ -270,6 +273,76 @@ class ProjectViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
+
+    @action(detail=True, methods=['get'], url_path='search')
+    def search(self, request, pk=None):
+        """
+        GET /api/projects/{id}/search/?q=<query>
+
+        Cross-cutting keyword search across this project's models & routes,
+        tasks, discussion threads, and team members, for the global header
+        search bar. Read-only — available to reviewers too.
+        """
+        project = self.get_object()
+        query = (request.query_params.get('q') or '').strip()
+        empty = {'query': query, 'models_routing': [], 'tasks': [], 'discussions': [], 'team_members': []}
+        if len(query) < 2:
+            return Response(empty)
+
+        result_limit = 8
+
+        model_matches = ModelDefinition.objects.filter(project=project).filter(
+            models.Q(name__icontains=query) | models.Q(app_label__icontains=query)
+        ).order_by('app_label', 'name')[:result_limit]
+        route_matches = RouteDefinition.objects.filter(model__project=project, url_pattern__icontains=query) \
+            .select_related('model').order_by('url_pattern')[:result_limit]
+
+        models_routing = [
+            {'kind': 'model', 'id': model.id, 'label': f'{model.app_label}.{model.name}', 'detail': 'Model'}
+            for model in model_matches
+        ] + [
+            {'kind': 'route', 'id': route.id, 'label': route.url_pattern, 'detail': f'Route on {route.model.name}'}
+            for route in route_matches
+        ]
+
+        task_matches = Task.objects.filter(project=project).filter(
+            models.Q(title__icontains=query) | models.Q(description__icontains=query)
+        ).order_by('-created_at')[:result_limit]
+        tasks = [
+            {'id': task.id, 'label': task.title, 'detail': task.get_status_display()}
+            for task in task_matches
+        ]
+
+        discussion_matches = DiscussionThread.objects.filter(project=project).filter(
+            models.Q(title__icontains=query) | models.Q(target_label__icontains=query)
+        ).order_by('-updated_at')[:result_limit]
+        discussions = [
+            {'id': thread.id, 'label': thread.title, 'detail': thread.get_status_display()}
+            for thread in discussion_matches
+        ]
+
+        member_matches = ProjectMember.objects.filter(project=project).select_related('user').filter(
+            models.Q(user__username__icontains=query)
+            | models.Q(user__first_name__icontains=query)
+            | models.Q(user__last_name__icontains=query)
+            | models.Q(user__email__icontains=query)
+        ).order_by('user__username')[:result_limit]
+        team_members = [
+            {
+                'id': member.id,
+                'label': f'{member.user.first_name} {member.user.last_name}'.strip() or member.user.username,
+                'detail': member.get_role_display(),
+            }
+            for member in member_matches
+        ]
+
+        return Response({
+            'query': query,
+            'models_routing': models_routing,
+            'tasks': tasks,
+            'discussions': discussions,
+            'team_members': team_members,
+        })
 
     def _get_scoped_or_404(self, model, error_label, **lookup):
         """

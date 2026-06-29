@@ -2,7 +2,10 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from .models import Project, ProjectMember
+from comments.models import DiscussionThread
+from models_routing.models import ModelDefinition, RouteDefinition
+
+from .models import Project, ProjectMember, Task
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
@@ -113,3 +116,71 @@ class ProjectSettingsApiTests(TestCase):
             self.client.patch(self.url, {'name': 'Blocked'}, format='json').status_code,
             404,
         )
+
+
+@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+class ProjectSearchApiTests(TestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.owner = user_model.objects.create_user(
+            username='owner', password='testpass', first_name='Olivia', last_name='Owens',
+        )
+        self.reviewer = user_model.objects.create_user(username='reviewer', password='testpass')
+        self.outsider = user_model.objects.create_user(username='outsider', password='testpass')
+        self.project = Project.objects.create(name='ForgeFlow Demo', slug='forgeflow-demo', created_by=self.owner)
+        ProjectMember.objects.create(project=self.project, user=self.owner, role='owner')
+        ProjectMember.objects.create(project=self.project, user=self.reviewer, role='reviewer')
+
+        self.model = ModelDefinition.objects.create(project=self.project, name='Invoice', app_label='billing')
+        RouteDefinition.objects.create(model=self.model, project=self.project, url_pattern='/billing/invoices/')
+        self.task = Task.objects.create(project=self.project, title='Fix invoice totals', owner=self.owner)
+        self.thread = DiscussionThread.objects.create(project=self.project, title='Invoice rounding bug')
+
+        self.client = APIClient()
+        self.url = f'/api/projects/{self.project.id}/search/'
+
+    def test_search_matches_models_routes_tasks_discussions_and_members(self):
+        self.client.force_authenticate(user=self.owner)
+
+        response = self.client.get(self.url, {'q': 'invoice'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['query'], 'invoice')
+        self.assertEqual(
+            {entry['label'] for entry in response.data['models_routing']},
+            {'billing.Invoice', '/billing/invoices/'},
+        )
+        self.assertEqual([entry['label'] for entry in response.data['tasks']], ['Fix invoice totals'])
+        self.assertEqual([entry['label'] for entry in response.data['discussions']], ['Invoice rounding bug'])
+
+    def test_search_matches_team_members_by_name(self):
+        self.client.force_authenticate(user=self.owner)
+
+        response = self.client.get(self.url, {'q': 'Owens'})
+
+        self.assertEqual([entry['label'] for entry in response.data['team_members']], ['Olivia Owens'])
+
+    def test_short_query_returns_empty_results_without_querying(self):
+        self.client.force_authenticate(user=self.owner)
+
+        response = self.client.get(self.url, {'q': 'i'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {
+            'query': 'i', 'models_routing': [], 'tasks': [], 'discussions': [], 'team_members': [],
+        })
+
+    def test_reviewer_can_search(self):
+        self.client.force_authenticate(user=self.reviewer)
+
+        response = self.client.get(self.url, {'q': 'invoice'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data['tasks'])
+
+    def test_outsider_cannot_search(self):
+        self.client.force_authenticate(user=self.outsider)
+
+        response = self.client.get(self.url, {'q': 'invoice'})
+
+        self.assertEqual(response.status_code, 404)

@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Activity, ProjectInvitation, ProjectSummary } from '../../api/dashboardApi';
 import type { RememberedAccount } from '../../api/accountsStorage';
+import { searchProject, type SearchResultCategory } from '../../api/searchApi';
 
 type HeaderProps = {
   projectName: string;
   projects: ProjectSummary[];
   currentProjectSlug: string;
+  currentProjectId: number | null;
   isSwitchingProject: boolean;
   onSwitchProject: (projectSlug: string) => Promise<void>;
   onOpenCreateProject: () => void;
@@ -23,12 +25,14 @@ type HeaderProps = {
   onRespondInvitation: (invitationId: number, action: 'accept' | 'decline') => void;
   searchValue: string;
   onSearchChange: (value: string) => void;
+  onNavigate: (page: string) => void;
 };
 
 export const Header: React.FC<HeaderProps> = ({
   projectName,
   projects,
   currentProjectSlug,
+  currentProjectId,
   isSwitchingProject,
   onSwitchProject,
   onOpenCreateProject,
@@ -46,6 +50,7 @@ export const Header: React.FC<HeaderProps> = ({
   onRespondInvitation,
   searchValue,
   onSearchChange,
+  onNavigate,
 }) => {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationsRef = useRef<HTMLDivElement | null>(null);
@@ -53,6 +58,11 @@ export const Header: React.FC<HeaderProps> = ({
   const projectMenuRef = useRef<HTMLDivElement | null>(null);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchResults, setSearchResults] = useState<SearchResultCategory[]>([]);
+  const searchRef = useRef<HTMLDivElement | null>(null);
   const visibleNotifications = notifications.slice(0, 6);
   const totalNotificationCount = notificationCount + pendingInvitations.length;
 
@@ -157,6 +167,65 @@ export const Header: React.FC<HeaderProps> = ({
     onLogout();
   };
 
+  useEffect(() => {
+    const query = searchValue.trim();
+    const isSearchable = Boolean(currentProjectId) && query.length >= 2;
+
+    const timeoutId = window.setTimeout(async () => {
+      if (!currentProjectId || !isSearchable) {
+        setSearchResults([]);
+        setSearchError(null);
+        setIsSearching(false);
+        return;
+      }
+
+      setIsSearching(true);
+      setSearchError(null);
+      try {
+        const categories = await searchProject(currentProjectId, query);
+        setSearchResults(categories);
+      } catch {
+        setSearchResults([]);
+        setSearchError('Unable to search right now.');
+      } finally {
+        setIsSearching(false);
+      }
+    }, isSearchable ? 300 : 0);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [currentProjectId, searchValue]);
+
+  useEffect(() => {
+    if (!isSearchOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (searchRef.current?.contains(event.target as Node)) return;
+      setIsSearchOpen(false);
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsSearchOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isSearchOpen]);
+
+  const handleSelectSearchResult = (page: string) => {
+    setIsSearchOpen(false);
+    onSearchChange('');
+    onNavigate(page);
+  };
+
+  const showSearchDropdown = isSearchOpen && searchValue.trim().length >= 2;
+
   return (
     <header className="ff-header">
       <div className="ff-project-picker" ref={projectMenuRef}>
@@ -209,15 +278,49 @@ export const Header: React.FC<HeaderProps> = ({
         )}
       </div>
 
-      <div className="ff-header-search">
+      <div className="ff-header-search" ref={searchRef}>
         <span aria-hidden="true">Search</span>
         <input
           type="search"
-          placeholder="Search anything..."
-          aria-label="Search anything"
+          placeholder="Search models, tasks, discussions, team..."
+          aria-label="Search models, tasks, discussions, and team members"
           value={searchValue}
-          onChange={(event) => onSearchChange(event.target.value)}
+          onFocus={() => setIsSearchOpen(true)}
+          onChange={(event) => {
+            onSearchChange(event.target.value);
+            setIsSearchOpen(true);
+          }}
         />
+        {showSearchDropdown && (
+          <section className="ff-header-search-menu" aria-label="Search results">
+            {!currentProjectId ? (
+              <div className="ff-header-search-empty">Select a project before searching.</div>
+            ) : isSearching ? (
+              <div className="ff-header-search-empty">Searching...</div>
+            ) : searchError ? (
+              <div className="ff-header-search-empty">{searchError}</div>
+            ) : searchResults.length === 0 ? (
+              <div className="ff-header-search-empty">No matches for "{searchValue.trim()}".</div>
+            ) : (
+              searchResults.map((category) => (
+                <div className="ff-header-search-category" key={category.key}>
+                  <div className="ff-header-search-category-label">{category.label}</div>
+                  {category.results.map((result) => (
+                    <button
+                      className="ff-header-search-result"
+                      key={`${result.kind}-${result.id}`}
+                      type="button"
+                      onClick={() => handleSelectSearchResult(category.page)}
+                    >
+                      <strong>{result.label}</strong>
+                      <small>{result.detail}</small>
+                    </button>
+                  ))}
+                </div>
+              ))
+            )}
+          </section>
+        )}
       </div>
 
       <div className="ff-header-actions">

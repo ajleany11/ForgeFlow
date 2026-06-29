@@ -413,6 +413,7 @@ const App: React.FC = () => {
       projectName={dashboardData.project.name}
       projects={projects}
       currentProjectSlug={currentProject?.slug || dashboardData.project.slug}
+      currentProjectId={currentProject?.id ?? null}
       isSwitchingProject={isSwitchingProject}
       onSwitchProject={handleSwitchProject}
       onOpenCreateProject={openCreateProjectModal}
