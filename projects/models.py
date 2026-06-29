@@ -32,6 +32,7 @@ class ProjectMember(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='project_memberships')
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='members')
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='developer')
+    notifications_seen_at = models.DateTimeField(null=True, blank=True)
     joined_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

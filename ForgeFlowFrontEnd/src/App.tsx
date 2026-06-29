@@ -28,6 +28,7 @@ import {
   getMyInvitations,
   getProjectDashboard,
   getProjects,
+  markNotificationsSeen,
   respondToInvitation,
   type CreateProjectPayload,
   type DashboardData,
@@ -260,6 +261,13 @@ const App: React.FC = () => {
     }
   }, [loadDashboardData]);
 
+  const handleMarkNotificationsSeen = useCallback(() => {
+    if (!currentProject?.id) return;
+    void markNotificationsSeen(currentProject.id).catch((error) => {
+      console.error('Unable to mark notifications as seen:', error);
+    });
+  }, [currentProject]);
+
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       void loadDashboardData({ navigate: true });
@@ -429,6 +437,7 @@ const App: React.FC = () => {
       notifications={dashboardData.activities}
       pendingInvitations={pendingInvitations}
       onRespondInvitation={handleRespondInvitation}
+      onMarkNotificationsSeen={handleMarkNotificationsSeen}
       searchValue={searchValue}
       sprint={dashboardData.sprint}
       onSearchChange={setSearchValue}

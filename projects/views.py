@@ -34,6 +34,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -343,6 +344,26 @@ class ProjectViewSet(viewsets.ModelViewSet):
             'discussions': discussions,
             'team_members': team_members,
         })
+
+    @action(detail=True, methods=['post'], url_path='notifications/seen')
+    def mark_notifications_seen(self, request, pk=None):
+        """
+        POST /api/projects/{id}/notifications/seen/
+
+        Records that the requesting user has viewed this project's
+        notification feed as of now, so already-seen activity doesn't
+        reappear as unread after a page refresh (see DashboardMetricsView's
+        notificationCount). Viewing notifications isn't a write action on
+        project data, so reviewers can call this too.
+        """
+        project = self.get_object()
+        member = project.members.filter(user=request.user).first()
+        if member is None:
+            raise PermissionDenied('You are not a member of this project.')
+
+        member.notifications_seen_at = timezone.now()
+        member.save(update_fields=['notifications_seen_at'])
+        return Response({'notifications_seen_at': member.notifications_seen_at})
 
     def _get_scoped_or_404(self, model, error_label, **lookup):
         """
@@ -1187,6 +1208,20 @@ class DashboardMetricsView(APIView):
             for activity in project_activities
         ]
 
+        # Notification badge counts only activity newer than this user's last
+        # "seen" timestamp for this project, so refreshing the page doesn't
+        # keep showing already-viewed activity as new. Members who have never
+        # opened the notifications panel (notifications_seen_at is None) see
+        # the full recent-activity window as unread, matching prior behavior.
+        requesting_member = project.members.filter(user=request.user).first()
+        notifications_seen_at = requesting_member.notifications_seen_at if requesting_member else None
+        if notifications_seen_at:
+            notification_count = sum(
+                1 for activity in project_activities if activity.created_at > notifications_seen_at
+            )
+        else:
+            notification_count = len(recent_activity_list)
+
         team_members = [
             {
                 'id': member.id,
@@ -1275,7 +1310,7 @@ class DashboardMetricsView(APIView):
             },
             'navigation': {
                 'activePage': 'Dashboard',
-                'notificationCount': len(recent_activity_list),
+                'notificationCount': notification_count,
             },
         }
 

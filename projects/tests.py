@@ -5,7 +5,7 @@ from rest_framework.test import APIClient
 from comments.models import DiscussionThread
 from models_routing.models import ModelDefinition, RouteDefinition
 
-from .models import Project, ProjectMember, Task
+from .models import Activity, Project, ProjectMember, Task
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
@@ -184,3 +184,59 @@ class ProjectSearchApiTests(TestCase):
         response = self.client.get(self.url, {'q': 'invoice'})
 
         self.assertEqual(response.status_code, 404)
+
+
+@override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
+class DashboardNotificationsSeenTests(TestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.owner = user_model.objects.create_user(username='owner', password='testpass')
+        self.outsider = user_model.objects.create_user(username='outsider', password='testpass')
+        self.project = Project.objects.create(name='ForgeFlow Demo', slug='forgeflow-demo', created_by=self.owner)
+        self.membership = ProjectMember.objects.create(project=self.project, user=self.owner, role='owner')
+        Activity.objects.create(project=self.project, user=self.owner, description='First activity')
+
+        self.client = APIClient()
+        self.metrics_url = f'/api/projects/metrics/?project={self.project.slug}'
+        self.seen_url = f'/api/projects/{self.project.id}/notifications/seen/'
+
+    def test_unseen_member_counts_all_recent_activity_as_unread(self):
+        self.client.force_authenticate(user=self.owner)
+
+        response = self.client.get(self.metrics_url)
+
+        self.assertEqual(response.data['navigation']['notificationCount'], 1)
+
+    def test_marking_seen_clears_count_until_new_activity_arrives(self):
+        self.client.force_authenticate(user=self.owner)
+
+        seen_response = self.client.post(self.seen_url)
+        self.assertEqual(seen_response.status_code, 200)
+        self.assertIsNotNone(seen_response.data['notifications_seen_at'])
+
+        after_seen = self.client.get(self.metrics_url)
+        self.assertEqual(after_seen.data['navigation']['notificationCount'], 0)
+
+        Activity.objects.create(project=self.project, user=self.owner, description='New activity after seen')
+
+        after_new_activity = self.client.get(self.metrics_url)
+        self.assertEqual(after_new_activity.data['navigation']['notificationCount'], 1)
+
+    def test_seen_state_persists_across_requests(self):
+        self.client.force_authenticate(user=self.owner)
+        self.client.post(self.seen_url)
+
+        self.membership.refresh_from_db()
+        self.assertIsNotNone(self.membership.notifications_seen_at)
+
+        second_request = self.client.get(self.metrics_url)
+        self.assertEqual(second_request.data['navigation']['notificationCount'], 0)
+
+    def test_outsider_cannot_mark_notifications_seen(self):
+        self.client.force_authenticate(user=self.outsider)
+
+        response = self.client.post(self.seen_url)
+
+        self.assertEqual(response.status_code, 404)
+        self.membership.refresh_from_db()
+        self.assertIsNone(self.membership.notifications_seen_at)

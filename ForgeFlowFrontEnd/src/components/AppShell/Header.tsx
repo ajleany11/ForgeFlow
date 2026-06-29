@@ -23,6 +23,7 @@ type HeaderProps = {
   notifications: Activity[];
   pendingInvitations: ProjectInvitation[];
   onRespondInvitation: (invitationId: number, action: 'accept' | 'decline') => void;
+  onMarkNotificationsSeen: () => void;
   searchValue: string;
   onSearchChange: (value: string) => void;
   onNavigate: (page: string) => void;
@@ -48,6 +49,7 @@ export const Header: React.FC<HeaderProps> = ({
   notifications,
   pendingInvitations,
   onRespondInvitation,
+  onMarkNotificationsSeen,
   searchValue,
   onSearchChange,
   onNavigate,
@@ -92,13 +94,12 @@ export const Header: React.FC<HeaderProps> = ({
   }, [isNotificationsOpen]);
 
   const handleToggleNotifications = () => {
-    setIsNotificationsOpen((isOpen) => {
-      const next = !isOpen;
-      if (next) {
-        setSeenNotificationCount(totalNotificationCount);
-      }
-      return next;
-    });
+    const next = !isNotificationsOpen;
+    setIsNotificationsOpen(next);
+    if (next) {
+      setSeenNotificationCount(totalNotificationCount);
+      onMarkNotificationsSeen();
+    }
   };
 
   useEffect(() => {

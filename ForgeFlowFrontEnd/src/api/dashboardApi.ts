@@ -333,3 +333,7 @@ export async function getProjectDashboard(projectSlug: string) {
   const response = await api.get<DashboardData>(`/projects/metrics/?project=${encodeURIComponent(projectSlug)}`);
   return response.data;
 }
+
+export async function markNotificationsSeen(projectId: number): Promise<void> {
+  await api.post(`/projects/${projectId}/notifications/seen/`);
+}
