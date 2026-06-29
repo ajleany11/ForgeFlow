@@ -419,7 +419,8 @@ export function WorkspaceLandingPage({
           <button
             className="ff-button ff-button-primary"
             type="button"
-            disabled={isTeamPage && !projectId}
+            disabled={isTeamPage && (!projectId || !isOwner)}
+            title={isTeamPage && !isOwner ? 'Only project owners can invite members' : undefined}
             onClick={isTeamPage ? () => setIsInviteModalOpen(true) : undefined}
           >
             {config.primaryAction}

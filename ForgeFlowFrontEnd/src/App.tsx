@@ -32,8 +32,10 @@ import {
   type CreateProjectPayload,
   type DashboardData,
   type ProjectInvitation,
+  type ProjectMemberRole,
   type ProjectSummary,
 } from './api/dashboardApi';
+import { isProjectSettingsLocation, updateProjectSettingsUrl } from './pages/projectSettingsNavigation';
 import { getFeaturePageData, type FeaturePageData } from './api/featurePagesApi';
 import {
   loadRememberedAccounts,
@@ -50,8 +52,6 @@ const featurePages = new Set([
   'Models & Routing',
   'Workflows',
   'Team',
-  'Environments',
-  'Permissions',
 ]);
 
 const mergeUserIntoDashboard = (data: DashboardData, user: Awaited<ReturnType<typeof getCurrentUser>>): DashboardData => {
@@ -111,7 +111,9 @@ const App: React.FC = () => {
   const [dashboardData, setDashboardData] = useState<DashboardData>(fallbackDashboardData);
   const [currentProject, setCurrentProject] = useState<ProjectSummary | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
-  const [activePage, setActivePage] = useState(fallbackDashboardData.navigation.activePage);
+  const [activePage, setActivePage] = useState(() => (
+    isProjectSettingsLocation() ? 'Project Settings' : fallbackDashboardData.navigation.activePage
+  ));
   const [searchValue, setSearchValue] = useState('');
   const [isDashboardLoading, setIsDashboardLoading] = useState(false);
   const [isSwitchingProject, setIsSwitchingProject] = useState(false);
@@ -187,7 +189,7 @@ const App: React.FC = () => {
         localStorage.setItem(selectedProjectStorageKey, nextProject.slug);
       }
       if (shouldNavigate) {
-        setActivePage(nextData.navigation.activePage || 'Dashboard');
+        setActivePage(isProjectSettingsLocation() ? 'Project Settings' : nextData.navigation.activePage || 'Dashboard');
       }
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 401 && refreshToken) {
@@ -208,7 +210,7 @@ const App: React.FC = () => {
             localStorage.setItem(selectedProjectStorageKey, nextProject.slug);
           }
           if (shouldNavigate) {
-            setActivePage(nextData.navigation.activePage || 'Dashboard');
+            setActivePage(isProjectSettingsLocation() ? 'Project Settings' : nextData.navigation.activePage || 'Dashboard');
           }
           return;
         } catch (refreshError) {
@@ -294,6 +296,31 @@ const App: React.FC = () => {
 
     return () => window.clearTimeout(timeoutId);
   }, [activePage, loadFeaturePageData]);
+
+  useEffect(() => {
+    const syncSettingsLocation = () => {
+      if (isProjectSettingsLocation()) setActivePage('Project Settings');
+    };
+    window.addEventListener('popstate', syncSettingsLocation);
+    window.addEventListener('hashchange', syncSettingsLocation);
+    return () => {
+      window.removeEventListener('popstate', syncSettingsLocation);
+      window.removeEventListener('hashchange', syncSettingsLocation);
+    };
+  }, []);
+
+  const handleNavigate = useCallback((page: string) => {
+    if (page === 'Project Settings') {
+      updateProjectSettingsUrl('general');
+    } else {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('tab')) {
+        url.searchParams.delete('tab');
+        window.history.replaceState({}, '', url);
+      }
+    }
+    setActivePage(page);
+  }, []);
 
   const handleLogin = (newToken: string, newRefreshToken: string) => {
     setToken(newToken);
@@ -405,6 +432,9 @@ const App: React.FC = () => {
   const isReviewer = dashboardData.teamMembers.some(
     (member) => member.user_id === dashboardData.user.id && member.role === 'reviewer'
   );
+  const currentProjectRole = dashboardData.teamMembers.find(
+    (member) => member.user_id === dashboardData.user.id
+  )?.role as ProjectMemberRole | undefined;
 
   return (
     <>
@@ -431,7 +461,7 @@ const App: React.FC = () => {
       searchValue={searchValue}
       sprint={dashboardData.sprint}
       onSearchChange={setSearchValue}
-      onNavigate={setActivePage}
+      onNavigate={handleNavigate}
     >
       {activePage === 'Dashboard' ? (
         <Dashboard
@@ -440,7 +470,7 @@ const App: React.FC = () => {
           error={dashboardError}
           onRetry={loadDashboardData}
           onLogout={handleLogout}
-          onNavigate={setActivePage}
+          onNavigate={handleNavigate}
           onOpenCreateProject={openCreateProjectModal}
         />
       ) : activePage === 'Architecture' ? (
@@ -466,12 +496,14 @@ const App: React.FC = () => {
       ) : activePage === 'Timeline' ? (
         <TimelinePage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Deployments' ? (
-        <DeploymentPage project={currentProject} onNavigate={setActivePage} />
+        <DeploymentPage project={currentProject} onNavigate={handleNavigate} />
       ) : activePage === 'Discussions' ? (
         <DiscussionsPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Project Settings' ? (
         <ProjectSettingsPage
           project={currentProject}
+          currentUserId={dashboardData.user.id}
+          currentUserRole={currentProjectRole}
           isReviewer={isReviewer}
           onProjectSaved={loadDashboardData}
         />

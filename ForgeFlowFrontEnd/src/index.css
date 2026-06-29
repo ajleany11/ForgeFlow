@@ -5815,7 +5815,58 @@ a {
   line-height: 1.5;
 }
 
+.ff-project-settings-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  background: var(--ff-surface);
+}
+
+.ff-project-settings-tabs button {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ff-muted);
+  cursor: pointer;
+  text-align: left;
+}
+
+.ff-project-settings-tabs button:hover {
+  background: var(--ff-bg);
+}
+
+.ff-project-settings-tabs button[aria-selected="true"] {
+  border-color: rgba(101, 70, 216, 0.24);
+  background: rgba(101, 70, 216, 0.08);
+  color: var(--ff-primary);
+}
+
+.ff-project-settings-tabs strong {
+  font-size: 13px;
+}
+
+.ff-project-settings-tabs span {
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ff-project-settings-form {
+  display: grid;
+  gap: 16px;
+}
+
+.ff-project-settings-tab-panel,
+.ff-project-environments-grid {
   display: grid;
   gap: 16px;
 }
@@ -5930,6 +5981,84 @@ a {
   grid-column: 1 / -1;
 }
 
+.ff-project-environment-fields {
+  grid-template-columns: minmax(240px, 0.8fr) minmax(280px, 1.2fr);
+}
+
+.ff-project-environment-fields textarea {
+  min-height: 72px;
+}
+
+.ff-project-members-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.ff-project-members-toolbar > div,
+.ff-project-member-info,
+.ff-project-member-row label {
+  display: grid;
+  gap: 3px;
+}
+
+.ff-project-members-toolbar strong,
+.ff-project-member-info strong {
+  color: var(--ff-text);
+  font-size: 13px;
+}
+
+.ff-project-members-toolbar span,
+.ff-project-member-info span,
+.ff-project-member-row label > span {
+  color: var(--ff-muted);
+  font-size: 11px;
+}
+
+.ff-project-members-list {
+  display: grid;
+  gap: 8px;
+}
+
+.ff-project-member-row {
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1fr) minmax(150px, auto) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 8px;
+}
+
+.ff-project-member-info {
+  min-width: 0;
+}
+
+.ff-project-member-info strong,
+.ff-project-member-info span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ff-project-member-row select {
+  min-height: 36px;
+  padding: 5px 9px;
+  border: 1px solid var(--ff-border);
+  border-radius: 6px;
+  background: #ffffff;
+  color: var(--ff-text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.ff-project-member-row select:disabled {
+  background: var(--ff-bg);
+  color: var(--ff-muted);
+  cursor: not-allowed;
+}
+
 .ff-project-settings-actions {
   position: sticky;
   bottom: 0;
@@ -5968,6 +6097,19 @@ a {
 
   .ff-project-settings-fields {
     grid-template-columns: 1fr;
+  }
+
+  .ff-project-settings-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ff-project-member-row {
+    grid-template-columns: auto 1fr;
+  }
+
+  .ff-project-member-row label,
+  .ff-project-member-row > .ff-button {
+    grid-column: 2;
   }
 
   .ff-project-settings-field-wide {

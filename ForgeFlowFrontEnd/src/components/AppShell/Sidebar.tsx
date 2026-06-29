@@ -53,11 +53,7 @@ const sections: NavSection[] = [
   },
   {
     label: 'Settings',
-    links: [
-      { icon: 'Set', label: 'Project Settings' },
-      { icon: 'Env', label: 'Environments' },
-      { icon: 'Perm', label: 'Permissions' },
-    ],
+    links: [{ icon: 'Set', label: 'Project Settings' }],
   },
 ];
 

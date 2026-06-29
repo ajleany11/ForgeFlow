@@ -35,6 +35,11 @@ describe('projectSettingsApi', () => {
       database_target: 'PostgreSQL-compatible',
       start_date: '2026-07-01',
       target_end_date: '2026-09-30',
+      environments: {
+        development: { url: '', description: '' },
+        staging: { url: 'https://staging.example.com', description: 'Shared review' },
+        production: { url: '', description: '' },
+      },
     };
     vi.mocked(api.patch).mockResolvedValue({ data: { project: 7, ...payload } });
 

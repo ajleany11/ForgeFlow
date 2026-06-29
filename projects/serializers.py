@@ -128,6 +128,28 @@ PROJECT_SETTINGS_DEFAULTS = {
     'database_target': 'SQLite/PostgreSQL-compatible',
 }
 
+ENVIRONMENT_KEYS = ('development', 'staging', 'production')
+
+
+class ProjectEnvironmentSerializer(serializers.Serializer):
+    """Editable metadata for one fixed project environment."""
+
+    url = serializers.URLField(required=False, allow_blank=True)
+    description = serializers.CharField(required=False, allow_blank=True, max_length=500)
+
+    def validate_url(self, value):
+        if value and not value.lower().startswith(('http://', 'https://')):
+            raise serializers.ValidationError('Enter a valid HTTP or HTTPS URL.')
+        return value
+
+
+class ProjectEnvironmentsSerializer(serializers.Serializer):
+    """The fixed MVP environment slots exposed by Project Settings."""
+
+    development = ProjectEnvironmentSerializer(required=False)
+    staging = ProjectEnvironmentSerializer(required=False)
+    production = ProjectEnvironmentSerializer(required=False)
+
 
 class ProjectSettingsSerializer(serializers.Serializer):
     """Typed view over Project fields and the project.settings JSON object."""
@@ -142,6 +164,7 @@ class ProjectSettingsSerializer(serializers.Serializer):
     database_target = serializers.CharField(max_length=100)
     start_date = serializers.DateField(required=False, allow_null=True)
     target_end_date = serializers.DateField(required=False, allow_null=True)
+    environments = ProjectEnvironmentsSerializer(required=False)
     updated_at = serializers.DateTimeField(read_only=True)
 
     settings_fields = [
@@ -152,10 +175,19 @@ class ProjectSettingsSerializer(serializers.Serializer):
         'database_target',
         'start_date',
         'target_end_date',
+        'environments',
     ]
 
     def to_representation(self, instance):
         settings = instance.settings or {}
+        saved_environments = settings.get('environments') or {}
+        environments = {
+            key: {
+                'url': (saved_environments.get(key) or {}).get('url', ''),
+                'description': (saved_environments.get(key) or {}).get('description', ''),
+            }
+            for key in ENVIRONMENT_KEYS
+        }
         return {
             'project': instance.id,
             'name': instance.name,
@@ -166,6 +198,7 @@ class ProjectSettingsSerializer(serializers.Serializer):
             },
             'start_date': settings.get('start_date') or None,
             'target_end_date': settings.get('target_end_date') or None,
+            'environments': environments,
             'updated_at': self.fields['updated_at'].to_representation(instance.updated_at),
         }
 
@@ -224,12 +257,14 @@ class ProjectMemberSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(source='user.get_full_name', read_only=True)
     initials = serializers.SerializerMethodField()
     color = serializers.SerializerMethodField()
+    user_id = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = ProjectMember
         fields = [
             'id',
             'user',
+            'user_id',
             'username',
             'email',
             'full_name',

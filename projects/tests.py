@@ -2,7 +2,10 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
-from .models import Project, ProjectMember
+from comments.models import DiscussionThread
+from models_routing.models import ModelDefinition, RouteDefinition
+
+from .models import Project, ProjectInvitation, ProjectMember, Task
 
 
 @override_settings(PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'])
@@ -41,6 +44,11 @@ class ProjectSettingsApiTests(TestCase):
         self.assertEqual(response.data['database_target'], 'SQLite/PostgreSQL-compatible')
         self.assertIsNone(response.data['start_date'])
         self.assertIsNone(response.data['target_end_date'])
+        self.assertEqual(response.data['environments'], {
+            'development': {'url': '', 'description': ''},
+            'staging': {'url': '', 'description': ''},
+            'production': {'url': '', 'description': ''},
+        })
 
     def test_developer_can_patch_settings_without_replacing_existing_json(self):
         self.client.force_authenticate(user=self.developer)
@@ -69,6 +77,63 @@ class ProjectSettingsApiTests(TestCase):
         self.assertEqual(self.project.settings['lastBuildLabel'], '2 hours ago')
         self.assertEqual(self.project.settings['database_target'], 'PostgreSQL-compatible')
         self.assertEqual(response.data['start_date'], '2026-07-01')
+
+    def test_environment_configuration_persists_without_replacing_other_settings(self):
+        self.client.force_authenticate(user=self.developer)
+        environments = {
+            'development': {
+                'url': 'http://localhost:5173',
+                'description': 'Local development environment',
+            },
+            'staging': {
+                'url': 'https://staging.example.com',
+                'description': 'Shared review environment',
+            },
+            'production': {'url': '', 'description': ''},
+        }
+
+        response = self.client.patch(self.url, {'environments': environments}, format='json')
+
+        self.assertEqual(response.status_code, 200)
+        self.project.refresh_from_db()
+        self.assertEqual(response.data['environments'], environments)
+        self.assertEqual(self.project.settings['environments'], environments)
+        self.assertEqual(self.project.settings['progress'], 62)
+
+    def test_environment_url_must_use_a_valid_http_or_https_url(self):
+        self.client.force_authenticate(user=self.owner)
+
+        response = self.client.patch(
+            self.url,
+            {'environments': {'staging': {'url': 'not-a-url', 'description': ''}}},
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('url', response.data['environments']['staging'])
+
+    def test_only_owner_can_invite_project_members(self):
+        members_url = f'/api/projects/{self.project.id}/members/'
+        self.client.force_authenticate(user=self.developer)
+
+        blocked_response = self.client.post(
+            members_url,
+            {'identifier': self.outsider.username, 'role': 'developer'},
+            format='json',
+        )
+
+        self.assertEqual(blocked_response.status_code, 403)
+        self.assertFalse(ProjectInvitation.objects.filter(project=self.project).exists())
+
+        self.client.force_authenticate(user=self.owner)
+        allowed_response = self.client.post(
+            members_url,
+            {'identifier': self.outsider.username, 'role': 'developer'},
+            format='json',
+        )
+
+        self.assertEqual(allowed_response.status_code, 201)
+        self.assertEqual(allowed_response.data['invitation']['invited_username'], self.outsider.username)
 
     def test_put_requires_stack_fields_and_rejects_invalid_date_order(self):
         self.client.force_authenticate(user=self.owner)
