@@ -1,12 +1,17 @@
 import React from 'react';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
-import type { Activity, ProjectInvitation, SprintSummary } from '../../api/dashboardApi';
+import type { Activity, ProjectInvitation, ProjectSummary, SprintSummary } from '../../api/dashboardApi';
 
 interface AppShellProps {
     children: React.ReactNode;
     activePage: string;
     projectName: string;
+    projects: ProjectSummary[];
+    currentProjectSlug: string;
+    isSwitchingProject: boolean;
+    onSwitchProject: (projectSlug: string) => Promise<void>;
+    onOpenCreateProject: () => void;
     userName: string;
     userRole: string;
     userInitials: string;
@@ -24,6 +29,11 @@ export const AppShell: React.FC<AppShellProps> = ({
     children,
     activePage,
     projectName,
+    projects,
+    currentProjectSlug,
+    isSwitchingProject,
+    onSwitchProject,
+    onOpenCreateProject,
     userName,
     userRole,
     userInitials,
@@ -43,6 +53,11 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <div className="ff-content-shell">
                     <Header
                         projectName={projectName}
+                        projects={projects}
+                        currentProjectSlug={currentProjectSlug}
+                        isSwitchingProject={isSwitchingProject}
+                        onSwitchProject={onSwitchProject}
+                        onOpenCreateProject={onOpenCreateProject}
                         userName={userName}
                         userRole={userRole}
                         userInitials={userInitials}

@@ -1,8 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { Activity, ProjectInvitation } from '../../api/dashboardApi';
+import type { Activity, ProjectInvitation, ProjectSummary } from '../../api/dashboardApi';
 
 type HeaderProps = {
   projectName: string;
+  projects: ProjectSummary[];
+  currentProjectSlug: string;
+  isSwitchingProject: boolean;
+  onSwitchProject: (projectSlug: string) => Promise<void>;
+  onOpenCreateProject: () => void;
   userName: string;
   userRole: string;
   userInitials: string;
@@ -16,6 +21,11 @@ type HeaderProps = {
 
 export const Header: React.FC<HeaderProps> = ({
   projectName,
+  projects,
+  currentProjectSlug,
+  isSwitchingProject,
+  onSwitchProject,
+  onOpenCreateProject,
   userName,
   userRole,
   userInitials,
@@ -28,6 +38,8 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const notificationsRef = useRef<HTMLDivElement | null>(null);
+  const [isProjectMenuOpen, setIsProjectMenuOpen] = useState(false);
+  const projectMenuRef = useRef<HTMLDivElement | null>(null);
   const visibleNotifications = notifications.slice(0, 6);
   const totalNotificationCount = notificationCount + pendingInvitations.length;
 
@@ -54,12 +66,95 @@ export const Header: React.FC<HeaderProps> = ({
     };
   }, [isNotificationsOpen]);
 
+  useEffect(() => {
+    if (!isProjectMenuOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (projectMenuRef.current?.contains(event.target as Node)) return;
+      setIsProjectMenuOpen(false);
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsProjectMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isProjectMenuOpen]);
+
+  const handleSwitchProject = async (projectSlug: string) => {
+    if (!projectSlug || projectSlug === currentProjectSlug || isSwitchingProject) return;
+
+    try {
+      await onSwitchProject(projectSlug);
+      setIsProjectMenuOpen(false);
+    } catch {
+      // App owns the dashboard error banner for project switch failures.
+    }
+  };
+
+  const handleOpenCreateProject = () => {
+    setIsProjectMenuOpen(false);
+    onOpenCreateProject();
+  };
+
   return (
     <header className="ff-header">
-      <div className="ff-project-picker">
-        <span className="ff-project-icon">P</span>
-        <strong>{projectName || 'No project selected'}</strong>
-        <span className="ff-chevron">v</span>
+      <div className="ff-project-picker" ref={projectMenuRef}>
+        <button
+          type="button"
+          className="ff-project-picker-trigger"
+          aria-expanded={isProjectMenuOpen}
+          aria-haspopup="true"
+          onClick={() => setIsProjectMenuOpen((isOpen) => !isOpen)}
+        >
+          <span className="ff-project-icon">P</span>
+          <strong>{projectName || 'No project selected'}</strong>
+          <span className="ff-chevron">v</span>
+        </button>
+        {isProjectMenuOpen && (
+          <section className="ff-header-project-menu" aria-label="Switch or create project">
+            <div className="ff-header-project-menu-header">
+              <strong>Projects</strong>
+              <span>{projects.length} available</span>
+            </div>
+            <button type="button" className="ff-header-project-menu-create" onClick={handleOpenCreateProject}>
+              <span aria-hidden="true">+</span> Create new project
+            </button>
+            <div className="ff-header-project-menu-list">
+              {projects.length > 0 ? projects.map((availableProject) => {
+                const isActiveProject = availableProject.slug === currentProjectSlug;
+                const secondaryText = availableProject.description || availableProject.slug;
+
+                return (
+                  <button
+                    className={isActiveProject ? 'ff-header-project-menu-item active' : 'ff-header-project-menu-item'}
+                    disabled={isActiveProject || isSwitchingProject}
+                    key={availableProject.slug}
+                    type="button"
+                    onClick={() => void handleSwitchProject(availableProject.slug)}
+                  >
+                    <span className="ff-header-project-menu-initial">{availableProject.name.slice(0, 1).toUpperCase() || 'P'}</span>
+                    <span>
+                      <strong>{availableProject.name}</strong>
+                      <small>{secondaryText}</small>
+                    </span>
+                    {isActiveProject && <em>Current</em>}
+                  </button>
+                );
+              }) : (
+                <div className="ff-header-project-menu-empty">No projects available.</div>
+              )}
+            </div>
+          </section>
+        )}
       </div>
 
       <div className="ff-header-search">

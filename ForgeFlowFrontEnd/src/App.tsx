@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { AppShell } from './components/AppShell/AppShell';
+import { CreateProjectModal } from './components/CreateProjectModal';
 import { Login } from './components/Login';
 import { ArchitectureDesignerPage } from './pages/ArchitectureDesignerPage';
 import { ApiDesignerPage } from './pages/ApiDesignerPage';
@@ -108,6 +109,7 @@ const App: React.FC = () => {
   const [searchValue, setSearchValue] = useState('');
   const [isDashboardLoading, setIsDashboardLoading] = useState(false);
   const [isSwitchingProject, setIsSwitchingProject] = useState(false);
+  const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [featurePageData, setFeaturePageData] = useState<FeaturePageData | null>(null);
   const [pendingInvitations, setPendingInvitations] = useState<ProjectInvitation[]>([]);
@@ -277,6 +279,9 @@ const App: React.FC = () => {
 
   const handleLogout = resetAuth;
 
+  const openCreateProjectModal = useCallback(() => setIsCreateProjectOpen(true), []);
+  const closeCreateProjectModal = useCallback(() => setIsCreateProjectOpen(false), []);
+
   const handleCreateProject = useCallback(async (payload: CreateProjectPayload) => {
     const createdProject = await createProject(payload);
     const [user, nextDashboard, nextProjects] = await Promise.all([
@@ -341,9 +346,15 @@ const App: React.FC = () => {
   );
 
   return (
+    <>
     <AppShell
       activePage={activePage}
       projectName={dashboardData.project.name}
+      projects={projects}
+      currentProjectSlug={currentProject?.slug || dashboardData.project.slug}
+      isSwitchingProject={isSwitchingProject}
+      onSwitchProject={handleSwitchProject}
+      onOpenCreateProject={openCreateProjectModal}
       userName={dashboardData.user.displayName || dashboardData.user.username}
       userRole={dashboardData.user.role}
       userInitials={dashboardData.user.initials}
@@ -359,16 +370,12 @@ const App: React.FC = () => {
       {activePage === 'Dashboard' ? (
         <Dashboard
           data={dashboardData}
-          projects={projects}
-          currentProject={currentProject}
           isLoading={isDashboardLoading}
-          isSwitchingProject={isSwitchingProject}
           error={dashboardError}
           onRetry={loadDashboardData}
           onLogout={handleLogout}
           onNavigate={setActivePage}
-          onCreateProject={handleCreateProject}
-          onSwitchProject={handleSwitchProject}
+          onOpenCreateProject={openCreateProjectModal}
         />
       ) : activePage === 'Architecture' ? (
         <ArchitectureDesignerPage project={currentProject} isReviewer={isReviewer} />
@@ -418,6 +425,12 @@ const App: React.FC = () => {
         />
       )}
     </AppShell>
+    <CreateProjectModal
+      isOpen={isCreateProjectOpen}
+      onClose={closeCreateProjectModal}
+      onCreateProject={handleCreateProject}
+    />
+    </>
   );
 }
 
