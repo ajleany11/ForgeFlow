@@ -1,5 +1,14 @@
 import api from './api';
 
+export type ProjectEnvironmentKey = 'development' | 'staging' | 'production';
+
+export type ProjectEnvironmentSettings = {
+  url: string;
+  description: string;
+};
+
+export type ProjectEnvironments = Record<ProjectEnvironmentKey, ProjectEnvironmentSettings>;
+
 export type ProjectSettings = {
   project: number;
   name: string;
@@ -11,6 +20,7 @@ export type ProjectSettings = {
   database_target: string;
   start_date: string | null;
   target_end_date: string | null;
+  environments: ProjectEnvironments;
   updated_at: string;
 };
 

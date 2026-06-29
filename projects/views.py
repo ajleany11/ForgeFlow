@@ -430,6 +430,12 @@ class ProjectViewSet(viewsets.ModelViewSet):
             )
             return Response(serializer.data)
 
+        if not self._is_owner(project, request.user):
+            return Response(
+                {'error': 'Only project owners can invite team members.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         role = request.data.get('role', 'developer')
         valid_roles = ['owner', 'developer', 'reviewer']
         if role not in valid_roles:
