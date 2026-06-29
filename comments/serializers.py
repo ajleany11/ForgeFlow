@@ -13,6 +13,7 @@ nullable with a fallback) on every model.
 """
 
 from django.contrib.contenttypes.models import ContentType
+from django.db import transaction
 from rest_framework import serializers
 
 from api_designer.models import ApiEndpoint
@@ -23,7 +24,7 @@ from projects.permissions import has_project_access
 from ui_builder.models import Page, PageComponent
 from workflows.models import Workflow
 
-from .models import Comment
+from .models import Comment, DiscussionThread
 
 COMMENTABLE_MODELS = {
     'task': Task,
@@ -183,3 +184,135 @@ class CommentSerializer(serializers.ModelSerializer):
                 )
 
         return attrs
+
+
+class DiscussionThreadSerializer(serializers.ModelSerializer):
+    body = serializers.CharField(write_only=True, trim_whitespace=True)
+    created_by_username = serializers.CharField(
+        source='created_by.username', read_only=True, default=None
+    )
+    created_by_full_name = serializers.CharField(
+        source='created_by.get_full_name', read_only=True, default=None
+    )
+    comment_count = serializers.SerializerMethodField()
+    latest_comment_body = serializers.SerializerMethodField()
+
+    class Meta:
+        model = DiscussionThread
+        fields = [
+            'id',
+            'project',
+            'title',
+            'target_type',
+            'target_object_id',
+            'target_label',
+            'status',
+            'created_by',
+            'created_by_username',
+            'created_by_full_name',
+            'body',
+            'comment_count',
+            'latest_comment_body',
+            'created_at',
+            'updated_at',
+            'resolved_at',
+        ]
+        read_only_fields = [
+            'id',
+            'project',
+            'status',
+            'created_by',
+            'comment_count',
+            'latest_comment_body',
+            'created_at',
+            'updated_at',
+            'resolved_at',
+        ]
+
+    def get_comment_count(self, obj):
+        annotated_count = getattr(obj, 'comment_count', None)
+        if annotated_count is not None:
+            return annotated_count
+        return obj.discussion_comments.count()
+
+    def get_latest_comment_body(self, obj):
+        if hasattr(obj, 'latest_comment_body'):
+            return obj.latest_comment_body
+        latest = obj.discussion_comments.order_by('-created_at').first()
+        return latest.body if latest else ''
+
+    def validate_title(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('Discussion title cannot be empty.')
+        return value
+
+    def validate_body(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('First message cannot be empty.')
+        return value
+
+    def validate_target_object_id(self, value):
+        if value is None:
+            return None
+        value = value.strip()
+        return value or None
+
+    def validate_target_label(self, value):
+        return value.strip()
+
+    def create(self, validated_data):
+        body = validated_data.pop('body')
+        project = self.context['project']
+        user = self.context['request'].user
+        with transaction.atomic():
+            thread = DiscussionThread.objects.create(
+                project=project,
+                created_by=user,
+                **validated_data,
+            )
+            Comment.objects.create(
+                thread=thread,
+                project=project,
+                author=user,
+                body=body,
+            )
+        return thread
+
+
+class DiscussionStatusSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DiscussionThread
+        fields = ['status']
+
+
+class DiscussionCommentSerializer(serializers.ModelSerializer):
+    author_username = serializers.CharField(source='author.username', read_only=True, default=None)
+    author_full_name = serializers.CharField(source='author.get_full_name', read_only=True, default=None)
+
+    class Meta:
+        model = Comment
+        fields = [
+            'id',
+            'thread',
+            'author',
+            'author_username',
+            'author_full_name',
+            'body',
+            'created_at',
+            'updated_at',
+        ]
+        read_only_fields = [
+            'id',
+            'thread',
+            'author',
+            'created_at',
+            'updated_at',
+        ]
+
+    def validate_body(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('Comment body cannot be empty.')
+        return value

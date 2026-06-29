@@ -26,13 +26,25 @@ access-checking happens in CommentSerializer.validate().
 
 from django.contrib.contenttypes.models import ContentType
 from django.db import models as db_models
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import permissions, status, viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Comment
-from .serializers import COMMENTABLE_MODELS, CommentSerializer
+from projects.activity import log_project_activity
+from projects.models import Project
+from projects.permissions import assert_project_write_access
+
+from .models import Comment, DiscussionThread
+from .serializers import (
+    COMMENTABLE_MODELS,
+    CommentSerializer,
+    DiscussionCommentSerializer,
+    DiscussionStatusSerializer,
+    DiscussionThreadSerializer,
+)
 
 ENTITY_TYPE_LABELS = {
     'task': 'Task',
@@ -55,7 +67,8 @@ class CommentViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
         qs = Comment.objects.select_related('author', 'content_type').filter(
-            db_models.Q(project__created_by=user) | db_models.Q(project__members__user=user)
+            db_models.Q(project__created_by=user) | db_models.Q(project__members__user=user),
+            thread__isnull=True,
         ).distinct()
 
         project_id = self.request.query_params.get('project')
@@ -104,3 +117,140 @@ class CommentEntityTypesView(APIView):
                 for key in COMMENTABLE_MODELS
             ]
         }, status=status.HTTP_200_OK)
+
+
+def get_accessible_project(request, project_id):
+    return get_object_or_404(
+        Project.objects.filter(
+            db_models.Q(created_by=request.user) | db_models.Q(members__user=request.user)
+        ).distinct(),
+        pk=project_id,
+    )
+
+
+def get_discussion_queryset(project):
+    latest_comments = Comment.objects.filter(thread=db_models.OuterRef('pk')).order_by('-created_at')
+    return (
+        DiscussionThread.objects.filter(project=project)
+        .select_related('created_by')
+        .annotate(
+            comment_count=db_models.Count('discussion_comments'),
+            latest_comment_body=db_models.Subquery(latest_comments.values('body')[:1]),
+        )
+        .order_by('-updated_at')
+    )
+
+
+class DiscussionThreadListCreateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, project_id):
+        project = get_accessible_project(request, project_id)
+        serializer = DiscussionThreadSerializer(
+            get_discussion_queryset(project),
+            many=True,
+            context={'request': request, 'project': project},
+        )
+        return Response(serializer.data)
+
+    def post(self, request, project_id):
+        project = get_accessible_project(request, project_id)
+        serializer = DiscussionThreadSerializer(
+            data=request.data,
+            context={'request': request, 'project': project},
+        )
+        serializer.is_valid(raise_exception=True)
+        thread = serializer.save()
+        log_project_activity(
+            project,
+            request.user,
+            'created',
+            f'Created discussion: {thread.title}',
+            {'discussion_thread_id': thread.id, 'target_type': thread.target_type},
+        )
+        created_thread = get_discussion_queryset(project).get(pk=thread.pk)
+        return Response(
+            DiscussionThreadSerializer(created_thread, context={'request': request}).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class DiscussionThreadDetailView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def _get_thread(self, request, project_id, thread_id):
+        project = get_accessible_project(request, project_id)
+        thread = get_object_or_404(get_discussion_queryset(project), pk=thread_id)
+        return project, thread
+
+    def get(self, request, project_id, thread_id):
+        _, thread = self._get_thread(request, project_id, thread_id)
+        return Response(DiscussionThreadSerializer(thread, context={'request': request}).data)
+
+    def patch(self, request, project_id, thread_id):
+        project, thread = self._get_thread(request, project_id, thread_id)
+        assert_project_write_access(project, request.user)
+        unexpected_fields = set(request.data.keys()) - {'status'}
+        if unexpected_fields:
+            return Response(
+                {'error': 'Only discussion status can be updated.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        serializer = DiscussionStatusSerializer(thread, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        next_status = serializer.validated_data['status']
+        if next_status == thread.status:
+            return Response(DiscussionThreadSerializer(thread, context={'request': request}).data)
+
+        thread.status = next_status
+        thread.resolved_at = timezone.now() if next_status == 'resolved' else None
+        thread.save(update_fields=['status', 'resolved_at', 'updated_at'])
+        action = 'Resolved' if next_status == 'resolved' else 'Reopened'
+        log_project_activity(
+            project,
+            request.user,
+            'updated',
+            f'{action} discussion: {thread.title}',
+            {'discussion_thread_id': thread.id, 'status': next_status},
+        )
+        refreshed_thread = get_discussion_queryset(project).get(pk=thread.pk)
+        return Response(
+            DiscussionThreadSerializer(refreshed_thread, context={'request': request}).data
+        )
+
+
+class DiscussionCommentListCreateView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def _get_thread(self, request, project_id, thread_id):
+        project = get_accessible_project(request, project_id)
+        thread = get_object_or_404(DiscussionThread.objects.filter(project=project), pk=thread_id)
+        return project, thread
+
+    def get(self, request, project_id, thread_id):
+        _, thread = self._get_thread(request, project_id, thread_id)
+        comments = thread.discussion_comments.select_related('author').order_by('created_at')
+        return Response(DiscussionCommentSerializer(comments, many=True).data)
+
+    def post(self, request, project_id, thread_id):
+        project, thread = self._get_thread(request, project_id, thread_id)
+        serializer = DiscussionCommentSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        comment = serializer.save(
+            thread=thread,
+            project=project,
+            author=request.user,
+        )
+        DiscussionThread.objects.filter(pk=thread.pk).update(updated_at=timezone.now())
+        log_project_activity(
+            project,
+            request.user,
+            'commented',
+            f'Commented on discussion: {thread.title}',
+            {'discussion_thread_id': thread.id, 'comment_id': comment.id},
+        )
+        return Response(
+            DiscussionCommentSerializer(comment).data,
+            status=status.HTTP_201_CREATED,
+        )

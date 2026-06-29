@@ -47,6 +47,10 @@ urlpatterns = [
 
     # Comments API
     path('api/comments/', include('comments.urls')),
+    path(
+        'api/projects/<int:project_id>/discussions/',
+        include('comments.discussion_urls'),
+    ),
 
     # Git Integration API
     path('api/git-integration/', include('git_integration.urls')),
