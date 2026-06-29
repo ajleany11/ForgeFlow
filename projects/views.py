@@ -56,6 +56,7 @@ from .serializers import (
     ProjectInvitationSerializer,
     ProjectMemberSerializer,
     ProjectSerializer,
+    ProjectSettingsSerializer,
     SprintSerializer,
     TaskSerializer,
     TimelineEventSerializer,
@@ -252,6 +253,23 @@ class ProjectViewSet(viewsets.ModelViewSet):
             description,
             metadata,
         )
+
+    @action(detail=True, methods=['get', 'patch', 'put'], url_path='settings')
+    def project_settings(self, request, pk=None):
+        """Read or update the active project's typed settings without replacing unrelated JSON keys."""
+        project = self.get_object()
+        if request.method == 'GET':
+            return Response(ProjectSettingsSerializer(project).data)
+
+        assert_project_write_access(project, request.user)
+        serializer = ProjectSettingsSerializer(
+            project,
+            data=request.data,
+            partial=request.method == 'PATCH',
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(serializer.data)
 
     def _get_scoped_or_404(self, model, error_label, **lookup):
         """

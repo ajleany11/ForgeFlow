@@ -120,6 +120,83 @@ class ProjectSerializer(serializers.ModelSerializer):
         return attrs
 
 
+PROJECT_SETTINGS_DEFAULTS = {
+    'backend_target': 'Django',
+    'django_version': '6.0.6',
+    'frontend_framework': 'React TypeScript',
+    'api_style': 'Django REST Framework',
+    'database_target': 'SQLite/PostgreSQL-compatible',
+}
+
+
+class ProjectSettingsSerializer(serializers.Serializer):
+    """Typed view over Project fields and the project.settings JSON object."""
+
+    project = serializers.IntegerField(read_only=True)
+    name = serializers.CharField(max_length=200)
+    description = serializers.CharField(required=False, allow_blank=True)
+    backend_target = serializers.CharField(max_length=100)
+    django_version = serializers.CharField(max_length=50)
+    frontend_framework = serializers.CharField(max_length=100)
+    api_style = serializers.CharField(max_length=100)
+    database_target = serializers.CharField(max_length=100)
+    start_date = serializers.DateField(required=False, allow_null=True)
+    target_end_date = serializers.DateField(required=False, allow_null=True)
+    updated_at = serializers.DateTimeField(read_only=True)
+
+    settings_fields = [
+        'backend_target',
+        'django_version',
+        'frontend_framework',
+        'api_style',
+        'database_target',
+        'start_date',
+        'target_end_date',
+    ]
+
+    def to_representation(self, instance):
+        settings = instance.settings or {}
+        return {
+            'project': instance.id,
+            'name': instance.name,
+            'description': instance.description,
+            **{
+                key: settings.get(key, default)
+                for key, default in PROJECT_SETTINGS_DEFAULTS.items()
+            },
+            'start_date': settings.get('start_date') or None,
+            'target_end_date': settings.get('target_end_date') or None,
+            'updated_at': self.fields['updated_at'].to_representation(instance.updated_at),
+        }
+
+    def validate(self, attrs):
+        current_settings = self.instance.settings if self.instance else {}
+        start_date = attrs.get('start_date', current_settings.get('start_date'))
+        target_end_date = attrs.get('target_end_date', current_settings.get('target_end_date'))
+        if start_date and target_end_date and str(target_end_date) < str(start_date):
+            raise serializers.ValidationError({
+                'target_end_date': 'Target end date must be on or after the start date.'
+            })
+        return attrs
+
+    def update(self, instance, validated_data):
+        settings = dict(instance.settings or {})
+        if 'name' in validated_data:
+            instance.name = validated_data.pop('name')
+        if 'description' in validated_data:
+            instance.description = validated_data.pop('description')
+
+        for field in self.settings_fields:
+            if field not in validated_data:
+                continue
+            value = validated_data[field]
+            settings[field] = value.isoformat() if hasattr(value, 'isoformat') else value
+
+        instance.settings = settings
+        instance.save(update_fields=['name', 'description', 'settings', 'updated_at'])
+        return instance
+
+
 class ProjectMemberSerializer(serializers.ModelSerializer):
     """
     Serializes a ProjectMember — a user's membership record within a project.

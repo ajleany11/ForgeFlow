@@ -14,6 +14,7 @@ import { FeatureLandingPage } from './pages/FeatureLandingPage';
 import { GitIntegrationPage } from './pages/GitIntegrationPage';
 import { KanbanBoardPage } from './pages/KanbanBoardPage';
 import { MilestonesPage } from './pages/MilestonesPage';
+import { ProjectSettingsPage } from './pages/ProjectSettingsPage';
 import { SprintsPage } from './pages/SprintsPage';
 import { TimelinePage } from './pages/TimelinePage';
 import { UIBuilderPage } from './pages/UIBuilderPage';
@@ -49,7 +50,6 @@ const featurePages = new Set([
   'Models & Routing',
   'Workflows',
   'Team',
-  'Project Settings',
   'Environments',
   'Permissions',
 ]);
@@ -469,15 +469,21 @@ const App: React.FC = () => {
         <DeploymentPage project={currentProject} onNavigate={setActivePage} />
       ) : activePage === 'Discussions' ? (
         <DiscussionsPage project={currentProject} isReviewer={isReviewer} />
+      ) : activePage === 'Project Settings' ? (
+        <ProjectSettingsPage
+          project={currentProject}
+          isReviewer={isReviewer}
+          onProjectSaved={loadDashboardData}
+        />
       ) : featurePages.has(activePage) ? (
         <FeatureLandingPage
           page={activePage}
           data={featurePageData}
           dashboardData={dashboardData}
           project={currentProject}
-          isLoading={activePage === 'Project Settings' ? isDashboardLoading : isFeaturePageLoading}
-          error={activePage === 'Project Settings' ? dashboardError : featurePageError}
-          onRetry={activePage === 'Project Settings' ? loadDashboardData : () => loadFeaturePageData(activePage)}
+          isLoading={isFeaturePageLoading}
+          error={featurePageError}
+          onRetry={() => loadFeaturePageData(activePage)}
           onMembersChanged={loadDashboardData}
           isReviewer={isReviewer}
         />

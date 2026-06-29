@@ -5782,6 +5782,204 @@ a {
 }
 
 /* ============================================
+   PROJECT SETTINGS
+   ============================================ */
+
+.ff-project-settings-page {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  gap: 18px;
+}
+
+.ff-project-settings-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.ff-project-settings-header h1 {
+  margin: 0;
+  color: var(--ff-text);
+  font-size: 34px;
+  line-height: 1.1;
+}
+
+.ff-project-settings-header p {
+  max-width: 720px;
+  margin: 8px 0 0;
+  color: var(--ff-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ff-project-settings-form {
+  display: grid;
+  gap: 16px;
+}
+
+.ff-project-settings-section {
+  display: grid;
+  gap: 18px;
+  padding: 20px;
+}
+
+.ff-project-settings-section-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--ff-border-soft);
+}
+
+.ff-project-settings-section-header > div {
+  display: grid;
+  gap: 4px;
+}
+
+.ff-project-settings-section-header span {
+  color: var(--ff-primary);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ff-project-settings-section-header h2 {
+  margin: 0;
+  color: var(--ff-text);
+  font-size: 18px;
+}
+
+.ff-project-settings-section-header p {
+  max-width: 460px;
+  margin: 0;
+  color: var(--ff-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: right;
+}
+
+.ff-project-settings-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ff-project-settings-fields label {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+}
+
+.ff-project-settings-fields label > span {
+  color: var(--ff-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ff-project-settings-fields input,
+.ff-project-settings-fields textarea {
+  width: 100%;
+  border: 1px solid var(--ff-border);
+  border-radius: 7px;
+  background: #ffffff;
+  color: var(--ff-text);
+  font: inherit;
+}
+
+.ff-project-settings-fields input {
+  min-height: 42px;
+  padding: 0 11px;
+}
+
+.ff-project-settings-fields textarea {
+  min-height: 96px;
+  padding: 10px 11px;
+  resize: vertical;
+}
+
+.ff-project-settings-fields input:focus,
+.ff-project-settings-fields textarea:focus {
+  border-color: var(--ff-primary);
+  outline: 3px solid rgba(101, 70, 216, 0.1);
+}
+
+.ff-project-settings-fields input[aria-invalid="true"],
+.ff-project-settings-fields textarea[aria-invalid="true"] {
+  border-color: #c5324e;
+}
+
+.ff-project-settings-fields input:disabled,
+.ff-project-settings-fields textarea:disabled {
+  background: var(--ff-bg);
+  color: var(--ff-muted);
+  cursor: not-allowed;
+}
+
+.ff-project-settings-fields small {
+  color: #c5324e;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.ff-project-settings-field-wide {
+  grid-column: 1 / -1;
+}
+
+.ff-project-settings-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 -4px 18px rgba(26, 39, 74, 0.06);
+  backdrop-filter: blur(8px);
+}
+
+.ff-project-settings-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 240px;
+  color: var(--ff-muted);
+  font-size: 13px;
+}
+
+@media (max-width: 720px) {
+  .ff-project-settings-header,
+  .ff-project-settings-section-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .ff-project-settings-section-header p {
+    text-align: left;
+  }
+
+  .ff-project-settings-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .ff-project-settings-field-wide {
+    grid-column: auto;
+  }
+
+  .ff-project-settings-actions {
+    position: static;
+  }
+}
+
+/* ============================================
    UI BUILDER STYLES
    ============================================ */
 
