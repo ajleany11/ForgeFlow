@@ -63,8 +63,10 @@ export const Header: React.FC<HeaderProps> = ({
   const [searchError, setSearchError] = useState<string | null>(null);
   const [searchResults, setSearchResults] = useState<SearchResultCategory[]>([]);
   const searchRef = useRef<HTMLDivElement | null>(null);
+  const [seenNotificationCount, setSeenNotificationCount] = useState(0);
   const visibleNotifications = notifications.slice(0, 6);
   const totalNotificationCount = notificationCount + pendingInvitations.length;
+  const unseenNotificationCount = Math.max(totalNotificationCount - seenNotificationCount, 0);
 
   useEffect(() => {
     if (!isNotificationsOpen) return;
@@ -88,6 +90,16 @@ export const Header: React.FC<HeaderProps> = ({
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [isNotificationsOpen]);
+
+  const handleToggleNotifications = () => {
+    setIsNotificationsOpen((isOpen) => {
+      const next = !isOpen;
+      if (next) {
+        setSeenNotificationCount(totalNotificationCount);
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!isProjectMenuOpen) return;
@@ -330,17 +342,17 @@ export const Header: React.FC<HeaderProps> = ({
             aria-expanded={isNotificationsOpen}
             aria-label="Notifications"
             className="ff-icon-button ff-notification-button"
-            onClick={() => setIsNotificationsOpen((isOpen) => !isOpen)}
+            onClick={handleToggleNotifications}
           >
             <span className="ff-notification-mark" aria-hidden="true">N</span>
             <span className="ff-notification-label">Notifications</span>
-            {totalNotificationCount > 0 && <span className="ff-notification-badge">{totalNotificationCount}</span>}
+            {unseenNotificationCount > 0 && <span className="ff-notification-badge">{unseenNotificationCount}</span>}
           </button>
           {isNotificationsOpen && (
             <section className="ff-notifications-panel" aria-label="Notifications">
               <div className="ff-notifications-panel-header">
                 <strong>Notifications</strong>
-                <span>{totalNotificationCount} new</span>
+                <span>{totalNotificationCount}</span>
               </div>
               <div className="ff-notifications-list">
                 {pendingInvitations.map((invitation) => (
