@@ -9,6 +9,7 @@ import { CodeGenerationPage } from './pages/CodeGenerationPage';
 import { Dashboard } from './pages/Dashboard';
 import { DatabaseExplorerPage } from './pages/DatabaseExplorerPage';
 import { DeploymentPage } from './pages/DeploymentPage';
+import { DiscussionsPage } from './pages/DiscussionsPage';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
 import { GitIntegrationPage } from './pages/GitIntegrationPage';
 import { KanbanBoardPage } from './pages/KanbanBoardPage';
@@ -41,7 +42,6 @@ const featurePages = new Set([
   'Architecture',
   'Models & Routing',
   'Workflows',
-  'Discussions',
   'Team',
   'Project Settings',
   'Environments',
@@ -401,6 +401,8 @@ const App: React.FC = () => {
         <TimelinePage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Deployments' ? (
         <DeploymentPage project={currentProject} onNavigate={setActivePage} />
+      ) : activePage === 'Discussions' ? (
+        <DiscussionsPage project={currentProject} isReviewer={isReviewer} />
       ) : featurePages.has(activePage) ? (
         <FeatureLandingPage
           page={activePage}

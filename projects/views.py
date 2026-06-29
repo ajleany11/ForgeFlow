@@ -37,6 +37,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from .activity import log_project_activity
 from .models import (
     Activity,
     Milestone,
@@ -244,9 +245,12 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     def _log_activity(self, project, activity_type, description, metadata=None):
         """Record an Activity entry for the dashboard feed, attributed to the requesting user."""
-        Activity.objects.create(
-            project=project, user=self.request.user, activity_type=activity_type,
-            description=description, metadata=metadata or {},
+        log_project_activity(
+            project,
+            self.request.user,
+            activity_type,
+            description,
+            metadata,
         )
 
     def _get_scoped_or_404(self, model, error_label, **lookup):
