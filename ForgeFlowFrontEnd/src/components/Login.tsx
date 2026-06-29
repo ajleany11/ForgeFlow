@@ -5,9 +5,10 @@ import { loginUser, type LoginResponse } from '../api/authApi';
 
 interface LoginProps {
     onLogin: (token: string, refreshToken: string) => void;
+    onCancel?: () => void;
 }
 
-export const Login: React.FC<LoginProps> = ({ onLogin }) => {
+export const Login: React.FC<LoginProps> = ({ onLogin, onCancel }) => {
     const [isSignup, setIsSignup] = useState(false); // Controls whether to show Login or Signup
     const [username, setUsername] = useState('');
     const [email, setEmail] = useState(''); // Extra field needed for registration
@@ -60,8 +61,13 @@ export const Login: React.FC<LoginProps> = ({ onLogin }) => {
     return (
         <div style={{ minHeight: '100vh', background: '#f0f2f5', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '24px' }}>
             <form onSubmit={handleSubmit} style={{ background: '#fff', padding: 'clamp(24px, 5vw, 40px)', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.1)', display: 'flex', flexDirection: 'column', gap: '15px', width: '100%', maxWidth: '380px' }}>
-                <h2 style={{ textAlign: 'center', margin: '0' }}>{isSignup ? 'Create Account' : 'Django Sign in'}</h2> {/* Display Sign up or Login based on mode */}
-                <p style={{ textAlign: 'center', color: '#6b7280', fontSize: '14px', margin: '0' }}>{isSignup ? 'Welcome! Please fill in the details to create your account.' : 'Welcome back! Please enter your credentials to log in.'}</p>
+                {onCancel && (
+                    <button type="button" onClick={onCancel} style={{ justifySelf: 'start', padding: '0', border: 'none', background: 'none', color: '#6b7280', fontSize: '13px', cursor: 'pointer', textAlign: 'left' }}>
+                        {'<- Back'}
+                    </button>
+                )}
+                <h2 style={{ textAlign: 'center', margin: '0' }}>{isSignup ? 'Create Account' : onCancel ? 'Add another account' : 'Django Sign in'}</h2> {/* Display Sign up or Login based on mode */}
+                <p style={{ textAlign: 'center', color: '#6b7280', fontSize: '14px', margin: '0' }}>{isSignup ? 'Welcome! Please fill in the details to create your account.' : onCancel ? 'Sign in with a different account. Your current session stays signed in.' : 'Welcome back! Please enter your credentials to log in.'}</p>
                 {error && <div style={{ color: '#dc3545', fontSize: '14px', textAlign: 'center' }}>{error}</div>}
                 {success && <div style={{ color: '#28a745', fontSize: '14px', textAlign: 'center' }}>{success}</div>}
 

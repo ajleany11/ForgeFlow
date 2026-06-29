@@ -575,9 +575,22 @@ a {
 }
 
 .ff-header-user {
+  position: relative;
   gap: 10px;
   padding-left: 14px;
   border-left: 1px solid var(--ff-border);
+}
+
+.ff-header-user-trigger {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
 }
 
 .ff-header-user div {
@@ -592,6 +605,166 @@ a {
 
 .ff-header-user div span {
   color: var(--ff-muted);
+}
+
+.ff-header-account-menu {
+  position: absolute;
+  z-index: 70;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(320px, calc(100vw - 32px));
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--ff-border);
+  border-radius: var(--ff-radius);
+  background: #ffffff;
+  box-shadow: 0 20px 55px rgba(26, 39, 74, 0.18);
+  text-align: left;
+}
+
+.ff-header-account-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ff-header-account-menu-header strong {
+  color: var(--ff-text);
+  font-size: 14px;
+}
+
+.ff-header-account-menu-header span {
+  color: var(--ff-muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ff-header-account-menu-list {
+  display: grid;
+  gap: 8px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.ff-header-account-menu-item {
+  width: 100%;
+  min-height: 64px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 11px;
+  padding: 10px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 7px;
+  color: var(--ff-text);
+  background: #fbfcff;
+  text-align: left;
+}
+
+.ff-header-account-menu-item:not(:disabled):hover {
+  border-color: #d8def0;
+  background: #f4f7ff;
+}
+
+.ff-header-account-menu-item.active {
+  border-color: rgba(101, 70, 216, 0.32);
+  background: #f3efff;
+}
+
+.ff-header-account-menu-item > span:not(.ff-header-account-menu-initial) {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.ff-header-account-menu-item strong {
+  overflow: hidden;
+  color: var(--ff-text);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ff-header-account-menu-item small {
+  overflow: hidden;
+  color: var(--ff-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ff-header-account-menu-item em {
+  justify-self: end;
+  padding: 3px 7px;
+  border-radius: 5px;
+  color: var(--ff-primary-dark);
+  background: #e9e3ff;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 900;
+}
+
+.ff-header-account-menu-initial {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: #ffffff;
+  background: linear-gradient(145deg, #d7a078, #34415f);
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.ff-header-account-menu-empty {
+  padding: 18px;
+  border: 1px dashed var(--ff-border);
+  border-radius: 7px;
+  color: var(--ff-muted);
+  background: #fbfcff;
+  font-size: 12px;
+  text-align: center;
+}
+
+.ff-header-account-menu-create {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px dashed var(--ff-border);
+  border-radius: 7px;
+  color: var(--ff-primary-dark);
+  background: #f8f6ff;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.ff-header-account-menu-create:hover {
+  border-color: rgba(101, 70, 216, 0.4);
+  background: #f1edff;
+}
+
+.ff-header-account-menu-create span {
+  font-size: 15px;
+}
+
+.ff-header-account-menu-logout {
+  padding: 10px 12px;
+  border: 1px solid var(--ff-border-soft);
+  border-radius: 7px;
+  color: var(--ff-red);
+  background: #fff5f5;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.ff-header-account-menu-logout:hover {
+  border-color: rgba(197, 50, 78, 0.4);
+  background: #ffe9e9;
 }
 
 .ff-user-avatar,

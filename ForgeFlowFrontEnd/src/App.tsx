@@ -34,6 +34,12 @@ import {
   type ProjectSummary,
 } from './api/dashboardApi';
 import { getFeaturePageData, type FeaturePageData } from './api/featurePagesApi';
+import {
+  loadRememberedAccounts,
+  removeRememberedAccount,
+  upsertRememberedAccount,
+  type RememberedAccount,
+} from './api/accountsStorage';
 import "./App.css";
 
 const selectedProjectStorageKey = 'forgeflow:selectedProjectSlug';
@@ -110,6 +116,8 @@ const App: React.FC = () => {
   const [isDashboardLoading, setIsDashboardLoading] = useState(false);
   const [isSwitchingProject, setIsSwitchingProject] = useState(false);
   const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
+  const [rememberedAccounts, setRememberedAccounts] = useState<RememberedAccount[]>(() => loadRememberedAccounts());
+  const [isAddingAccount, setIsAddingAccount] = useState(false);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [featurePageData, setFeaturePageData] = useState<FeaturePageData | null>(null);
   const [pendingInvitations, setPendingInvitations] = useState<ProjectInvitation[]>([]);
@@ -147,6 +155,17 @@ const App: React.FC = () => {
     setActivePage(fallbackDashboardData.navigation.activePage);
   }, []);
 
+  const rememberCurrentAccount = useCallback((user: DashboardData['user'], authToken: string, currentRefreshToken: string) => {
+    setRememberedAccounts((current) => upsertRememberedAccount(current, {
+      username: user.username,
+      email: user.email,
+      displayName: user.displayName,
+      initials: user.initials,
+      authToken,
+      refreshToken: currentRefreshToken,
+    }));
+  }, []);
+
   const loadDashboardData = useCallback(async (options?: { navigate?: boolean }) => {
     if (!token) return;
     const shouldNavigate = options?.navigate ?? false;
@@ -161,6 +180,9 @@ const App: React.FC = () => {
       setDashboardData(nextData);
       setCurrentProject(nextProject);
       setProjects(nextProjects);
+      if (refreshToken) {
+        rememberCurrentAccount(nextData.user, token, refreshToken);
+      }
       if (nextProject?.slug) {
         localStorage.setItem(selectedProjectStorageKey, nextProject.slug);
       }
@@ -181,6 +203,7 @@ const App: React.FC = () => {
           setDashboardData(nextData);
           setCurrentProject(nextProject);
           setProjects(nextProjects);
+          rememberCurrentAccount(nextData.user, nextToken, refreshToken);
           if (nextProject?.slug) {
             localStorage.setItem(selectedProjectStorageKey, nextProject.slug);
           }
@@ -213,7 +236,7 @@ const App: React.FC = () => {
     } finally {
       setIsDashboardLoading(false);
     }
-  }, [refreshToken, resetAuth, token]);
+  }, [refreshToken, resetAuth, rememberCurrentAccount, token]);
 
   const loadInvitations = useCallback(async () => {
     if (!token) return;
@@ -277,7 +300,41 @@ const App: React.FC = () => {
     setRefreshToken(newRefreshToken);
   };
 
-  const handleLogout = resetAuth;
+  const handleLogout = useCallback(() => {
+    const activeUsername = dashboardData.user.username;
+    if (activeUsername) {
+      setRememberedAccounts((current) => removeRememberedAccount(current, activeUsername));
+    }
+    resetAuth();
+  }, [dashboardData.user.username, resetAuth]);
+
+  const beginNewSession = useCallback((newToken: string, newRefreshToken: string) => {
+    localStorage.removeItem(selectedProjectStorageKey);
+    setDashboardData(fallbackDashboardData);
+    setCurrentProject(null);
+    setProjects([]);
+    setDashboardError(null);
+    setFeaturePageData(null);
+    setFeaturePageError(null);
+    setPendingInvitations([]);
+    setActivePage(fallbackDashboardData.navigation.activePage);
+    setToken(newToken);
+    setRefreshToken(newRefreshToken);
+  }, []);
+
+  const handleSwitchAccount = useCallback((account: RememberedAccount) => {
+    if (account.username === dashboardData.user.username) return;
+    beginNewSession(account.authToken, account.refreshToken);
+  }, [beginNewSession, dashboardData.user.username]);
+
+  const handleAddAccount = useCallback(() => setIsAddingAccount(true), []);
+
+  const handleAddAccountLogin = useCallback((newToken: string, newRefreshToken: string) => {
+    setIsAddingAccount(false);
+    beginNewSession(newToken, newRefreshToken);
+  }, [beginNewSession]);
+
+  const cancelAddAccount = useCallback(() => setIsAddingAccount(false), []);
 
   const openCreateProjectModal = useCallback(() => setIsCreateProjectOpen(true), []);
   const closeCreateProjectModal = useCallback(() => setIsCreateProjectOpen(false), []);
@@ -339,6 +396,10 @@ const App: React.FC = () => {
     return <Login onLogin={handleLogin} />;
   }
 
+  if (isAddingAccount) {
+    return <Login onLogin={handleAddAccountLogin} onCancel={cancelAddAccount} />;
+  }
+
   // Reviewers can view everything in the active project but can't create,
   // edit, or delete anything — pages that allow editing must check this.
   const isReviewer = dashboardData.teamMembers.some(
@@ -358,6 +419,11 @@ const App: React.FC = () => {
       userName={dashboardData.user.displayName || dashboardData.user.username}
       userRole={dashboardData.user.role}
       userInitials={dashboardData.user.initials}
+      accounts={rememberedAccounts}
+      currentUsername={dashboardData.user.username}
+      onSwitchAccount={handleSwitchAccount}
+      onAddAccount={handleAddAccount}
+      onLogout={handleLogout}
       notificationCount={dashboardData.navigation.notificationCount}
       notifications={dashboardData.activities}
       pendingInvitations={pendingInvitations}

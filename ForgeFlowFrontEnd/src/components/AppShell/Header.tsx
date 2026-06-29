@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { Activity, ProjectInvitation, ProjectSummary } from '../../api/dashboardApi';
+import type { RememberedAccount } from '../../api/accountsStorage';
 
 type HeaderProps = {
   projectName: string;
@@ -11,6 +12,11 @@ type HeaderProps = {
   userName: string;
   userRole: string;
   userInitials: string;
+  accounts: RememberedAccount[];
+  currentUsername: string;
+  onSwitchAccount: (account: RememberedAccount) => void;
+  onAddAccount: () => void;
+  onLogout: () => void;
   notificationCount: number;
   notifications: Activity[];
   pendingInvitations: ProjectInvitation[];
@@ -29,6 +35,11 @@ export const Header: React.FC<HeaderProps> = ({
   userName,
   userRole,
   userInitials,
+  accounts,
+  currentUsername,
+  onSwitchAccount,
+  onAddAccount,
+  onLogout,
   notificationCount,
   notifications,
   pendingInvitations,
@@ -40,6 +51,8 @@ export const Header: React.FC<HeaderProps> = ({
   const notificationsRef = useRef<HTMLDivElement | null>(null);
   const [isProjectMenuOpen, setIsProjectMenuOpen] = useState(false);
   const projectMenuRef = useRef<HTMLDivElement | null>(null);
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const visibleNotifications = notifications.slice(0, 6);
   const totalNotificationCount = notificationCount + pendingInvitations.length;
 
@@ -103,6 +116,45 @@ export const Header: React.FC<HeaderProps> = ({
   const handleOpenCreateProject = () => {
     setIsProjectMenuOpen(false);
     onOpenCreateProject();
+  };
+
+  useEffect(() => {
+    if (!isAccountMenuOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (accountMenuRef.current?.contains(event.target as Node)) return;
+      setIsAccountMenuOpen(false);
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsAccountMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isAccountMenuOpen]);
+
+  const handleSwitchAccount = (account: RememberedAccount) => {
+    setIsAccountMenuOpen(false);
+    if (account.username === currentUsername) return;
+    onSwitchAccount(account);
+  };
+
+  const handleAddAccount = () => {
+    setIsAccountMenuOpen(false);
+    onAddAccount();
+  };
+
+  const handleLogout = () => {
+    setIsAccountMenuOpen(false);
+    onLogout();
   };
 
   return (
@@ -234,13 +286,59 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
         <button type="button" aria-label="Help" className="ff-icon-button">?</button>
-        <div className="ff-header-user">
-          <span className="ff-user-avatar">{userInitials}</span>
-          <div>
-            <strong>{userName}</strong>
-            <span>{userRole}</span>
-          </div>
-          <span className="ff-chevron">v</span>
+        <div className="ff-header-user" ref={accountMenuRef}>
+          <button
+            type="button"
+            className="ff-header-user-trigger"
+            aria-expanded={isAccountMenuOpen}
+            aria-haspopup="true"
+            onClick={() => setIsAccountMenuOpen((isOpen) => !isOpen)}
+          >
+            <span className="ff-user-avatar">{userInitials}</span>
+            <div>
+              <strong>{userName}</strong>
+              <span>{userRole}</span>
+            </div>
+            <span className="ff-chevron">v</span>
+          </button>
+          {isAccountMenuOpen && (
+            <section className="ff-header-account-menu" aria-label="Switch account or log out">
+              <div className="ff-header-account-menu-header">
+                <strong>Accounts</strong>
+                <span>{accounts.length} remembered</span>
+              </div>
+              <div className="ff-header-account-menu-list">
+                {accounts.length > 0 ? accounts.map((account) => {
+                  const isActiveAccount = account.username === currentUsername;
+
+                  return (
+                    <button
+                      className={isActiveAccount ? 'ff-header-account-menu-item active' : 'ff-header-account-menu-item'}
+                      disabled={isActiveAccount}
+                      key={account.username}
+                      type="button"
+                      onClick={() => handleSwitchAccount(account)}
+                    >
+                      <span className="ff-header-account-menu-initial">{account.initials || account.username.slice(0, 2).toUpperCase()}</span>
+                      <span>
+                        <strong>{account.displayName || account.username}</strong>
+                        <small>{account.email || account.username}</small>
+                      </span>
+                      {isActiveAccount && <em>Current</em>}
+                    </button>
+                  );
+                }) : (
+                  <div className="ff-header-account-menu-empty">No remembered accounts yet.</div>
+                )}
+              </div>
+              <button type="button" className="ff-header-account-menu-create" onClick={handleAddAccount}>
+                <span aria-hidden="true">+</span> Add another account
+              </button>
+              <button type="button" className="ff-header-account-menu-logout" onClick={handleLogout}>
+                Log out
+              </button>
+            </section>
+          )}
         </div>
       </div>
     </header>

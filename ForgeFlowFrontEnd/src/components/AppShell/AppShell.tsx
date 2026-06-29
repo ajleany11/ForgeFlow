@@ -2,6 +2,7 @@ import React from 'react';
 import { Header } from './Header';
 import { Sidebar } from './Sidebar';
 import type { Activity, ProjectInvitation, ProjectSummary, SprintSummary } from '../../api/dashboardApi';
+import type { RememberedAccount } from '../../api/accountsStorage';
 
 interface AppShellProps {
     children: React.ReactNode;
@@ -15,6 +16,11 @@ interface AppShellProps {
     userName: string;
     userRole: string;
     userInitials: string;
+    accounts: RememberedAccount[];
+    currentUsername: string;
+    onSwitchAccount: (account: RememberedAccount) => void;
+    onAddAccount: () => void;
+    onLogout: () => void;
     notificationCount: number;
     notifications: Activity[];
     pendingInvitations: ProjectInvitation[];
@@ -37,6 +43,11 @@ export const AppShell: React.FC<AppShellProps> = ({
     userName,
     userRole,
     userInitials,
+    accounts,
+    currentUsername,
+    onSwitchAccount,
+    onAddAccount,
+    onLogout,
     notificationCount,
     notifications,
     pendingInvitations,
@@ -61,6 +72,11 @@ export const AppShell: React.FC<AppShellProps> = ({
                         userName={userName}
                         userRole={userRole}
                         userInitials={userInitials}
+                        accounts={accounts}
+                        currentUsername={currentUsername}
+                        onSwitchAccount={onSwitchAccount}
+                        onAddAccount={onAddAccount}
+                        onLogout={onLogout}
                         notificationCount={notificationCount}
                         notifications={notifications}
                         pendingInvitations={pendingInvitations}
