@@ -10,30 +10,11 @@ export type GeneratedFileCategory =
   | 'models' | 'serializers' | 'views' | 'urls' | 'admin' | 'tests'
   | 'frontend_api' | 'frontend_component';
 
-export const BACKEND_CATEGORIES: GeneratedFileCategory[] = [
-  'models', 'serializers', 'views', 'urls', 'admin', 'tests',
-];
-
 export const FRONTEND_CATEGORIES: GeneratedFileCategory[] = ['frontend_api', 'frontend_component'];
 
-export const CATEGORY_LABELS: Record<GeneratedFileCategory, string> = {
-  models: 'Models',
-  serializers: 'Serializers',
-  views: 'Views',
-  urls: 'URLs',
-  admin: 'Admin',
-  tests: 'Tests',
-  frontend_api: 'API Clients',
-  frontend_component: 'Components',
-};
-
-export const CATEGORY_ORDER: GeneratedFileCategory[] = [
-  ...BACKEND_CATEGORIES, ...FRONTEND_CATEGORIES,
-];
-
 // ---------------------------------------------------------------------------
-// Raw backend shapes (GeneratedFile model, flat) — shared by both the simple
-// CodeGenerationPage flat-list view and GeneratedFilesPage's tree view below.
+// Raw backend shapes (GeneratedFile model, flat) — shared by CodeGenerationPage's
+// flat-list/generate flow and the tree adapter below.
 // ---------------------------------------------------------------------------
 
 export type GeneratedFileSummary = {
@@ -136,7 +117,7 @@ export type GeneratorIr = Record<string, unknown>;
 // ---------------------------------------------------------------------------
 // Validation — LegacyValidationIssue is the backend's raw {level, message}
 // shape; ValidationIssue is the richer, frontend-only shape (severity/area/
-// blocking) that GeneratedFilesPage and DeploymentPage are built around.
+// blocking) that CodeGenerationPage and DeploymentPage are built around.
 // ---------------------------------------------------------------------------
 
 export type LegacyValidationIssue = { level: string; message: string };
@@ -423,15 +404,19 @@ function rootNodeWithSortedChildren(root: GeneratedFileNode): GeneratedFileNode 
 }
 
 export function adaptGeneratedFileTree(files: BackendGeneratedFileSummary[]): GeneratedFileNode[] {
-  const root = folderNode('backend', 'backend');
+  const roots = new Map<string, GeneratedFileNode>();
 
   files.forEach((file) => {
+    const topFolder = FRONTEND_CATEGORIES.includes(file.category) ? 'frontend' : 'backend';
+    const root = roots.get(topFolder) ?? folderNode(topFolder, topFolder);
+    roots.set(topFolder, root);
+
     const segments = file.path.split('/').filter(Boolean);
     let current = root;
 
     segments.forEach((segment, index) => {
       const isFile = index === segments.length - 1;
-      const nodePath = ['backend', ...segments.slice(0, index + 1)].join('/');
+      const nodePath = [topFolder, ...segments.slice(0, index + 1)].join('/');
       const children = current.children || [];
       let nextNode = children.find((child) => child.path === nodePath);
 
@@ -454,7 +439,10 @@ export function adaptGeneratedFileTree(files: BackendGeneratedFileSummary[]): Ge
     });
   });
 
-  return root.children?.length ? [rootNodeWithSortedChildren(root)] : [];
+  return ['backend', 'frontend']
+    .map((topFolder) => roots.get(topFolder))
+    .filter((root): root is GeneratedFileNode => Boolean(root?.children?.length))
+    .map(rootNodeWithSortedChildren);
 }
 
 export function flattenGeneratedFiles(nodes: GeneratedFileNode[]): GeneratedFileNode[] {
@@ -463,40 +451,6 @@ export function flattenGeneratedFiles(nodes: GeneratedFileNode[]): GeneratedFile
       ? [node]
       : flattenGeneratedFiles(node.children || [])
   ));
-}
-
-// ---------------------------------------------------------------------------
-// File tree grouping (flat, app-grouped) — used by CodeGenerationPage's
-// simpler GeneratedFileTree/GeneratedFileViewer components.
-// ---------------------------------------------------------------------------
-
-export function fileBaseName(path: string): string {
-  return path.split('/').pop() ?? path;
-}
-
-export type AppFileGroup = { appLabel: string; files: GeneratedFileSummary[] };
-
-function groupByApp(files: GeneratedFileSummary[]): AppFileGroup[] {
-  const byApp = new Map<string, GeneratedFileSummary[]>();
-  for (const file of files) {
-    const bucket = byApp.get(file.app_label) ?? [];
-    bucket.push(file);
-    byApp.set(file.app_label, bucket);
-  }
-  return Array.from(byApp.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([appLabel, appFiles]) => ({
-      appLabel,
-      files: [...appFiles].sort((a, b) => CATEGORY_ORDER.indexOf(a.category) - CATEGORY_ORDER.indexOf(b.category)),
-    }));
-}
-
-export function groupFilesBySection(files: GeneratedFileSummary[]): { backend: AppFileGroup[]; frontend: AppFileGroup[] } {
-  const isFrontend = (file: GeneratedFileSummary) => FRONTEND_CATEGORIES.includes(file.category);
-  return {
-    backend: groupByApp(files.filter((f) => !isFrontend(f))),
-    frontend: groupByApp(files.filter(isFrontend)),
-  };
 }
 
 export function triggerBlobDownload(blob: Blob, filename: string) {
@@ -548,7 +502,7 @@ export async function exportGeneratedCode(projectId: number): Promise<Blob> {
 }
 
 // ---------------------------------------------------------------------------
-// API calls — richer/tree surface (GeneratedFilesPage, DeploymentPage)
+// API calls — richer/tree surface (DeploymentPage)
 // ---------------------------------------------------------------------------
 
 export async function getGeneratorIr(projectId: number | string): Promise<GeneratorIr> {
@@ -653,7 +607,7 @@ export async function getDeploymentReadiness(projectId: number | string): Promis
           ? 'Generated Django models, serializers, views, and urls are available.'
           : hasGeneratedFiles
             ? 'Some generated files exist, but the expected Django file set is incomplete.'
-            : 'Generation has not run yet. Open Generated Files and run generation before preparing a deployment export.'),
+            : 'Generation has not run yet. Open Code Generation and run generation before preparing a deployment export.'),
       },
       {
         id: 'export-package',

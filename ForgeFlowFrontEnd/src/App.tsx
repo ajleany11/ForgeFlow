@@ -9,7 +9,6 @@ import { Dashboard } from './pages/Dashboard';
 import { DatabaseExplorerPage } from './pages/DatabaseExplorerPage';
 import { DeploymentPage } from './pages/DeploymentPage';
 import { FeatureLandingPage } from './pages/FeatureLandingPage';
-import { GeneratedFilesPage } from './pages/GeneratedFilesPage';
 import { GitIntegrationPage } from './pages/GitIntegrationPage';
 import { KanbanBoardPage } from './pages/KanbanBoardPage';
 import { MilestonesPage } from './pages/MilestonesPage';
@@ -393,8 +392,6 @@ const App: React.FC = () => {
         <MilestonesPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Timeline' ? (
         <TimelinePage project={currentProject} isReviewer={isReviewer} />
-      ) : activePage === 'Files' ? (
-        <GeneratedFilesPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Deployments' ? (
         <DeploymentPage project={currentProject} onNavigate={setActivePage} />
       ) : featurePages.has(activePage) ? (

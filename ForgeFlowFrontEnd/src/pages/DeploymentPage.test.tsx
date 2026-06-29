@@ -102,13 +102,13 @@ describe('DeploymentPage', () => {
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
   });
 
-  it('navigates back to Generated Files from the final export call to action', async () => {
+  it('navigates back to Code Generation from the final export call to action', async () => {
     const onNavigate = vi.fn();
     render(<DeploymentPage project={currentProject} onNavigate={onNavigate} />);
 
     await screen.findByText('Ready');
-    fireEvent.click(screen.getAllByRole('button', { name: /open generated files/i })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /open code generation/i })[0]);
 
-    expect(onNavigate).toHaveBeenCalledWith('Files');
+    expect(onNavigate).toHaveBeenCalledWith('Code Generation');
   });
 });

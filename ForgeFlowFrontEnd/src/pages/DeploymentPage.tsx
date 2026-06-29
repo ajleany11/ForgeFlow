@@ -114,8 +114,8 @@ export function DeploymentPage({ project, onNavigate }: DeploymentPageProps) {
           <button className="ff-button" type="button" onClick={loadReadiness} disabled={isLoading}>
             {isLoading ? 'Refreshing...' : 'Refresh'}
           </button>
-          <button className="ff-button" type="button" onClick={() => onNavigate('Files')}>
-            Open Generated Files
+          <button className="ff-button" type="button" onClick={() => onNavigate('Code Generation')}>
+            Open Code Generation
           </button>
           <button className="ff-button ff-button-primary" type="button" onClick={handleDownload} disabled={!hasExport || isDownloading}>
             {isDownloading ? 'Downloading...' : 'Download ZIP'}
@@ -159,8 +159,8 @@ export function DeploymentPage({ project, onNavigate }: DeploymentPageProps) {
 
           {!hasExport ? (
             <div className="ff-state-banner" role="status">
-              <span>No generated export is available yet. Open Generated Files and run generation first.</span>
-              <button type="button" onClick={() => onNavigate('Files')}>Go to Files</button>
+              <span>No generated export is available yet. Open Code Generation and run generation first.</span>
+              <button type="button" onClick={() => onNavigate('Code Generation')}>Go to Code Generation</button>
             </div>
           ) : null}
 
@@ -243,7 +243,7 @@ export function DeploymentPage({ project, onNavigate }: DeploymentPageProps) {
               <p>Download the generated package, then deploy manually using the generated README instructions and environment checklist.</p>
             </div>
             <div className="ff-architecture-actions">
-              <button className="ff-button" type="button" onClick={() => onNavigate('Files')}>Open Generated Files</button>
+              <button className="ff-button" type="button" onClick={() => onNavigate('Code Generation')}>Open Code Generation</button>
               <button className="ff-button ff-button-primary" type="button" onClick={handleDownload} disabled={!hasExport || isDownloading}>
                 {isDownloading ? 'Downloading...' : 'Download ZIP'}
               </button>

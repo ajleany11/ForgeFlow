@@ -47,7 +47,6 @@ const sections: NavSection[] = [
     label: 'Development',
     links: [
       { icon: 'Code', label: 'Code Generation' },
-      { icon: 'File', label: 'Files' },
       { icon: 'Git', label: 'Git Integration' },
       { icon: 'Ship', label: 'Deployments' },
     ],
