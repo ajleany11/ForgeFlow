@@ -223,6 +223,8 @@ a {
 }
 
 .ff-header {
+  position: relative;
+  z-index: 50;
   min-height: 70px;
   display: flex;
   align-items: center;
