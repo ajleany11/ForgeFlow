@@ -32,9 +32,11 @@ from django.contrib.auth import get_user_model
 from django.db import models, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -85,11 +87,23 @@ ACTIVITY_TAGS = {
     'created': ('Models', 'purple'),
     'updated': ('Tasks', 'blue'),
     'deleted': ('Build', 'red'),
+    'moved': ('Tasks', 'blue'),
     'commented': ('Comments', 'yellow'),
     'assigned': ('Tasks', 'blue'),
     'completed': ('Build', 'green'),
+    'generated': ('Generator', 'green'),
+    'exported': ('Generator', 'purple'),
+    'permission_changed': ('Team', 'yellow'),
+    'member_added': ('Team', 'green'),
+    'member_removed': ('Team', 'red'),
     'other': ('Activity', 'neutral'),
 }
+
+
+class ActivityPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = 'page_size'
+    max_page_size = 100
 
 # Maps Task.priority to the badge tone shown on kanban cards.
 PRIORITY_COLORS = {
@@ -237,18 +251,36 @@ class ProjectViewSet(viewsets.ModelViewSet):
             user=self.request.user,
             defaults={'role': 'owner'},
         )
+        self._log_activity(
+            project,
+            'created',
+            f'Created project: {project.name}',
+            {'project_id': project.id},
+            object_type='project',
+            object_id=project.id,
+            target_name=project.name,
+        )
 
     def perform_update(self, serializer):
         """Reviewers may not edit project settings."""
         assert_project_write_access(serializer.instance, self.request.user)
-        serializer.save()
+        project = serializer.save()
+        self._log_activity(
+            project,
+            'updated',
+            f'Updated project: {project.name}',
+            {'project_id': project.id},
+            object_type='project',
+            object_id=project.id,
+            target_name=project.name,
+        )
 
     def perform_destroy(self, instance):
         """Reviewers may not delete the project."""
         assert_project_write_access(instance, self.request.user)
         instance.delete()
 
-    def _log_activity(self, project, activity_type, description, metadata=None):
+    def _log_activity(self, project, activity_type, description, metadata=None, **target):
         """Record an Activity entry for the dashboard feed, attributed to the requesting user."""
         log_project_activity(
             project,
@@ -256,6 +288,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             activity_type,
             description,
             metadata,
+            **target,
         )
 
     @action(detail=True, methods=['get', 'patch', 'put'], url_path='settings')
@@ -272,7 +305,16 @@ class ProjectViewSet(viewsets.ModelViewSet):
             partial=request.method == 'PATCH',
         )
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        project = serializer.save()
+        self._log_activity(
+            project,
+            'updated',
+            'Updated project settings',
+            {'project_id': project.id},
+            object_type='settings',
+            object_id=project.id,
+            target_name=project.name,
+        )
         return Response(serializer.data)
 
     @action(detail=True, methods=['get'], url_path='search')
@@ -520,7 +562,18 @@ class ProjectViewSet(viewsets.ModelViewSet):
                     {'error': 'Cannot remove the only owner of this project.'},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+            member_name = member.user.get_full_name() or member.user.username
+            member_user_id = member.user_id
             member.delete()
+            self._log_activity(
+                project,
+                'member_removed',
+                f'Removed team member: {member_name}',
+                {'user_id': member_user_id},
+                object_type='member',
+                object_id=member_user_id,
+                target_name=member_name,
+            )
             return Response({'message': 'Member removed successfully'}, status=status.HTTP_204_NO_CONTENT)
 
         new_role = request.data.get('role')
@@ -534,8 +587,19 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 {'error': 'Cannot change the role of the only owner of this project.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        old_role = member.role
         member.role = new_role
         member.save()
+        member_name = member.user.get_full_name() or member.user.username
+        self._log_activity(
+            project,
+            'permission_changed',
+            f'Changed {member_name} role from {old_role} to {new_role}',
+            {'user_id': member.user_id, 'old_role': old_role, 'new_role': new_role},
+            object_type='permission',
+            object_id=member.user_id,
+            target_name=member_name,
+        )
         return Response({'message': 'Member role updated', 'member': ProjectMemberSerializer(member).data})
 
     # ==================== TASK ENDPOINTS ====================
@@ -604,6 +668,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             self._log_activity(
                 project, 'created', f'Created task: {task.title}',
                 {'task_id': task.id, 'task_title': task.title},
+                object_type='task', object_id=task.id, target_name=task.title,
             )
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -627,7 +692,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if request.method == 'DELETE':
             task_title = task.title
             task.delete()
-            self._log_activity(project, 'deleted', f'Deleted task: {task_title}', {'task_title': task_title})
+            self._log_activity(
+                project, 'deleted', f'Deleted task: {task_title}',
+                {'task_title': task_title}, object_type='task', target_name=task_title,
+            )
             return Response({'message': 'Task deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = TaskSerializer(task, data=request.data, partial=partial)
@@ -645,14 +713,16 @@ class ProjectViewSet(viewsets.ModelViewSet):
             updated_task = serializer.save()
             if partial and 'status' in request.data:
                 self._log_activity(
-                    project, 'updated',
+                    project, 'moved',
                     f'Task "{updated_task.title}" status changed to {updated_task.get_status_display()}',
                     {'task_id': updated_task.id, 'new_status': updated_task.status},
+                    object_type='task', object_id=updated_task.id, target_name=updated_task.title,
                 )
             else:
                 self._log_activity(
                     project, 'updated', f'Updated task: {updated_task.title}',
                     {'task_id': updated_task.id, 'task_title': updated_task.title},
+                    object_type='task', object_id=updated_task.id, target_name=updated_task.title,
                 )
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -749,8 +819,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
         if new_status != old_status:
             self._log_activity(
-                project, 'updated', f'Moved task "{task.title}" from {old_status} to {new_status}',
+                project, 'moved', f'Moved task "{task.title}" from {old_status} to {new_status}',
                 {'task_id': task.id, 'old_status': old_status, 'new_status': new_status},
+                object_type='task', object_id=task.id, target_name=task.title,
             )
 
         task.refresh_from_db()
@@ -818,6 +889,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             self._log_activity(
                 project, 'created', f'Created milestone: {milestone.title}',
                 {'milestone_id': milestone.id, 'milestone_title': milestone.title},
+                object_type='milestone', object_id=milestone.id, target_name=milestone.title,
             )
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -840,7 +912,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if request.method == 'DELETE':
             title = milestone.title
             milestone.delete()
-            self._log_activity(project, 'deleted', f'Deleted milestone: {title}', {'milestone_title': title})
+            self._log_activity(
+                project, 'deleted', f'Deleted milestone: {title}',
+                {'milestone_title': title}, object_type='milestone', target_name=title,
+            )
             return Response({'message': 'Milestone deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = MilestoneSerializer(milestone, data=request.data, partial=partial)
@@ -851,11 +926,13 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 self._log_activity(
                     project, 'updated', f'Milestone "{updated.title}" {status_text}',
                     {'milestone_id': updated.id, 'completed': updated.completed},
+                    object_type='milestone', object_id=updated.id, target_name=updated.title,
                 )
             else:
                 self._log_activity(
                     project, 'updated', f'Updated milestone: {updated.title}',
                     {'milestone_id': updated.id, 'milestone_title': updated.title},
+                    object_type='milestone', object_id=updated.id, target_name=updated.title,
                 )
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -878,6 +955,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             self._log_activity(
                 project, 'created', f'Created sprint: {sprint.name}',
                 {'sprint_id': sprint.id, 'sprint_name': sprint.name},
+                object_type='sprint', object_id=sprint.id, target_name=sprint.name,
             )
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -900,7 +978,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if request.method == 'DELETE':
             name = sprint.name
             sprint.delete()
-            self._log_activity(project, 'deleted', f'Deleted sprint: {name}', {'sprint_name': name})
+            self._log_activity(
+                project, 'deleted', f'Deleted sprint: {name}',
+                {'sprint_name': name}, object_type='sprint', target_name=name,
+            )
             return Response({'message': 'Sprint deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = SprintSerializer(sprint, data=request.data, partial=partial)
@@ -909,6 +990,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             self._log_activity(
                 project, 'updated', f'Updated sprint: {updated.name}',
                 {'sprint_id': updated.id, 'sprint_name': updated.name},
+                object_type='sprint', object_id=updated.id, target_name=updated.name,
             )
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -962,6 +1044,53 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project = self.get_object()
         if request.method == 'GET':
             qs = project.activities.select_related('user').order_by('-created_at')
+            search = (request.query_params.get('search') or '').strip()
+            action_filter = (request.query_params.get('action') or '').strip()
+            object_type = (request.query_params.get('object_type') or '').strip()
+            actor = (request.query_params.get('actor') or '').strip()
+            date_from = (request.query_params.get('date_from') or '').strip()
+            date_to = (request.query_params.get('date_to') or '').strip()
+            ordering = (request.query_params.get('ordering') or '-created_at').strip()
+
+            if search:
+                qs = qs.filter(
+                    models.Q(description__icontains=search)
+                    | models.Q(target_name__icontains=search)
+                    | models.Q(object_type__icontains=search)
+                    | models.Q(user__username__icontains=search)
+                    | models.Q(user__first_name__icontains=search)
+                    | models.Q(user__last_name__icontains=search)
+                    | models.Q(user__email__icontains=search)
+                )
+            if action_filter:
+                qs = qs.filter(activity_type=action_filter)
+            if object_type:
+                qs = qs.filter(object_type=object_type)
+            if actor:
+                if not actor.isdigit():
+                    return Response({'actor': 'actor must be a user id.'}, status=status.HTTP_400_BAD_REQUEST)
+                qs = qs.filter(user_id=int(actor))
+            if date_from:
+                parsed_from = parse_date(date_from)
+                if parsed_from is None:
+                    return Response({'date_from': 'Use YYYY-MM-DD.'}, status=status.HTTP_400_BAD_REQUEST)
+                qs = qs.filter(created_at__date__gte=parsed_from)
+            if date_to:
+                parsed_to = parse_date(date_to)
+                if parsed_to is None:
+                    return Response({'date_to': 'Use YYYY-MM-DD.'}, status=status.HTTP_400_BAD_REQUEST)
+                qs = qs.filter(created_at__date__lte=parsed_to)
+            if ordering not in ('created_at', '-created_at'):
+                return Response(
+                    {'ordering': 'ordering must be created_at or -created_at.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            qs = qs.order_by(ordering)
+
+            if 'page' in request.query_params or 'page_size' in request.query_params:
+                paginator = ActivityPagination()
+                page = paginator.paginate_queryset(qs, request, view=self)
+                return paginator.get_paginated_response(ActivitySerializer(page, many=True).data)
             return Response(ActivitySerializer(qs, many=True).data)
         assert_project_write_access(project, request.user)
         serializer = ActivitySerializer(data=request.data)
@@ -1055,6 +1184,19 @@ class InvitationRespondView(APIView):
             invitation.status = 'declined'
         invitation.responded_at = timezone.now()
         invitation.save()
+
+        if response_action == 'accept':
+            member_name = request.user.get_full_name() or request.user.username
+            log_project_activity(
+                invitation.project,
+                request.user,
+                'member_added',
+                f'Joined project as {invitation.role}: {member_name}',
+                {'user_id': request.user.id, 'role': invitation.role},
+                object_type='member',
+                object_id=request.user.id,
+                target_name=member_name,
+            )
 
         return Response({
             'message': f'Invitation {invitation.status}.',

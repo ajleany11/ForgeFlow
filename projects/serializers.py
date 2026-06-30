@@ -554,6 +554,18 @@ class ActivitySerializer(serializers.ModelSerializer):
 
     user_name = serializers.CharField(source='user.username', read_only=True)
     user_full_name = serializers.CharField(source='user.get_full_name', read_only=True)
+    actor = serializers.SerializerMethodField()
+    action = serializers.CharField(source='activity_type', read_only=True)
+    summary = serializers.CharField(source='description', read_only=True)
+
+    def get_actor(self, obj):
+        if obj.user is None:
+            return {'id': None, 'display_name': 'Unknown', 'email': ''}
+        return {
+            'id': obj.user_id,
+            'display_name': obj.user.get_full_name() or obj.user.username,
+            'email': obj.user.email,
+        }
 
     class Meta:
         model = Activity
@@ -563,8 +575,14 @@ class ActivitySerializer(serializers.ModelSerializer):
             'user',
             'user_name',
             'user_full_name',
+            'actor',
             'activity_type',
+            'action',
             'description',
+            'summary',
+            'object_type',
+            'object_id',
+            'target_name',
             'metadata',
             'created_at',
         ]

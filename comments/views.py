@@ -167,6 +167,9 @@ class DiscussionThreadListCreateView(APIView):
             'created',
             f'Created discussion: {thread.title}',
             {'discussion_thread_id': thread.id, 'target_type': thread.target_type},
+            object_type='discussion',
+            object_id=thread.id,
+            target_name=thread.title,
         )
         created_thread = get_discussion_queryset(project).get(pk=thread.pk)
         return Response(
@@ -213,6 +216,9 @@ class DiscussionThreadDetailView(APIView):
             'updated',
             f'{action} discussion: {thread.title}',
             {'discussion_thread_id': thread.id, 'status': next_status},
+            object_type='discussion',
+            object_id=thread.id,
+            target_name=thread.title,
         )
         refreshed_thread = get_discussion_queryset(project).get(pk=thread.pk)
         return Response(
@@ -249,6 +255,9 @@ class DiscussionCommentListCreateView(APIView):
             'commented',
             f'Commented on discussion: {thread.title}',
             {'discussion_thread_id': thread.id, 'comment_id': comment.id},
+            object_type='comment',
+            object_id=comment.id,
+            target_name=thread.title,
         )
         return Response(
             DiscussionCommentSerializer(comment).data,

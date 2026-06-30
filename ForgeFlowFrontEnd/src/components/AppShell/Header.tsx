@@ -403,7 +403,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className="ff-notifications-view-all"
                 onClick={() => {
                   setIsNotificationsOpen(false);
-                  onNavigate('Dashboard');
+                  onNavigate('Activity');
                 }}
               >
                 View all activity

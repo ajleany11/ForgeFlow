@@ -48,6 +48,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from projects.activity import log_project_activity
 from projects.permissions import assert_project_write_access, has_project_access
 
 from .models import Workflow, WorkflowEdge, WorkflowNode
@@ -381,13 +382,35 @@ class WorkflowViewSet(viewsets.ModelViewSet):
         """Validate project access before creating the workflow."""
         project = serializer.validated_data.get('project')
         self._assert_project_access(project, self.request.user, require_write=True)
-        serializer.save()
+        workflow = serializer.save()
+        if workflow.project:
+            log_project_activity(
+                workflow.project,
+                self.request.user,
+                'created',
+                f'Created workflow: {workflow.name}',
+                {'workflow_id': workflow.id},
+                object_type='workflow',
+                object_id=workflow.id,
+                target_name=workflow.name,
+            )
 
     def perform_update(self, serializer):
         """Validate project access before updating (supports changing the project FK)."""
         project = serializer.validated_data.get('project', serializer.instance.project)
         self._assert_project_access(project, self.request.user, require_write=True)
-        serializer.save()
+        workflow = serializer.save()
+        if workflow.project:
+            log_project_activity(
+                workflow.project,
+                self.request.user,
+                'updated',
+                f'Updated workflow: {workflow.name}',
+                {'workflow_id': workflow.id},
+                object_type='workflow',
+                object_id=workflow.id,
+                target_name=workflow.name,
+            )
 
     def perform_destroy(self, instance):
         """Reviewers may not delete a workflow."""
@@ -596,6 +619,17 @@ class WorkflowViewSet(viewsets.ModelViewSet):
         )
         serializer.is_valid(raise_exception=True)
         updated = serializer.save()
+        if updated.project:
+            log_project_activity(
+                updated.project,
+                request.user,
+                'updated',
+                f'Updated workflow graph: {updated.name}',
+                {'workflow_id': updated.id},
+                object_type='workflow',
+                object_id=updated.id,
+                target_name=updated.name,
+            )
         return Response(
             WorkflowSerializer(updated, context={'request': request}).data
         )

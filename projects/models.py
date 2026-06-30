@@ -80,9 +80,15 @@ class Activity(models.Model):
         ('created', 'Created'),
         ('updated', 'Updated'),
         ('deleted', 'Deleted'),
+        ('moved', 'Moved'),
         ('commented', 'Commented'),
         ('assigned', 'Assigned'),
         ('completed', 'Completed'),
+        ('generated', 'Generated'),
+        ('exported', 'Exported'),
+        ('permission_changed', 'Permission Changed'),
+        ('member_added', 'Member Added'),
+        ('member_removed', 'Member Removed'),
         ('other', 'Other'),
     ]
 
@@ -90,6 +96,9 @@ class Activity(models.Model):
     user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='activities')
     activity_type = models.CharField(max_length=20, choices=ACTIVITY_TYPES, default='other')
     description = models.TextField()
+    object_type = models.CharField(max_length=32, blank=True, default='')
+    object_id = models.CharField(max_length=64, blank=True, default='')
+    target_name = models.CharField(max_length=255, blank=True, default='')
     metadata = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

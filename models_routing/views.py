@@ -42,6 +42,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from projects.activity import log_project_activity
 from projects.permissions import assert_project_write_access, has_project_access
 
 from .models import (
@@ -139,12 +140,32 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
             if not has_project_access(project, user):
                 raise PermissionDenied('You do not have access to this project.')
             assert_project_write_access(project, user)
-        serializer.save()
+        model = serializer.save()
+        log_project_activity(
+            model.project,
+            self.request.user,
+            'created',
+            f'Created model: {model.name}',
+            {'model_id': model.id, 'app_label': model.app_label},
+            object_type='model',
+            object_id=model.id,
+            target_name=model.name,
+        )
 
     def perform_update(self, serializer):
         """Reviewers may not edit model definitions."""
         assert_project_write_access(serializer.instance.project, self.request.user)
-        serializer.save()
+        model = serializer.save()
+        log_project_activity(
+            model.project,
+            self.request.user,
+            'updated',
+            f'Updated model: {model.name}',
+            {'model_id': model.id, 'app_label': model.app_label},
+            object_type='model',
+            object_id=model.id,
+            target_name=model.name,
+        )
 
     def perform_destroy(self, instance):
         """Reviewers may not delete model definitions."""
