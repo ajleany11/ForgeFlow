@@ -226,18 +226,36 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <section className="ff-card ff-graph-card">
           <h2>Recent Graph Changes</h2>
           <div className="ff-graph-list">
-            {data.graphChanges.length > 0 ? data.graphChanges.map((change) => (
-              <div className="ff-graph-item" key={`${change.title}-${change.time}`}>
-                <span className="ff-graph-icon" style={{ color: change.tone }}>G</span>
-                <div>
-                  <strong>{change.title}</strong>
-                  <p>{change.time}</p>
+            {data.graphChanges.length > 0 ? data.graphChanges.map((change, index) => {
+              const isLatest = index === 0;
+              const itemContent = (
+                <>
+                  <span className="ff-graph-icon" style={{ color: change.tone }}>G</span>
+                  <div>
+                    <strong>{change.title}</strong>
+                    <p>{change.time}</p>
+                  </div>
+                  {isLatest ? <span className="ff-tag purple">Latest</span> : <span>by {change.author}</span>}
+                </>
+              );
+
+              return isLatest ? (
+                <a
+                  className="ff-graph-item ff-graph-item-active"
+                  href="#designer"
+                  key={`${change.title}-${change.time}`}
+                  onClick={(e) => { e.preventDefault(); onNavigate('Architecture'); }}
+                >
+                  {itemContent}
+                </a>
+              ) : (
+                <div className="ff-graph-item" key={`${change.title}-${change.time}`}>
+                  {itemContent}
                 </div>
-                <span>by {change.author}</span>
-              </div>
-            )) : <EmptyState message="No graph changes yet." />}
+              );
+            }) : <EmptyState message="No graph changes yet." />}
           </div>
-          <a className="ff-link" href="#designer">View Designer {'->'}</a>
+          <a className="ff-link" href="#designer" onClick={(e) => { e.preventDefault(); onNavigate('Architecture'); }}>View Designer {'->'}</a>
         </section>
       </div>
     </div>

@@ -1710,6 +1710,18 @@ a {
   grid-template-columns: 38px 1fr auto;
 }
 
+a.ff-graph-item-active {
+  margin: 0 -8px;
+  padding: 11px 8px;
+  border-radius: 7px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+a.ff-graph-item-active:hover {
+  background: #f8f6ff;
+}
+
 .ff-graph-icon {
   display: grid;
   place-items: center;
