@@ -119,6 +119,7 @@ const App: React.FC = () => {
   const [isDashboardLoading, setIsDashboardLoading] = useState(false);
   const [isSwitchingProject, setIsSwitchingProject] = useState(false);
   const [isCreateProjectOpen, setIsCreateProjectOpen] = useState(false);
+  const [shouldOpenSprintForm, setShouldOpenSprintForm] = useState(false);
   const [rememberedAccounts, setRememberedAccounts] = useState<RememberedAccount[]>(() => loadRememberedAccounts());
   const [isAddingAccount, setIsAddingAccount] = useState(false);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
@@ -374,6 +375,13 @@ const App: React.FC = () => {
   const openCreateProjectModal = useCallback(() => setIsCreateProjectOpen(true), []);
   const closeCreateProjectModal = useCallback(() => setIsCreateProjectOpen(false), []);
 
+  const handleAddSprint = useCallback(() => {
+    setShouldOpenSprintForm(true);
+    setActivePage('Sprints');
+  }, []);
+
+  const handleSprintFormAutoOpenHandled = useCallback(() => setShouldOpenSprintForm(false), []);
+
   const handleCreateProject = useCallback(async (payload: CreateProjectPayload) => {
     const createdProject = await createProject(payload);
     const [user, nextDashboard, nextProjects] = await Promise.all([
@@ -472,6 +480,7 @@ const App: React.FC = () => {
       sprint={dashboardData.sprint}
       onSearchChange={setSearchValue}
       onNavigate={handleNavigate}
+      onAddSprint={handleAddSprint}
     >
       {activePage === 'Dashboard' ? (
         <Dashboard
@@ -498,7 +507,12 @@ const App: React.FC = () => {
       ) : activePage === 'Tasks' ? (
         <KanbanBoardPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Sprints' ? (
-        <SprintsPage project={currentProject} isReviewer={isReviewer} />
+        <SprintsPage
+          project={currentProject}
+          isReviewer={isReviewer}
+          autoOpenCreate={shouldOpenSprintForm}
+          onAutoOpenCreateHandled={handleSprintFormAutoOpenHandled}
+        />
       ) : activePage === 'UI Builder' ? (
         <UIBuilderPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Milestones' ? (

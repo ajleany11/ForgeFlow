@@ -10,6 +10,7 @@ describe('Sidebar settings navigation', () => {
         activePage="Project Settings"
         sprint={{ name: 'Sprint 1', dateRange: 'Jun 1 - Jun 14', progress: 40 }}
         onNavigate={onNavigate}
+        onAddSprint={vi.fn()}
       />,
     );
 

@@ -31,6 +31,7 @@ interface AppShellProps {
     sprint: SprintSummary;
     onSearchChange: (value: string) => void;
     onNavigate: (page: string) => void;
+    onAddSprint: () => void;
 }
 
 export const AppShell: React.FC<AppShellProps> = ({
@@ -60,11 +61,12 @@ export const AppShell: React.FC<AppShellProps> = ({
     sprint,
     onSearchChange,
     onNavigate,
+    onAddSprint,
 }) => {
     return (
         <div className="ff-app-shell">
             <div className="ff-shell-body">
-                <Sidebar activePage={activePage} sprint={sprint} onNavigate={onNavigate} />
+                <Sidebar activePage={activePage} sprint={sprint} onNavigate={onNavigate} onAddSprint={onAddSprint} />
                 <div className="ff-content-shell">
                     <Header
                         projectName={projectName}
