@@ -5,6 +5,7 @@ import { CreateProjectModal } from './components/CreateProjectModal';
 import { Login } from './components/Login';
 import { ArchitectureDesignerPage } from './pages/ArchitectureDesignerPage';
 import { ApiDesignerPage } from './pages/ApiDesignerPage';
+import { ActivityPage } from './pages/ActivityPage';
 import { CodeGenerationPage } from './pages/CodeGenerationPage';
 import { Dashboard } from './pages/Dashboard';
 import { DatabaseExplorerPage } from './pages/DatabaseExplorerPage';
@@ -47,6 +48,7 @@ import {
 import "./App.css";
 
 const selectedProjectStorageKey = 'forgeflow:selectedProjectSlug';
+const isActivityLocation = () => window.location.hash.toLowerCase() === '#activity';
 
 const featurePages = new Set([
   'Architecture',
@@ -113,7 +115,9 @@ const App: React.FC = () => {
   const [currentProject, setCurrentProject] = useState<ProjectSummary | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [activePage, setActivePage] = useState(() => (
-    isProjectSettingsLocation() ? 'Project Settings' : fallbackDashboardData.navigation.activePage
+    isActivityLocation()
+      ? 'Activity'
+      : isProjectSettingsLocation() ? 'Project Settings' : fallbackDashboardData.navigation.activePage
   ));
   const [searchValue, setSearchValue] = useState('');
   const [isDashboardLoading, setIsDashboardLoading] = useState(false);
@@ -307,14 +311,18 @@ const App: React.FC = () => {
   }, [activePage, loadFeaturePageData]);
 
   useEffect(() => {
-    const syncSettingsLocation = () => {
-      if (isProjectSettingsLocation()) setActivePage('Project Settings');
+    const syncPageLocation = () => {
+      if (isActivityLocation()) {
+        setActivePage('Activity');
+      } else if (isProjectSettingsLocation()) {
+        setActivePage('Project Settings');
+      }
     };
-    window.addEventListener('popstate', syncSettingsLocation);
-    window.addEventListener('hashchange', syncSettingsLocation);
+    window.addEventListener('popstate', syncPageLocation);
+    window.addEventListener('hashchange', syncPageLocation);
     return () => {
-      window.removeEventListener('popstate', syncSettingsLocation);
-      window.removeEventListener('hashchange', syncSettingsLocation);
+      window.removeEventListener('popstate', syncPageLocation);
+      window.removeEventListener('hashchange', syncPageLocation);
     };
   }, []);
 
@@ -323,10 +331,15 @@ const App: React.FC = () => {
       updateProjectSettingsUrl('general');
     } else {
       const url = new URL(window.location.href);
+      if (page === 'Activity') {
+        url.hash = 'activity';
+      } else if (url.hash.toLowerCase() === '#activity') {
+        url.hash = '';
+      }
       if (url.searchParams.has('tab')) {
         url.searchParams.delete('tab');
-        window.history.replaceState({}, '', url);
       }
+      window.history.replaceState({}, '', url);
     }
     setActivePage(page);
   }, []);
@@ -491,6 +504,12 @@ const App: React.FC = () => {
           onLogout={handleLogout}
           onNavigate={handleNavigate}
           onOpenCreateProject={openCreateProjectModal}
+        />
+      ) : activePage === 'Activity' ? (
+        <ActivityPage
+          project={currentProject}
+          teamMembers={dashboardData.teamMembers}
+          onNavigate={handleNavigate}
         />
       ) : activePage === 'Architecture' ? (
         <ArchitectureDesignerPage project={currentProject} isReviewer={isReviewer} />

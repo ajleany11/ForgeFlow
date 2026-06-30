@@ -2,7 +2,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from projects.models import Project, ProjectMember
+from projects.models import Activity, Project, ProjectMember
 from models_routing.models import ModelDefinition, FieldDefinition, RelationshipDefinition, RouteDefinition
 from ui_builder.models import Page
 from workflows.models import Workflow, WorkflowNode
@@ -147,6 +147,11 @@ class GeneratorEndpointTests(TestCase):
         response = self.client.post('/api/generator/generate/', {'project_id': self.project.id}, format='json')
         self.assertEqual(response.status_code, 201)
         self.assertEqual(GeneratedFile.objects.filter(project=self.project).count(), 8)
+        self.assertTrue(Activity.objects.filter(
+            project=self.project,
+            activity_type='generated',
+            object_type='generator',
+        ).exists())
 
         response = self.client.get('/api/generator/files/', {'project_id': self.project.id})
         self.assertEqual(response.status_code, 200)
@@ -190,6 +195,11 @@ class GeneratorEndpointTests(TestCase):
         response = self.client.get('/api/generator/export/', {'project_id': self.project.id})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response['Content-Type'], 'application/zip')
+        self.assertTrue(Activity.objects.filter(
+            project=self.project,
+            activity_type='exported',
+            object_type='generator',
+        ).exists())
 
         import io
         import zipfile

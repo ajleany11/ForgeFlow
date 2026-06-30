@@ -7,6 +7,7 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 from projects.models import Project
+from projects.activity import log_project_activity
 from projects.permissions import assert_project_write_access, has_project_access
 
 from .codegen import build_docs_readme, generate_files_for_project
@@ -141,6 +142,17 @@ class GeneratorViewSet(viewsets.ViewSet):
             for item in generated
         ])
 
+        log_project_activity(
+            project,
+            request.user,
+            'generated',
+            f'Generated {len(files)} project files',
+            {'file_count': len(files)},
+            object_type='generator',
+            object_id=project.id,
+            target_name=project.name,
+        )
+
         return Response(
             GeneratedFileSummarySerializer(files, many=True).data,
             status=status.HTTP_201_CREATED,
@@ -217,4 +229,14 @@ class GeneratorViewSet(viewsets.ViewSet):
 
         response = HttpResponse(buffer.getvalue(), content_type='application/zip')
         response['Content-Disposition'] = f'attachment; filename="{project.slug}-generated.zip"'
+        log_project_activity(
+            project,
+            request.user,
+            'exported',
+            f'Exported {queryset.count()} generated files',
+            {'file_count': queryset.count(), 'filename': f'{project.slug}-generated.zip'},
+            object_type='generator',
+            object_id=project.id,
+            target_name=project.name,
+        )
         return response

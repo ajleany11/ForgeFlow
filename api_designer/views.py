@@ -24,6 +24,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from projects.activity import log_project_activity
 from projects.permissions import assert_project_write_access, has_project_access
 
 from .models import ApiEndpoint, ApiSchema
@@ -183,7 +184,18 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
         _check_project_access(project, user)
         self._check_route_definition_access(route_definition, user)
         assert_project_write_access(project, user)
-        serializer.save()
+        endpoint = serializer.save()
+        if endpoint.project:
+            log_project_activity(
+                endpoint.project,
+                user,
+                'created',
+                f'Created API endpoint: {endpoint.method} {endpoint.path}',
+                {'endpoint_id': endpoint.id, 'method': endpoint.method, 'path': endpoint.path},
+                object_type='endpoint',
+                object_id=endpoint.id,
+                target_name=f'{endpoint.method} {endpoint.path}',
+            )
 
     def perform_update(self, serializer):
         """Re-validate project and route_definition access on every update."""
@@ -195,7 +207,18 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
         _check_project_access(project, user)
         self._check_route_definition_access(route_definition, user)
         assert_project_write_access(project, user)
-        serializer.save()
+        endpoint = serializer.save()
+        if endpoint.project:
+            log_project_activity(
+                endpoint.project,
+                user,
+                'updated',
+                f'Updated API endpoint: {endpoint.method} {endpoint.path}',
+                {'endpoint_id': endpoint.id, 'method': endpoint.method, 'path': endpoint.path},
+                object_type='endpoint',
+                object_id=endpoint.id,
+                target_name=f'{endpoint.method} {endpoint.path}',
+            )
 
     def perform_destroy(self, instance):
         """Reviewers may not delete endpoints."""

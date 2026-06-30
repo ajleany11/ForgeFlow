@@ -137,7 +137,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <section className="ff-card ff-activity-card">
           <div className="ff-section-header">
             <h2>Recent Activity</h2>
-            <button type="button" className="ff-mini-button">All Activity</button>
+            <button type="button" className="ff-mini-button" onClick={() => onNavigate('Activity')}>All Activity</button>
           </div>
           <div className="ff-activity-list">
             {data.activities.length > 0 ? data.activities.map((activity) => (
@@ -151,7 +151,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
             )) : <EmptyState message="No activity yet." />}
           </div>
-          <a className="ff-link" href="#activity">View all activity {'->'}</a>
+          <a className="ff-link" href="#activity" onClick={() => onNavigate('Activity')}>View all activity {'->'}</a>
         </section>
 
         <section className="ff-card ff-timeline-card">
