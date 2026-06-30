@@ -42,6 +42,7 @@ const sections: NavSection[] = [
       { icon: 'Time', label: 'Timeline' },
       { icon: 'Mil', label: 'Milestones' },
       { icon: 'Chat', label: 'Discussions' },
+      { icon: 'Act', label: 'Activity' },
       { icon: 'Team', label: 'Team' },
     ],
   },
