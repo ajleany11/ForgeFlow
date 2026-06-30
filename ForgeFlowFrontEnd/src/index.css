@@ -154,13 +154,27 @@ a {
   text-decoration: none;
 }
 
-.ff-nav-section a span {
-  width: 34px;
+.ff-nav-icon-wrap {
+  width: 24px;
+  min-width: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   color: #ffffff;
-  font-size: 10px;
-  font-weight: 800;
   opacity: 0.95;
-  text-align: center;
+}
+
+.ff-nav-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.ff-nav-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ff-nav-section a.active {

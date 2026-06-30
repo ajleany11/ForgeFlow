@@ -1,9 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
+import {
+  Activity,
+  Blocks,
+  Braces,
+  CheckSquare,
+  Clock3,
+  Code2,
+  Database,
+  Flag,
+  GitBranch,
+  LayoutDashboard,
+  MessageCircle,
+  Network,
+  Rocket,
+  Route,
+  Settings,
+  TimerReset,
+  Users,
+  Workflow,
+  type LucideIcon,
+} from 'lucide-react';
 import type { SprintSummary } from '../../api/dashboardApi';
 import { getSprints, type Sprint } from '../../api/sprintsApi';
 
 type NavLink = {
-  icon: string;
+  icon: LucideIcon;
   label: string;
 };
 
@@ -23,42 +44,42 @@ export type SidebarProps = {
 const sections: NavSection[] = [
   {
     label: '',
-    links: [{ icon: 'Home', label: 'Dashboard' }],
+    links: [{ icon: LayoutDashboard, label: 'Dashboard' }],
   },
   {
     label: 'Design',
     links: [
-      { icon: 'Arch', label: 'Architecture' },
-      { icon: 'Data', label: 'Models & Routing' },
-      { icon: 'DB', label: 'Database Explorer' },
-      { icon: 'UI', label: 'UI Builder' },
-      { icon: 'Flow', label: 'Workflows' },
-      { icon: 'API', label: 'API Designer' },
+      { icon: Network, label: 'Architecture' },
+      { icon: Route, label: 'Models & Routing' },
+      { icon: Database, label: 'Database Explorer' },
+      { icon: Blocks, label: 'UI Builder' },
+      { icon: Workflow, label: 'Workflows' },
+      { icon: Braces, label: 'API Designer' },
     ],
   },
   {
     label: 'Collaboration',
     links: [
-      { icon: 'Task', label: 'Tasks' },
-      { icon: 'Spr', label: 'Sprints' },
-      { icon: 'Time', label: 'Timeline' },
-      { icon: 'Mil', label: 'Milestones' },
-      { icon: 'Chat', label: 'Discussions' },
-      { icon: 'Act', label: 'Activity' },
-      { icon: 'Team', label: 'Team' },
+      { icon: CheckSquare, label: 'Tasks' },
+      { icon: TimerReset, label: 'Sprints' },
+      { icon: Clock3, label: 'Timeline' },
+      { icon: Flag, label: 'Milestones' },
+      { icon: MessageCircle, label: 'Discussions' },
+      { icon: Activity, label: 'Activity' },
+      { icon: Users, label: 'Team' },
     ],
   },
   {
     label: 'Development',
     links: [
-      { icon: 'Code', label: 'Code Generation' },
-      { icon: 'Git', label: 'Git Integration' },
-      { icon: 'Ship', label: 'Deployments' },
+      { icon: Code2, label: 'Code Generation' },
+      { icon: GitBranch, label: 'Git Integration' },
+      { icon: Rocket, label: 'Deployments' },
     ],
   },
   {
     label: 'Settings',
-    links: [{ icon: 'Set', label: 'Project Settings' }],
+    links: [{ icon: Settings, label: 'Project Settings' }],
   },
 ];
 
@@ -176,17 +197,23 @@ export const Sidebar = ({ activePage, sprint, currentProjectId, onNavigate, onAd
         {sections.map((section) => (
           <div className="ff-nav-section" key={section.label || 'primary'}>
             {section.label && <span className="ff-nav-label">{section.label}</span>}
-            {section.links.map((link) => (
-              <a
-                className={activePage === link.label ? 'active' : ''}
-                href={`#${link.label.toLowerCase().replaceAll(' ', '-')}`}
-                key={link.label}
-                onClick={() => onNavigate(link.label)}
-              >
-                <span>{link.icon}</span>
-                {link.label}
-              </a>
-            ))}
+            {section.links.map((link) => {
+              const Icon = link.icon;
+
+              return (
+                <a
+                  className={activePage === link.label ? 'active' : ''}
+                  href={`#${link.label.toLowerCase().replaceAll(' ', '-')}`}
+                  key={link.label}
+                  onClick={() => onNavigate(link.label)}
+                >
+                  <span className="ff-nav-icon-wrap">
+                    <Icon className="ff-nav-icon" size={18} strokeWidth={2} aria-hidden="true" />
+                  </span>
+                  <span className="ff-nav-text">{link.label}</span>
+                </a>
+              );
+            })}
           </div>
         ))}
       </nav>
