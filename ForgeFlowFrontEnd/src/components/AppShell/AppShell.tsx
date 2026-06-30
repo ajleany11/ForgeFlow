@@ -66,7 +66,13 @@ export const AppShell: React.FC<AppShellProps> = ({
     return (
         <div className="ff-app-shell">
             <div className="ff-shell-body">
-                <Sidebar activePage={activePage} sprint={sprint} onNavigate={onNavigate} onAddSprint={onAddSprint} />
+                <Sidebar
+                    activePage={activePage}
+                    sprint={sprint}
+                    currentProjectId={currentProjectId}
+                    onNavigate={onNavigate}
+                    onAddSprint={onAddSprint}
+                />
                 <div className="ff-content-shell">
                     <Header
                         projectName={projectName}

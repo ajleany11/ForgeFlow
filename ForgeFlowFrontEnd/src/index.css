@@ -237,6 +237,48 @@ a {
   background: rgba(255, 255, 255, 0.14);
 }
 
+.ff-sprint-menu-label {
+  padding: 0 2px;
+  color: #aab5ca;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ff-sprint-menu-list {
+  display: grid;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ff-sprint-menu-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ff-sprint-menu-item small {
+  color: #aab5ca;
+  font-size: 11px;
+}
+
+.ff-sprint-menu-item.active {
+  border-color: rgba(124, 92, 255, 0.6);
+  color: #ffffff;
+  background: linear-gradient(135deg, rgba(115, 85, 238, 0.35), rgba(91, 61, 204, 0.35));
+}
+
+.ff-sprint-menu-empty {
+  padding: 6px 2px;
+  color: #aab5ca;
+  font-size: 12px;
+}
+
 .ff-content-shell {
   width: 100%;
   min-width: 0;
