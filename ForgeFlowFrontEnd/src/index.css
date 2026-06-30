@@ -678,6 +678,22 @@ a {
   text-align: center;
 }
 
+.ff-notifications-view-all {
+  padding: 10px 12px;
+  border: 1px dashed var(--ff-border);
+  border-radius: 7px;
+  color: var(--ff-primary-dark);
+  background: #f8f6ff;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ff-notifications-view-all:hover {
+  border-color: rgba(101, 70, 216, 0.4);
+  background: #f1edff;
+}
+
 .ff-header-user {
   position: relative;
   gap: 10px;

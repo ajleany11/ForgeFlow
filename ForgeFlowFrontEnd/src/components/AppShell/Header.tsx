@@ -398,6 +398,16 @@ export const Header: React.FC<HeaderProps> = ({
                   <div className="ff-notification-empty">No notifications yet.</div>
                 )}
               </div>
+              <button
+                type="button"
+                className="ff-notifications-view-all"
+                onClick={() => {
+                  setIsNotificationsOpen(false);
+                  onNavigate('Dashboard');
+                }}
+              >
+                View all activity
+              </button>
             </section>
           )}
         </div>
