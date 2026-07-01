@@ -1432,10 +1432,32 @@ a {
   width: 58px;
   height: 58px;
   border-radius: 7px;
-  color: #19934e;
-  background: #e3f8e9;
   font-size: 26px;
   font-weight: 800;
+}
+
+.ff-build-icon.passed {
+  color: #19934e;
+  background: #e3f8e9;
+}
+
+.ff-build-icon.running {
+  color: #b07000;
+  background: #fff3cd;
+}
+
+.ff-build-icon.failed {
+  color: #c5324e;
+  background: #ffe9e9;
+}
+
+@keyframes ff-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.ff-spin {
+  animation: ff-spin 1.2s linear infinite;
 }
 
 .ff-avatar-stack {

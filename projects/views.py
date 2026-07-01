@@ -163,6 +163,34 @@ def format_task_card(task: Task):
     }
 
 
+def _compute_build_status(tasks, status_counts, total_tasks):
+    if total_tasks == 0:
+        return 'Running'
+    high_open = tasks.filter(priority='high').exclude(status='done').count()
+    done_ratio = status_counts['done'] / total_tasks
+    if high_open > 0 and done_ratio < 0.25:
+        return 'Failed'
+    if done_ratio >= 0.4:
+        return 'Passed'
+    return 'Running'
+
+
+def _compute_last_build_label(tasks):
+    last_done = tasks.filter(status='done').order_by('-updated_at').first()
+    if not last_done:
+        return 'No builds yet'
+    delta = timezone.now() - last_done.updated_at
+    seconds = int(delta.total_seconds())
+    if seconds < 60:
+        return 'Just now'
+    if seconds < 3600:
+        return f'{seconds // 60} minute{"s" if seconds // 60 != 1 else ""} ago'
+    if seconds < 86400:
+        hours = seconds // 3600
+        return f'{hours} hour{"s" if hours != 1 else ""} ago'
+    return last_done.updated_at.strftime('%b %d, %Y')
+
+
 class ProjectViewSet(viewsets.ModelViewSet):
     """
     CRUD ViewSet for Project records.
@@ -1418,8 +1446,8 @@ class DashboardMetricsView(APIView):
                 'completedMilestones': milestones.filter(completed=True).count(),
                 'totalMilestones': milestones.count(),
                 'activeTeamMembers': members.count(),
-                'buildStatus': 'Passed' if status_counts['done'] >= status_counts['in_review'] else 'Running',
-                'lastBuildLabel': project.settings.get('lastBuildLabel', '2 hours ago'),
+                'buildStatus': _compute_build_status(tasks, status_counts, total_tasks),
+                'lastBuildLabel': _compute_last_build_label(tasks),
             },
             'activities': recent_activity_list,
             'milestones': [

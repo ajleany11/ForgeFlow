@@ -1,4 +1,5 @@
 import React from 'react';
+import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import type { DashboardData } from '../api/dashboardApi';
 
 type DashboardProps = {
@@ -127,9 +128,26 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <StatCard
           title="Build Status"
           value={stats.buildStatus}
-          detail=""
-          accent={<div className="ff-build-icon">{stats.buildStatus === 'Passed' ? 'OK' : stats.buildStatus === 'Running' ? '...' : '!'}</div>}
-          footer={<p className="ff-card-note">Last build: {stats.lastBuildLabel}</p>}
+          detail={
+            stats.totalTasks > 0
+              ? `${Math.round(((stats.totalTasks - stats.openTasks) / stats.totalTasks) * 100)}% tasks complete`
+              : 'No tasks yet'
+          }
+          accent={
+            <div className={`ff-build-icon ${stats.buildStatus === 'Passed' ? 'passed' : stats.buildStatus === 'Failed' ? 'failed' : 'running'}`}>
+              {stats.buildStatus === 'Passed'
+                ? <CheckCircle2 size={28} strokeWidth={1.8} />
+                : stats.buildStatus === 'Failed'
+                  ? <XCircle size={28} strokeWidth={1.8} />
+                  : <Loader2 size={28} strokeWidth={1.8} className="ff-spin" />}
+            </div>
+          }
+          footer={
+            <>
+              <p className="ff-card-note">Last build: {stats.lastBuildLabel}</p>
+              <a className="ff-link" href="#tasks" onClick={(e) => { e.preventDefault(); onNavigate('Tasks'); }}>View tasks {'->'}</a>
+            </>
+          }
         />
       </div>
 
