@@ -311,19 +311,36 @@ const App: React.FC = () => {
   }, [activePage, loadFeaturePageData]);
 
   useEffect(() => {
-    const syncPageLocation = () => {
-      if (isActivityLocation()) {
+    const syncPageFromHistory = (event: PopStateEvent) => {
+      const page: string | undefined = (event.state as { page?: string } | null)?.page;
+      if (page) {
+        setActivePage(page);
+      } else if (isActivityLocation()) {
         setActivePage('Activity');
       } else if (isProjectSettingsLocation()) {
         setActivePage('Project Settings');
       }
     };
-    window.addEventListener('popstate', syncPageLocation);
-    window.addEventListener('hashchange', syncPageLocation);
-    return () => {
-      window.removeEventListener('popstate', syncPageLocation);
-      window.removeEventListener('hashchange', syncPageLocation);
+    window.addEventListener('popstate', syncPageFromHistory);
+    return () => window.removeEventListener('popstate', syncPageFromHistory);
+  }, []);
+
+  useEffect(() => {
+    const handleBackspace = (event: KeyboardEvent) => {
+      if (event.key !== 'Backspace') return;
+      const target = event.target as HTMLElement;
+      const isEditable =
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable;
+      if (!isEditable) {
+        event.preventDefault();
+        window.history.back();
+      }
     };
+    document.addEventListener('keydown', handleBackspace);
+    return () => document.removeEventListener('keydown', handleBackspace);
   }, []);
 
   const handleNavigate = useCallback((page: string) => {
@@ -333,13 +350,13 @@ const App: React.FC = () => {
       const url = new URL(window.location.href);
       if (page === 'Activity') {
         url.hash = 'activity';
-      } else if (url.hash.toLowerCase() === '#activity') {
+      } else {
         url.hash = '';
       }
       if (url.searchParams.has('tab')) {
         url.searchParams.delete('tab');
       }
-      window.history.replaceState({}, '', url);
+      window.history.pushState({ page }, '', url);
     }
     setActivePage(page);
   }, []);

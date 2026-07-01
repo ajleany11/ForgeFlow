@@ -207,7 +207,7 @@ export const Sidebar = ({ activePage, sprint, currentProjectId, onNavigate, onAd
                   className={activePage === link.label ? 'active' : ''}
                   href={`#${link.label.toLowerCase().replaceAll(' ', '-')}`}
                   key={link.label}
-                  onClick={() => onNavigate(link.label)}
+                  onClick={(e) => { e.preventDefault(); onNavigate(link.label); }}
                 >
                   <span className="ff-nav-icon-wrap">
                     <Icon className="ff-nav-icon" size={18} strokeWidth={2} aria-hidden="true" />
