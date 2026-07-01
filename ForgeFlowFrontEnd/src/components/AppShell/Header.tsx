@@ -252,7 +252,7 @@ export const Header: React.FC<HeaderProps> = ({
         >
           <span className="ff-project-icon">P</span>
           <strong>{projectName || 'No project selected'}</strong>
-          <span className="ff-chevron">{isProjectMenuOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}</span>
+          <span className="ff-chevron">{isProjectMenuOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</span>
         </button>
         {isProjectMenuOpen && (
           <section className="ff-header-project-menu" aria-label="Switch or create project">
@@ -425,7 +425,7 @@ export const Header: React.FC<HeaderProps> = ({
               <strong>{userName}</strong>
               <span>{userRole}</span>
             </div>
-            <span className="ff-chevron">{isAccountMenuOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}</span>
+            <span className="ff-chevron">{isAccountMenuOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</span>
           </button>
           {isAccountMenuOpen && (
             <section className="ff-header-account-menu" aria-label="Switch account or log out">

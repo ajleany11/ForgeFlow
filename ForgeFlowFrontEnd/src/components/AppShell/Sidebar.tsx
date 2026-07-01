@@ -231,7 +231,7 @@ export const Sidebar = ({ activePage, sprint, currentProjectId, onNavigate, onAd
           aria-haspopup="true"
           onClick={() => setIsSprintMenuOpen((isOpen) => !isOpen)}
         >
-          View Sprint {isSprintMenuOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+          View Sprint {isSprintMenuOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
         {isSprintMenuOpen && (
           <div className="ff-sprint-menu" role="menu" aria-label="Sprint actions">
