@@ -9,10 +9,10 @@ export type ForgeFlowMarkProps = {
 };
 
 export const ForgeFlowMark = ({
-  size = 128,
+  size = 128,                                                                                                                                                                                                                             
   className = '',
   animated = true,
-  showBackground = true,
+  showBackground = false,
 }: ForgeFlowMarkProps) => {
   const idPrefix = `forgeflow-${useId().replaceAll(':', '')}`;
   const backgroundGradientId = `${idPrefix}-background`;
