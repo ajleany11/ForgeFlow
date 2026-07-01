@@ -4,6 +4,8 @@ import {
   Blocks,
   Braces,
   CheckSquare,
+  ChevronDown,
+  ChevronUp,
   Clock3,
   Code2,
   Database,
@@ -229,7 +231,7 @@ export const Sidebar = ({ activePage, sprint, currentProjectId, onNavigate, onAd
           aria-haspopup="true"
           onClick={() => setIsSprintMenuOpen((isOpen) => !isOpen)}
         >
-          View Sprint {isSprintMenuOpen ? '^' : 'v'}
+          View Sprint {isSprintMenuOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
         </button>
         {isSprintMenuOpen && (
           <div className="ff-sprint-menu" role="menu" aria-label="Sprint actions">
