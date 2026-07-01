@@ -192,7 +192,7 @@ export const Sidebar = ({ activePage, sprint, currentProjectId, onNavigate, onAd
   return (
     <aside className="ff-sidebar">
       <button type="button" className="ff-brand" onClick={() => onNavigate('Dashboard')}>
-        <ForgeFlowMark size={40} />
+        <ForgeFlowMark size={48} />
         <strong>ForgeFlow</strong>
       </button>
 
