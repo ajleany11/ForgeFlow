@@ -163,32 +163,68 @@ def format_task_card(task: Task):
     }
 
 
-def _compute_build_status(tasks, status_counts, total_tasks):
-    if total_tasks == 0:
-        return 'Running'
-    high_open = tasks.filter(priority='high').exclude(status='done').count()
-    done_ratio = status_counts['done'] / total_tasks
-    if high_open > 0 and done_ratio < 0.25:
-        return 'Failed'
-    if done_ratio >= 0.4:
-        return 'Passed'
-    return 'Running'
-
-
-def _compute_last_build_label(tasks):
-    last_done = tasks.filter(status='done').order_by('-updated_at').first()
-    if not last_done:
-        return 'No builds yet'
-    delta = timezone.now() - last_done.updated_at
-    seconds = int(delta.total_seconds())
+def _relative_time(dt):
+    seconds = int((timezone.now() - dt).total_seconds())
     if seconds < 60:
         return 'Just now'
     if seconds < 3600:
-        return f'{seconds // 60} minute{"s" if seconds // 60 != 1 else ""} ago'
+        m = seconds // 60
+        return f'{m} minute{"s" if m != 1 else ""} ago'
     if seconds < 86400:
-        hours = seconds // 3600
-        return f'{hours} hour{"s" if hours != 1 else ""} ago'
-    return last_done.updated_at.strftime('%b %d, %Y')
+        h = seconds // 3600
+        return f'{h} hour{"s" if h != 1 else ""} ago'
+    return dt.strftime('%b %d, %Y')
+
+
+def _compute_build_info(tasks, status_counts, total_tasks, project):
+    """Return (status, detail) tuple based on codegen, validation, and task signals."""
+    # --- Code generation signals ---
+    model_defs = list(project.models.prefetch_related('fields').all())
+    model_count = len(model_defs)
+    last_gen = project.generated_files.order_by('-updated_at').first()
+    gen_count = project.generated_files.count()
+
+    empty_model_count = sum(1 for m in model_defs if not m.fields.exists())
+    last_model_change = max((m.updated_at for m in model_defs), default=None) if model_defs else None
+    code_is_stale = bool(last_gen and last_model_change and last_model_change > last_gen.updated_at)
+
+    # --- Workflow validation signals ---
+    invalid_workflow_count = 0
+    for wf in project.workflows.filter(status='active').prefetch_related('nodes'):
+        has_start = any(n.node_type == 'start' for n in wf.nodes.all())
+        has_end = any(n.node_type == 'end' for n in wf.nodes.all())
+        if not has_start or not has_end:
+            invalid_workflow_count += 1
+
+    # --- Task health signals ---
+    high_open = tasks.filter(priority='high').exclude(status='done').count()
+    done_ratio = status_counts['done'] / total_tasks if total_tasks > 0 else 0
+
+    # Determine status and reason
+    if model_count > 0 and empty_model_count > 0:
+        return 'Failed', f'{empty_model_count} model{"s" if empty_model_count != 1 else ""} missing fields'
+    if code_is_stale:
+        return 'Failed', 'Generated code is out of date with models'
+    if invalid_workflow_count > 0:
+        return 'Failed', f'{invalid_workflow_count} active workflow{"s" if invalid_workflow_count != 1 else ""} missing start/end node'
+    if high_open > 0 and done_ratio < 0.25:
+        return 'Failed', f'{high_open} high-priority task{"s" if high_open != 1 else ""} blocked'
+    if last_gen and not code_is_stale and invalid_workflow_count == 0 and (done_ratio >= 0.4 or total_tasks == 0):
+        return 'Passed', f'{gen_count} file{"s" if gen_count != 1 else ""} generated · workflows valid'
+    if gen_count == 0 and model_count > 0:
+        return 'Running', 'Models defined — code not yet generated'
+    return 'Running', 'Work in progress'
+
+
+def _compute_last_build_label(tasks, project):
+    # Prefer the timestamp of the most recent code generation over task completion
+    last_gen = project.generated_files.order_by('-updated_at').first()
+    if last_gen:
+        return _relative_time(last_gen.updated_at)
+    last_done = tasks.filter(status='done').order_by('-updated_at').first()
+    if last_done:
+        return _relative_time(last_done.updated_at)
+    return 'No builds yet'
 
 
 class ProjectViewSet(viewsets.ModelViewSet):
@@ -1446,8 +1482,9 @@ class DashboardMetricsView(APIView):
                 'completedMilestones': milestones.filter(completed=True).count(),
                 'totalMilestones': milestones.count(),
                 'activeTeamMembers': members.count(),
-                'buildStatus': _compute_build_status(tasks, status_counts, total_tasks),
-                'lastBuildLabel': _compute_last_build_label(tasks),
+                'buildStatus': (_build_info := _compute_build_info(tasks, status_counts, total_tasks, project))[0],
+                'buildDetail': _build_info[1],
+                'lastBuildLabel': _compute_last_build_label(tasks, project),
             },
             'activities': recent_activity_list,
             'milestones': [

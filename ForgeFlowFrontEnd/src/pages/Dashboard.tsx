@@ -128,11 +128,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <StatCard
           title="Build Status"
           value={stats.buildStatus}
-          detail={
-            stats.totalTasks > 0
-              ? `${Math.round(((stats.totalTasks - stats.openTasks) / stats.totalTasks) * 100)}% tasks complete`
-              : 'No tasks yet'
-          }
+          detail={stats.buildDetail || (stats.totalTasks > 0
+            ? `${Math.round(((stats.totalTasks - stats.openTasks) / stats.totalTasks) * 100)}% tasks complete`
+            : 'No tasks yet'
+          )}
           accent={
             <div className={`ff-build-icon ${stats.buildStatus === 'Passed' ? 'passed' : stats.buildStatus === 'Failed' ? 'failed' : 'running'}`}>
               {stats.buildStatus === 'Passed'
