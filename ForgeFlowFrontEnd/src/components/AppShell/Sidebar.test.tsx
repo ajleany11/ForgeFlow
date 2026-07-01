@@ -38,6 +38,16 @@ const renderSidebar = (onNavigate = vi.fn()) => {
 };
 
 describe('Sidebar settings navigation', () => {
+  it('uses the ForgeFlow mark and preserves Dashboard navigation from the brand button', () => {
+    const onNavigate = renderSidebar();
+
+    const mark = screen.getByRole('img', { name: 'ForgeFlow logo mark' });
+    expect(mark).toHaveStyle({ width: '40px', height: '40px' });
+
+    fireEvent.click(screen.getByRole('button', { name: /forgeflow logo mark forgeflow/i }));
+    expect(onNavigate).toHaveBeenCalledWith('Dashboard');
+  });
+
   it('shows Project Settings as the only Settings destination', () => {
     const onNavigate = renderSidebar();
 

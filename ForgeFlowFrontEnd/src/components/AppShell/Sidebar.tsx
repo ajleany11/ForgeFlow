@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import type { SprintSummary } from '../../api/dashboardApi';
 import { getSprints, type Sprint } from '../../api/sprintsApi';
+import { ForgeFlowMark } from '../brand/ForgeFlowMark';
 
 type NavLink = {
   icon: LucideIcon;
@@ -191,7 +192,7 @@ export const Sidebar = ({ activePage, sprint, currentProjectId, onNavigate, onAd
   return (
     <aside className="ff-sidebar">
       <button type="button" className="ff-brand" onClick={() => onNavigate('Dashboard')}>
-        <span className="ff-brand-mark">F</span>
+        <ForgeFlowMark size={40} />
         <strong>ForgeFlow</strong>
       </button>
 

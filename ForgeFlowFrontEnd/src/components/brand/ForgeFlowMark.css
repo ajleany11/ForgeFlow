@@ -1,0 +1,82 @@
+.forgeflow-mark {
+  display: inline-block;
+  flex: 0 0 auto;
+  line-height: 0;
+}
+
+.forgeflow-mark > svg {
+  display: block;
+  overflow: visible;
+}
+
+.ff-flow-line {
+  opacity: 0.88;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.ff-flow-line-delay {
+  opacity: 0.72;
+}
+
+.ff-spark {
+  opacity: 0.88;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.forgeflow-mark--animated .ff-flow-line {
+  animation: ffPulse 2.6s ease-in-out infinite;
+}
+
+.forgeflow-mark--animated .ff-flow-line-delay {
+  animation-delay: 1.1s;
+}
+
+.forgeflow-mark--animated .ff-spark {
+  animation: ffSparkFloat 2.2s ease-out infinite;
+}
+
+.forgeflow-mark--animated .ff-spark-1 {
+  animation-delay: 0.25s;
+}
+
+.forgeflow-mark--animated .ff-spark-2 {
+  animation-delay: 1.2s;
+}
+
+@keyframes ffPulse {
+  0%,
+  100% {
+    opacity: 0.48;
+    transform: translateY(1px) scaleY(0.97);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translateY(-1px) scaleY(1.03);
+  }
+}
+
+@keyframes ffSparkFloat {
+  0% {
+    opacity: 0;
+    transform: translateY(3px) scale(0.7);
+  }
+
+  30% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-8px) scale(1.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .forgeflow-mark--animated .ff-flow-line,
+  .forgeflow-mark--animated .ff-spark {
+    animation: none;
+  }
+}
