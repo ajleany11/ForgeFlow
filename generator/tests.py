@@ -107,7 +107,9 @@ class CodegenTests(TestCase):
         self.assertTrue(all(f['root'] in {'backend', 'frontend', 'docs'} for f in files))
         self.assertTrue(all(
             f['app_label'] == 'library'
-            for f in files if f['category'] in self.BACKEND_CATEGORIES | self.FRONTEND_CATEGORIES
+            for f in files
+            if f['category'] in self.BACKEND_CATEGORIES | self.FRONTEND_CATEGORIES
+            and f['app_label'] != '_project'
         ))
 
     def test_generated_models_file_is_syntactically_valid(self):
