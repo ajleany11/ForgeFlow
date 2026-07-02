@@ -745,7 +745,7 @@ class WorkflowViewSet(viewsets.ModelViewSet):
 
         if not nodes:
             return Response(
-                {'error': 'Workflow has no nodes to simulate.'},
+                {'detail': 'Workflow has no nodes to simulate.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -753,7 +753,7 @@ class WorkflowViewSet(viewsets.ModelViewSet):
         result, error = _simulate_graph(nodes, edges, start_node_id)
 
         if error:
-            return Response({'error': error}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': error}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response({
             'workflow_id': workflow.id,

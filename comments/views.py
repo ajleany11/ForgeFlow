@@ -196,7 +196,7 @@ class DiscussionThreadDetailView(APIView):
         unexpected_fields = set(request.data.keys()) - {'status'}
         if unexpected_fields:
             return Response(
-                {'error': 'Only discussion status can be updated.'},
+                {'detail': 'Only discussion status can be updated.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

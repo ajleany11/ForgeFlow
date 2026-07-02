@@ -81,12 +81,26 @@ class ApiSchemaViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        """Prefetch related endpoints for the endpoint_count computed field."""
+        """Schemas are globally readable; prefetch endpoints for the count field."""
         qs = ApiSchema.objects.prefetch_related('request_endpoints', 'response_endpoints').all()
         name = self.request.query_params.get('name')
         if name:
             qs = qs.filter(name__icontains=name)
         return qs
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+    def perform_update(self, serializer):
+        schema = serializer.instance
+        if schema.created_by_id and schema.created_by_id != self.request.user.id:
+            raise PermissionDenied('Only the creator of this schema can modify it.')
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.created_by_id and instance.created_by_id != self.request.user.id:
+            raise PermissionDenied('Only the creator of this schema can delete it.')
+        instance.delete()
 
 
 # ==================== API ENDPOINT ====================
@@ -260,7 +274,7 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
 
         if route_ids is not None and not isinstance(route_ids, list):
             return Response(
-                {'error': '"route_ids" must be a list of route IDs.'},
+                {'detail': '"route_ids" must be a list of route IDs.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if project_id is not None:
@@ -268,7 +282,7 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
                 project_id = int(project_id)
             except (TypeError, ValueError):
                 return Response(
-                    {'error': '"project" must be an integer project ID.'},
+                    {'detail': '"project" must be an integer project ID.'},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
