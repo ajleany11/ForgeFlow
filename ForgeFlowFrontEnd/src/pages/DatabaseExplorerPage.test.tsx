@@ -9,15 +9,17 @@ vi.mock('../api/databaseErdApi', () => ({
 
 vi.mock('@xyflow/react', () => ({
   Background: () => <div data-testid="react-flow-background" />,
+  BackgroundVariant: { Dots: 'dots' },
   Controls: () => <div data-testid="react-flow-controls" />,
+  Handle: ({ id, type }: { id?: string; type: string }) => <span data-handle-id={id} data-handle-type={type} />,
   MarkerType: { ArrowClosed: 'arrowclosed' },
   MiniMap: () => <div data-testid="react-flow-minimap" />,
   Position: { Left: 'left', Right: 'right' },
   ReactFlow: ({ children, edges, nodes, nodeTypes, onNodeClick }: {
     children: React.ReactNode;
-    edges: Array<{ id: string; label?: string }>;
+    edges: Array<{ id: string; label?: string; animated?: boolean }>;
     nodes: Array<{ id: string; type?: string; data: unknown }>;
-    nodeTypes: Record<string, React.ComponentType<{ data: unknown }>>;
+    nodeTypes: Record<string, React.ComponentType<{ data: unknown; selected?: boolean; isConnectable?: boolean }>>;
     onNodeClick?: (event: React.MouseEvent, node: { id: string; type?: string; data: unknown }) => void;
   }) => (
     <div data-testid="mock-react-flow">
@@ -30,11 +32,11 @@ vi.mock('@xyflow/react', () => ({
             type="button"
             onClick={(event) => onNodeClick?.(event, node)}
           >
-            <NodeComponent data={node.data} />
+            <NodeComponent data={node.data} selected={false} isConnectable={false} />
           </button>
         ) : null;
       })}
-      {edges.map((edge) => <span key={edge.id}>{edge.label}</span>)}
+      {edges.map((edge) => <span data-animated={edge.animated ? 'true' : 'false'} key={edge.id}>{edge.label}</span>)}
       {children}
     </div>
   ),
@@ -184,6 +186,12 @@ describe('DatabaseExplorerPage', () => {
     expect(screen.getByText('EmailField')).toBeInTheDocument();
     expect(screen.getByText('ForeignKey')).toBeInTheDocument();
     expect(screen.getByText('ManyToManyField')).toBeInTheDocument();
+    expect(screen.getByTestId('react-flow-background')).toBeInTheDocument();
+    expect(screen.getByTestId('react-flow-controls')).toBeInTheDocument();
+    expect(screen.getByTestId('react-flow-minimap')).toBeInTheDocument();
+    expect(screen.getByText('Primary key')).toBeInTheDocument();
+    expect(screen.getByText('Required')).toBeInTheDocument();
+    expect(screen.getByText('Unique')).toBeInTheDocument();
 
     const customerCard = screen.getByText('Customer').closest('article');
     expect(customerCard).not.toBeNull();

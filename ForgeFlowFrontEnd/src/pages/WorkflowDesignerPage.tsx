@@ -1,5 +1,6 @@
 // pages/WorkflowDesignerPage.tsx
 import { useCallback, useEffect, useState } from 'react';
+import { Zap } from 'lucide-react';
 import {
   applyNodeChanges,
   applyEdgeChanges,
@@ -35,6 +36,7 @@ import { WorkflowPropertiesPanel } from '../components/Workflow/WorkflowProperti
 import { WorkflowValidationPanel } from '../components/Workflow/WorkflowValidationPanel';
 import { WorkflowCanvas } from '../components/Workflow/WorkflowCanvas';
 import type { CanvasNode, CanvasEdge } from '../components/Workflow/workflowTypes';
+import { layoutLayeredGraph } from '../components/Graph/graphLayout';
 
 type WorkflowDesignerPageProps = {
   project: ProjectSummary | null;
@@ -443,51 +445,15 @@ export function WorkflowDesignerPage({ project, isReviewer = false }: WorkflowDe
     }
   }, [workflow]);
 
-  // Auto-arrange nodes into columns by BFS distance from the start node(s)
+  // Use the shared deterministic layered layout used by ForgeFlow graph editors.
   const autoArrange = useCallback(() => {
     if (isReviewer || nodes.length === 0) return;
-
-    const outgoing = new Map<string, string[]>();
-    nodes.forEach((node) => outgoing.set(node.id, []));
-    edges.forEach((edge) => {
-      if (outgoing.has(edge.source)) outgoing.get(edge.source)!.push(edge.target);
-    });
-
-    const startIds = nodes.filter((n) => n.data.nodeType === 'start').map((n) => n.id);
-    const roots = startIds.length > 0 ? startIds : [nodes[0].id];
-    const depth = new Map<string, number>();
-    const queue: string[] = [...roots];
-    roots.forEach((id) => depth.set(id, 0));
-
-    while (queue.length > 0) {
-      const current = queue.shift()!;
-      const currentDepth = depth.get(current) || 0;
-      for (const next of outgoing.get(current) || []) {
-        if (!depth.has(next)) {
-          depth.set(next, currentDepth + 1);
-          queue.push(next);
-        }
-      }
-    }
-
-    let maxDepth = 0;
-    depth.forEach((value) => { if (value > maxDepth) maxDepth = value; });
-    nodes.forEach((node) => {
-      if (!depth.has(node.id)) {
-        maxDepth += 1;
-        depth.set(node.id, maxDepth);
-      }
-    });
-
-    const columnCounts = new Map<number, number>();
-    const nextNodes = nodes.map((node) => {
-      const column = depth.get(node.id) || 0;
-      const row = columnCounts.get(column) || 0;
-      columnCounts.set(column, row + 1);
-      return {
-        ...node,
-        position: { x: 80 + column * 220, y: 80 + row * 140 },
-      };
+    const nextNodes = layoutLayeredGraph(nodes, edges, {
+      nodeWidth: 184,
+      nodeHeight: 76,
+      columnGap: 74,
+      rowGap: 54,
+      origin: { x: 80, y: 80 },
     });
 
     setNodes(nextNodes);
@@ -620,7 +586,7 @@ export function WorkflowDesignerPage({ project, isReviewer = false }: WorkflowDe
           >
             {nodes.length === 0 && !isLoading && (
               <div className="ff-workflow-empty-state">
-                <div className="ff-empty-icon">⚡</div>
+                <div className="ff-empty-icon"><Zap size={22} aria-hidden="true" /></div>
                 <strong>No workflow nodes yet</strong>
                 {isReviewer ? (
                   <p>This workflow doesn't have any nodes yet.</p>
