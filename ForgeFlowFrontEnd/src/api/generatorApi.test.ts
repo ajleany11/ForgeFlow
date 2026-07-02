@@ -91,16 +91,18 @@ describe('generatorApi', () => {
     ]);
   });
 
-  it('exposes the tree adapter for frontend page fixtures', () => {
+  it('uses explicit roots while preserving legacy category inference', () => {
     const tree = adaptGeneratedFileTree([
-      { id: 4, app_label: 'docs', category: 'models', path: 'docs/README.md' },
+      { id: 4, root: 'docs', app_label: '_project', category: 'documentation', path: 'README.md' },
+      { id: 5, app_label: 'shop', category: 'frontend_component', path: 'src/components/Shop.tsx' },
     ]);
 
-    expect(tree[0].children?.[0].children?.[0]).toMatchObject({
+    expect(tree.find((node) => node.name === 'docs')?.children?.[0]).toMatchObject({
       fileId: 4,
       language: 'markdown',
-      path: 'backend/docs/README.md',
+      path: 'docs/README.md',
     });
+    expect(tree.find((node) => node.name === 'frontend')).toBeDefined();
   });
 
   it('downloads the export package as a blob', async () => {

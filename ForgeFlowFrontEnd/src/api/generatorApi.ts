@@ -8,7 +8,10 @@ import api from './api';
 
 export type GeneratedFileCategory =
   | 'models' | 'serializers' | 'views' | 'urls' | 'admin' | 'tests'
-  | 'frontend_api' | 'frontend_component';
+  | 'frontend_api' | 'frontend_component' | 'backend_scaffold' | 'frontend_scaffold'
+  | 'frontend_page' | 'workflow' | 'configuration' | 'documentation';
+
+export type GeneratedFileRoot = 'backend' | 'frontend' | 'docs';
 
 export const FRONTEND_CATEGORIES: GeneratedFileCategory[] = ['frontend_api', 'frontend_component'];
 
@@ -19,6 +22,7 @@ export const FRONTEND_CATEGORIES: GeneratedFileCategory[] = ['frontend_api', 'fr
 
 export type GeneratedFileSummary = {
   id: number;
+  root?: GeneratedFileRoot;
   app_label: string;
   category: GeneratedFileCategory;
   path: string;
@@ -94,6 +98,15 @@ export type IRPage = {
   components: unknown[];
 };
 
+export type IRArchitecture = {
+  id: number;
+  name: string;
+  canvas_type: string;
+  nodes: unknown[];
+  edges: unknown[];
+  viewport: Record<string, unknown>;
+};
+
 export type IRWorkflow = {
   id: number;
   name: string;
@@ -105,11 +118,13 @@ export type IRWorkflow = {
 
 export type ProjectIR = {
   project: { id: number; name: string; slug: string; description: string };
+  settings: Record<string, string>;
   models: IRModel[];
   routes: IRRoute[];
   endpoints: IREndpoint[];
   pages: IRPage[];
   workflows: IRWorkflow[];
+  architecture: IRArchitecture[];
 };
 
 export type GeneratorIr = Record<string, unknown>;
@@ -263,10 +278,10 @@ const environmentVariables: DeploymentReadiness['environmentVariables'] = [
     description: 'Secret key used by the generated Django project.',
   },
   {
-    key: 'DATABASE_URL',
-    required: true,
-    example: 'postgres://user:password@localhost:5432/app_db',
-    description: 'Database connection string for the deployed backend.',
+    key: 'POSTGRES_DB',
+    required: false,
+    example: 'app_db',
+    description: 'Optional PostgreSQL database name. SQLite is used when omitted.',
   },
   {
     key: 'VITE_API_BASE_URL',
@@ -283,16 +298,24 @@ const environmentVariables: DeploymentReadiness['environmentVariables'] = [
 ];
 
 const setupCommands = [
+  'cd backend',
   'python -m venv venv',
   'venv\\Scripts\\activate',
   'pip install -r requirements.txt',
   'python manage.py migrate',
   'python manage.py runserver',
+  'cd ../frontend',
   'npm install',
   'npm run dev',
 ];
 
 const baseDeploymentFiles: DeploymentReadiness['deploymentFiles'] = [
+  {
+    name: 'manage.py',
+    path: 'backend/manage.py',
+    purpose: 'Generated Django project command entrypoint.',
+    included: false,
+  },
   {
     name: 'README.md',
     path: 'docs/README.md',
@@ -320,7 +343,7 @@ const baseDeploymentFiles: DeploymentReadiness['deploymentFiles'] = [
   {
     name: 'Frontend README',
     path: 'frontend/README.md',
-    purpose: 'Placeholder guidance included with current ZIP exports.',
+    purpose: 'Generated frontend startup guidance.',
     included: false,
   },
   {
@@ -407,7 +430,7 @@ export function adaptGeneratedFileTree(files: BackendGeneratedFileSummary[]): Ge
   const roots = new Map<string, GeneratedFileNode>();
 
   files.forEach((file) => {
-    const topFolder = FRONTEND_CATEGORIES.includes(file.category) ? 'frontend' : 'backend';
+    const topFolder = file.root || (FRONTEND_CATEGORIES.includes(file.category) ? 'frontend' : 'backend');
     const root = roots.get(topFolder) ?? folderNode(topFolder, topFolder);
     roots.set(topFolder, root);
 
@@ -439,7 +462,7 @@ export function adaptGeneratedFileTree(files: BackendGeneratedFileSummary[]): Ge
     });
   });
 
-  return ['backend', 'frontend']
+  return ['backend', 'frontend', 'docs']
     .map((topFolder) => roots.get(topFolder))
     .filter((root): root is GeneratedFileNode => Boolean(root?.children?.length))
     .map(rootNodeWithSortedChildren);
@@ -540,7 +563,7 @@ export async function getGeneratedFileContent(fileId: number | string): Promise<
   const response = await api.get<BackendGeneratedFileDetail>(generatorPaths.fileDetail(fileId));
   return {
     id: String(response.data.id),
-    path: `backend/${response.data.path}`,
+    path: `${response.data.root || (FRONTEND_CATEGORIES.includes(response.data.category) ? 'frontend' : 'backend')}/${response.data.path}`,
     language: inferGeneratedFileLanguage(response.data.path),
     content: response.data.content,
   };
@@ -628,10 +651,8 @@ export async function getDeploymentReadiness(projectId: number | string): Promis
     setupCommands,
     deploymentFiles: baseDeploymentFiles.map((file) => {
       const included = file.path === 'backend/<app>/'
-        ? hasGeneratedFiles
-        : file.path === 'frontend/README.md' || file.path === 'docs/README.md'
-          ? hasGeneratedFiles
-          : files.some((generatedFile) => generatedFile.path === file.path);
+        ? hasCoreDjangoFiles
+        : files.some((generatedFile) => generatedFile.path === file.path);
 
       return {
         ...file,
