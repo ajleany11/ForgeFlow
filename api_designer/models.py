@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 
 HTTP_METHOD_CHOICES = [
@@ -14,6 +15,13 @@ class ApiSchema(models.Model):
     description = models.TextField(blank=True)
     schema = models.JSONField()
     version = models.CharField(max_length=50, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='api_schemas',
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -481,7 +481,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return model.objects.get(**lookup), None
         except (model.DoesNotExist, ValueError, TypeError):
             return None, Response(
-                {'error': f'{error_label} not found in this project'},
+                {'detail': f'{error_label} not found in this project'},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -503,18 +503,18 @@ class ProjectViewSet(viewsets.ModelViewSet):
             try:
                 return User.objects.get(id=user_id), None
             except User.DoesNotExist:
-                return None, Response({'error': f'User with id {user_id} does not exist'}, status=status.HTTP_404_NOT_FOUND)
+                return None, Response({'detail': f'User with id {user_id} does not exist'}, status=status.HTTP_404_NOT_FOUND)
         if identifier:
             user = User.objects.filter(
                 models.Q(username__iexact=identifier) | models.Q(email__iexact=identifier)
             ).first()
             if not user:
                 return None, Response(
-                    {'error': f'No ForgeFlow user found with username or email "{identifier}".'},
+                    {'detail': f'No ForgeFlow user found with username or email "{identifier}".'},
                     status=status.HTTP_404_NOT_FOUND,
                 )
             return user, None
-        return None, Response({'error': 'identifier (username or email) or user_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+        return None, Response({'detail': 'identifier (username or email) or user_id is required'}, status=status.HTTP_400_BAD_REQUEST)
 
     @action(detail=True, methods=['get', 'post'], url_path='members')
     def members(self, request, pk=None):
@@ -538,17 +538,17 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
         if not self._is_owner(project, request.user):
             return Response(
-                {'error': 'Only project owners can invite team members.'},
+                {'detail': 'Only project owners can invite team members.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
         role = request.data.get('role', 'developer')
         valid_roles = ['owner', 'developer', 'reviewer']
         if role not in valid_roles:
-            return Response({'error': f'role must be one of: {valid_roles}'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': f'role must be one of: {valid_roles}'}, status=status.HTTP_400_BAD_REQUEST)
         if role == 'owner' and not self._is_owner(project, request.user):
             return Response(
-                {'error': 'Only project owners can invite someone as an owner.'},
+                {'detail': 'Only project owners can invite someone as an owner.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -558,7 +558,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
         if project.members.filter(user=user).exists():
             return Response(
-                {'error': f'{user.username} is already a member of this project.'},
+                {'detail': f'{user.username} is already a member of this project.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -569,7 +569,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if not created:
             if invitation.status == 'pending':
                 return Response(
-                    {'error': f'{user.username} already has a pending invitation to this project.'},
+                    {'detail': f'{user.username} already has a pending invitation to this project.'},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             # A prior invitation was declined — re-send it with the current role/inviter.
@@ -614,7 +614,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
         if not self._is_owner(project, request.user):
             return Response(
-                {'error': 'Only project owners can manage team roles.'},
+                {'detail': 'Only project owners can manage team roles.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -623,7 +623,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if request.method == 'DELETE':
             if is_last_owner:
                 return Response(
-                    {'error': 'Cannot remove the only owner of this project.'},
+                    {'detail': 'Cannot remove the only owner of this project.'},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             member_name = member.user.get_full_name() or member.user.username
@@ -638,17 +638,17 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 object_id=member_user_id,
                 target_name=member_name,
             )
-            return Response({'message': 'Member removed successfully'}, status=status.HTTP_204_NO_CONTENT)
+            return Response(status=status.HTTP_204_NO_CONTENT)
 
         new_role = request.data.get('role')
         if not new_role:
-            return Response({'error': 'role is required'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': 'role is required'}, status=status.HTTP_400_BAD_REQUEST)
         valid_roles = ['owner', 'developer', 'reviewer']
         if new_role not in valid_roles:
-            return Response({'error': f'role must be one of: {valid_roles}'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': f'role must be one of: {valid_roles}'}, status=status.HTTP_400_BAD_REQUEST)
         if is_last_owner and new_role != 'owner':
             return Response(
-                {'error': 'Cannot change the role of the only owner of this project.'},
+                {'detail': 'Cannot change the role of the only owner of this project.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         old_role = member.role
@@ -682,7 +682,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         is_member = project.members.filter(user=owner).exists()
         if not is_creator and not is_member:
             return Response(
-                {'error': f'User "{owner.username}" is not a member of this project.'},
+                {'detail': f'User "{owner.username}" is not a member of this project.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return None
@@ -698,7 +698,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return None
         if sprint.project_id != project.id:
             return Response(
-                {'error': f'Sprint "{sprint.name}" does not belong to this project.'},
+                {'detail': f'Sprint "{sprint.name}" does not belong to this project.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return None
@@ -760,7 +760,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 project, 'deleted', f'Deleted task: {task_title}',
                 {'task_title': task_title}, object_type='task', target_name=task_title,
             )
-            return Response({'message': 'Task deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = TaskSerializer(task, data=request.data, partial=partial)
         if serializer.is_valid():
@@ -841,10 +841,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
         valid_statuses = [s for s, _ in Task.STATUS_CHOICES]
         if not task_id:
-            return Response({'error': 'task_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': 'task_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
         if new_status not in valid_statuses:
             return Response(
-                {'error': f'status must be one of: {valid_statuses}'},
+                {'detail': f'status must be one of: {valid_statuses}'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -858,7 +858,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             if new_status not in allowed:
                 return Response(
                     {
-                        'error': f'Cannot move task from "{old_status}" to "{new_status}".',
+                        'detail': f'Cannot move task from "{old_status}" to "{new_status}".',
                         'allowed_transitions': sorted(allowed),
                     },
                     status=status.HTTP_400_BAD_REQUEST,
@@ -912,16 +912,16 @@ class ProjectViewSet(viewsets.ModelViewSet):
         valid_statuses = [s for s, _ in Task.STATUS_CHOICES]
         if column_status not in valid_statuses:
             return Response(
-                {'error': f'status must be one of: {valid_statuses}'},
+                {'detail': f'status must be one of: {valid_statuses}'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if not isinstance(task_ids, list) or not task_ids:
-            return Response({'error': 'task_ids must be a non-empty list.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': 'task_ids must be a non-empty list.'}, status=status.HTTP_400_BAD_REQUEST)
 
         column_tasks = {t.id: t for t in Task.objects.filter(project=project, status=column_status)}
         if set(task_ids) != set(column_tasks.keys()):
             return Response(
-                {'error': 'task_ids must contain exactly the tasks currently in this column.'},
+                {'detail': 'task_ids must contain exactly the tasks currently in this column.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -980,7 +980,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 project, 'deleted', f'Deleted milestone: {title}',
                 {'milestone_title': title}, object_type='milestone', target_name=title,
             )
-            return Response({'message': 'Milestone deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = MilestoneSerializer(milestone, data=request.data, partial=partial)
         if serializer.is_valid():
@@ -1046,7 +1046,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 project, 'deleted', f'Deleted sprint: {name}',
                 {'sprint_name': name}, object_type='sprint', target_name=name,
             )
-            return Response({'message': 'Sprint deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = SprintSerializer(sprint, data=request.data, partial=partial)
         if serializer.is_valid():
@@ -1089,7 +1089,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         assert_project_write_access(project, request.user)
         if request.method == 'DELETE':
             event.delete()
-            return Response({'message': 'Timeline event deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = TimelineEventSerializer(event, data=request.data, partial=partial)
         if serializer.is_valid():
@@ -1177,7 +1177,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return Response(ActivitySerializer(activity).data)
         assert_project_write_access(project, request.user)
         activity.delete()
-        return Response({'message': 'Activity deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     # ==================== GRAPH CHANGE ENDPOINTS ====================
 
@@ -1229,14 +1229,14 @@ class InvitationRespondView(APIView):
     def post(self, request, invitation_id):
         response_action = request.data.get('action')
         if response_action not in ('accept', 'decline'):
-            return Response({'error': "action must be 'accept' or 'decline'"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': "action must be 'accept' or 'decline'"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             invitation = ProjectInvitation.objects.get(
                 id=invitation_id, invited_user=request.user, status='pending'
             )
         except (ProjectInvitation.DoesNotExist, ValueError, TypeError):
-            return Response({'error': 'Invitation not found'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({'detail': 'Invitation not found'}, status=status.HTTP_404_NOT_FOUND)
 
         if response_action == 'accept':
             ProjectMember.objects.update_or_create(

@@ -247,7 +247,7 @@ class PageViewSet(viewsets.ModelViewSet):
         assert_project_write_access(page.project, request.user)
         if request.method == 'DELETE':
             component.delete()
-            return Response({'message': 'Component deleted.'}, status=status.HTTP_204_NO_CONTENT)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = PageComponentSerializer(component, data=request.data, partial=partial)
         if serializer.is_valid():
@@ -275,14 +275,14 @@ class PageViewSet(viewsets.ModelViewSet):
         component_ids = request.data.get('order', [])
         if not isinstance(component_ids, list) or not component_ids:
             return Response(
-                {'error': '"order" must be a non-empty list of component PKs.'},
+                {'detail': '"order" must be a non-empty list of component PKs.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         page_component_ids = set(page.components.values_list('id', flat=True))
         invalid = [cid for cid in component_ids if cid not in page_component_ids]
         if invalid:
             return Response(
-                {'error': f'Component PKs not found on this page: {invalid}'},
+                {'detail': f'Component PKs not found on this page: {invalid}'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         with transaction.atomic():
@@ -425,7 +425,7 @@ class PageComponentViewSet(viewsets.ModelViewSet):
         assert_project_write_access(component.page.project, request.user)
         if request.method == 'DELETE':
             binding.delete()
-            return Response({'message': 'Binding deleted.'}, status=status.HTTP_204_NO_CONTENT)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = ComponentBindingSerializer(binding, data=request.data, partial=partial)
         if serializer.is_valid():
