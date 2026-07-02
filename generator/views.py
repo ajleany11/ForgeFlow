@@ -1,6 +1,8 @@
 import io
+from pathlib import PurePosixPath
 import zipfile
 
+from django.db import transaction
 from django.http import HttpResponse
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
@@ -10,7 +12,7 @@ from projects.models import Project
 from projects.activity import log_project_activity
 from projects.permissions import assert_project_write_access, has_project_access
 
-from .codegen import build_docs_readme, generate_files_for_project
+from .codegen import generate_files_for_project, generate_named_preview
 from .ir import build_ir_for_project
 from .models import GeneratedFile
 from .serializers import (
@@ -71,8 +73,9 @@ class GeneratorViewSet(viewsets.ViewSet):
             )
 
         errors = validate_ir(request.data)
+        blocking_errors = [issue for issue in errors if issue.get('level') == 'error']
         return Response({
-            'valid':  len(errors) == 0,
+            'valid': len(blocking_errors) == 0,
             'errors': errors,
         }, status=status.HTTP_200_OK)
 
@@ -81,7 +84,7 @@ class GeneratorViewSet(viewsets.ViewSet):
         """
         POST /api/generator/preview/
 
-        Minimal preview: returns a stub code snippet for the requested component.
+        Returns a syntactically valid extension-point preview for the requested component.
         """
         serializer = CodeGenerationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -89,7 +92,7 @@ class GeneratorViewSet(viewsets.ViewSet):
 
         name = data['name']
         language = data.get('language', 'python')
-        content = f'# {name} — generated {language} stub\n\n"""Placeholder for {name}."""\n'
+        content = generate_named_preview(name, language)
 
         return Response({'name': name, 'language': language, 'content': content})
 
@@ -124,23 +127,26 @@ class GeneratorViewSet(viewsets.ViewSet):
             )
 
         errors = validate_ir(ir)
-        if errors:
+        blocking_errors = [issue for issue in errors if issue.get('level') == 'error']
+        if blocking_errors:
             return Response({'detail': 'The project IR failed validation.', 'errors': errors},
                              status=status.HTTP_400_BAD_REQUEST)
 
         generated = generate_files_for_project(ir)
 
-        GeneratedFile.objects.filter(project=project).delete()
-        files = GeneratedFile.objects.bulk_create([
-            GeneratedFile(
-                project=project,
-                app_label=item['app_label'],
-                category=item['category'],
-                path=item['path'],
-                content=item['content'],
-            )
-            for item in generated
-        ])
+        with transaction.atomic():
+            GeneratedFile.objects.filter(project=project).delete()
+            files = GeneratedFile.objects.bulk_create([
+                GeneratedFile(
+                    project=project,
+                    root=item['root'],
+                    app_label=item['app_label'],
+                    category=item['category'],
+                    path=item['path'],
+                    content=item['content'],
+                )
+                for item in generated
+            ])
 
         log_project_activity(
             project,
@@ -172,7 +178,7 @@ class GeneratorViewSet(viewsets.ViewSet):
         if error:
             return error
 
-        queryset = GeneratedFile.objects.filter(project=project)
+        queryset = GeneratedFile.objects.filter(project=project).order_by('root', 'path')
         return Response(GeneratedFileSummarySerializer(queryset, many=True).data)
 
     @action(detail=False, methods=['get'], url_path=r'files/(?P<file_id>\d+)')
@@ -209,7 +215,7 @@ class GeneratorViewSet(viewsets.ViewSet):
         if error:
             return error
 
-        queryset = GeneratedFile.objects.filter(project=project)
+        queryset = GeneratedFile.objects.filter(project=project).order_by('root', 'path')
         if not queryset.exists():
             return Response(
                 {'detail': 'No generated files for this project yet. Run /generate/ first.'},
@@ -222,10 +228,13 @@ class GeneratorViewSet(viewsets.ViewSet):
                 archive.writestr(folder, '')
 
             for generated_file in queryset:
-                top_folder = 'frontend/' if generated_file.category in GeneratedFile.FRONTEND_CATEGORIES else 'backend/'
-                archive.writestr(f'{top_folder}{generated_file.path}', generated_file.content)
-
-            archive.writestr('docs/README.md', build_docs_readme(project.name, project.slug, queryset))
+                relative_path = PurePosixPath(generated_file.path)
+                if relative_path.is_absolute() or '..' in relative_path.parts:
+                    return Response(
+                        {'detail': f'Unsafe generated path: {generated_file.path}'},
+                        status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    )
+                archive.writestr(f'{generated_file.root}/{relative_path.as_posix()}', generated_file.content)
 
         response = HttpResponse(buffer.getvalue(), content_type='application/zip')
         response['Content-Disposition'] = f'attachment; filename="{project.slug}-generated.zip"'

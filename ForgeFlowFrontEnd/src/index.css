@@ -7403,6 +7403,25 @@ a.ff-graph-item-active:hover {
    END UI BUILDER STYLES
    ============================================ */
 
+.ff-uibuilder-binding-editor {
+  display: grid;
+  gap: 10px;
+  margin: 16px;
+  padding: 16px;
+  border: 1px solid var(--ff-border, #dbe2ea);
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.ff-uibuilder-binding-editor h4,
+.ff-uibuilder-binding-editor p {
+  margin: 0;
+}
+
+.ff-uibuilder-binding-editor select {
+  width: 100%;
+}
+
 @media (max-width: 1500px) {
   .ff-sidebar {
     width: 232px;

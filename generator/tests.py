@@ -1,10 +1,12 @@
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from rest_framework.test import APIClient
+from unittest.mock import patch
 
+from designer.models import CanvasState
 from projects.models import Activity, Project, ProjectMember
 from models_routing.models import ModelDefinition, FieldDefinition, RelationshipDefinition, RouteDefinition
-from ui_builder.models import Page
+from ui_builder.models import ComponentBinding, Page, PageComponent
 from workflows.models import Workflow, WorkflowNode
 from api_designer.models import ApiEndpoint
 
@@ -37,8 +39,39 @@ class IRBuilderValidatorTests(TestCase):
 		ir = build_ir_for_project(self.project.id)
 		self.assertIn('models', ir)
 		self.assertIn('pages', ir)
+		self.assertEqual(ir['settings']['django_version'], '6.0.6')
 		errors = validate_ir(ir)
 		self.assertEqual(len(errors), 0)
+
+	def test_ir_includes_architecture_and_filters_archived_designs(self):
+		CanvasState.objects.create(project=self.project, name='Main Architecture', canvas_type='architecture', nodes=[{'id': 'api'}])
+		Page.objects.create(project=self.project, name='Old', slug='old', status='archived')
+		Workflow.objects.create(project=self.project, name='Old Flow', status='archived')
+
+		ir = build_ir_for_project(self.project.id)
+
+		self.assertEqual([page['slug'] for page in ir['pages']], ['home'])
+		self.assertEqual([workflow['name'] for workflow in ir['workflows']], ['Main Flow'])
+		self.assertEqual(ir['architecture'][0]['name'], 'Main Architecture')
+
+	def test_validator_resolves_component_binding_sources(self):
+		component = PageComponent.objects.create(page=self.page, component_id='items', component_type='table')
+		ComponentBinding.objects.create(
+			component=component, binding_type='context', source=f'model:{self.model.id}', property_name='data'
+		)
+		ir = build_ir_for_project(self.project.id)
+		self.assertFalse([issue for issue in validate_ir(ir) if issue['level'] == 'error'])
+
+		ir['pages'][0]['components'][0]['bindings'][0]['source'] = 'model:999999'
+		self.assertTrue(any('missing model' in issue['message'] for issue in validate_ir(ir)))
+
+	def test_validator_blocks_unsupported_template_targets(self):
+		ir = build_ir_for_project(self.project.id)
+		ir['settings']['django_version'] = '5.2'
+		self.assertTrue(any(
+			issue['level'] == 'error' and 'Unsupported project setting django_version' in issue['message']
+			for issue in validate_ir(ir)
+		))
 
 
 class CodegenTests(TestCase):
@@ -62,12 +95,20 @@ class CodegenTests(TestCase):
 
     BACKEND_CATEGORIES = {'models', 'serializers', 'views', 'urls', 'admin', 'tests'}
     FRONTEND_CATEGORIES = {'frontend_api', 'frontend_component'}
+    PROJECT_CATEGORIES = {
+        'backend_scaffold', 'frontend_scaffold', 'frontend_page', 'workflow',
+        'configuration', 'documentation',
+    }
 
     def test_generate_files_covers_every_category(self):
         files = generate_files_for_project(self.ir)
         categories = {f['category'] for f in files}
-        self.assertEqual(categories, self.BACKEND_CATEGORIES | self.FRONTEND_CATEGORIES)
-        self.assertTrue(all(f['app_label'] == 'library' for f in files))
+        self.assertEqual(categories, self.BACKEND_CATEGORIES | self.FRONTEND_CATEGORIES | self.PROJECT_CATEGORIES)
+        self.assertTrue(all(f['root'] in {'backend', 'frontend', 'docs'} for f in files))
+        self.assertTrue(all(
+            f['app_label'] == 'library'
+            for f in files if f['category'] in self.BACKEND_CATEGORIES | self.FRONTEND_CATEGORIES
+        ))
 
     def test_generated_models_file_is_syntactically_valid(self):
         files = generate_files_for_project(self.ir)
@@ -79,7 +120,7 @@ class CodegenTests(TestCase):
 
     def test_all_backend_files_are_syntactically_valid_python(self):
         for f in generate_files_for_project(self.ir):
-            if f['category'] in self.BACKEND_CATEGORIES:
+            if f['root'] == 'backend' and f['path'].endswith('.py'):
                 compile(f['content'], f['path'], 'exec')
 
     def test_generated_tests_file_satisfies_required_relationship(self):
@@ -106,7 +147,7 @@ class CodegenTests(TestCase):
     def test_frontend_api_falls_back_to_conventional_path_without_a_route(self):
         files = generate_files_for_project(self.ir)
         api_file = next(f for f in files if f['category'] == 'frontend_api' and f['path'].endswith('book.api.ts'))
-        self.assertIn("const basePath = '/api/library/books/';", api_file['content'])
+        self.assertIn("const basePath = 'library/books/';", api_file['content'])
 
     def test_frontend_api_uses_configured_route_path_when_available(self):
         RouteDefinition.objects.create(
@@ -115,16 +156,63 @@ class CodegenTests(TestCase):
         ir = build_ir_for_project(self.project.id)
         files = generate_files_for_project(ir)
         api_file = next(f for f in files if f['category'] == 'frontend_api' and f['path'].endswith('book.api.ts'))
-        self.assertIn("const basePath = '/library/books/';", api_file['content'])
+        self.assertIn("const basePath = 'library/books/';", api_file['content'])
 
     def test_frontend_table_component_renders_expected_columns(self):
         files = generate_files_for_project(self.ir)
         table_file = next(f for f in files if f['path'] == 'src/components/BookTable.tsx')
         content = table_file['content']
-        self.assertIn("import { listBooks, type Book } from '../services/book.api';", content)
+        self.assertIn("import { deleteBook, listBooks, type Book } from '../services/book.api';", content)
         self.assertIn('export function BookTable() {', content)
         self.assertIn('<th>Title</th>', content)
-        self.assertIn('<td>{item.title}</td>', content)
+        self.assertIn("<td>{String(item.title ?? '')}</td>", content)
+        self.assertIn('Create Book', content)
+
+    def test_complete_scaffold_contains_runnable_entrypoints_and_docs(self):
+        files = generate_files_for_project(self.ir)
+        paths = {f"{item['root']}/{item['path']}" for item in files}
+        self.assertIn('backend/manage.py', paths)
+        self.assertIn('backend/requirements.txt', paths)
+        self.assertIn('backend/codegen_project_backend/settings.py', paths)
+        self.assertIn('frontend/package.json', paths)
+        self.assertIn('frontend/src/App.tsx', paths)
+        self.assertIn('frontend/src/pages/LoginPage.tsx', paths)
+        self.assertIn('frontend/src/pages/BookFormPage.tsx', paths)
+        self.assertIn('docs/generation-manifest.json', paths)
+
+        import json
+        manifest = next(item for item in files if item['root'] == 'docs' and item['path'] == 'generation-manifest.json')
+        payload = json.loads(manifest['content'])
+        self.assertIn('backend/manage.py', payload['files'])
+        self.assertIn('frontend/package.json', payload['files'])
+
+    def test_generation_is_deterministic(self):
+        first = [(item['root'], item['path'], item['content']) for item in generate_files_for_project(self.ir)]
+        second = [(item['root'], item['path'], item['content']) for item in generate_files_for_project(self.ir)]
+        self.assertEqual(first, second)
+
+    def test_ui_builder_endpoint_and_control_components_generate_safe_tsx(self):
+        route = RouteDefinition.objects.create(
+            project=self.project, model=self.book, url_pattern='/library/books/', methods=['GET'],
+        )
+        endpoint = route.api_endpoints.get(method='GET')
+        page = Page.objects.create(project=self.project, name='Bound Books', slug='bound-books')
+        table = PageComponent.objects.create(page=page, component_id='books-table', component_type='table')
+        PageComponent.objects.create(page=page, component_id='search', component_type='input', label='Search')
+        ComponentBinding.objects.create(
+            component=table,
+            binding_type='context',
+            source=f'endpoint:{endpoint.id}',
+            property_name='data',
+        )
+
+        files = generate_files_for_project(build_ir_for_project(self.project.id))
+        page_file = next(item for item in files if item['path'] == 'src/pages/BoundBooks.tsx')
+
+        self.assertIn("import { EndpointDataPanel }", page_file['content'])
+        self.assertIn('path="/library/books/"', page_file['content'])
+        self.assertIn('method="GET"', page_file['content'])
+        self.assertIn('<input name="search"/>', page_file['content'])
 
 
 class GeneratorEndpointTests(TestCase):
@@ -146,7 +234,7 @@ class GeneratorEndpointTests(TestCase):
 
         response = self.client.post('/api/generator/generate/', {'project_id': self.project.id}, format='json')
         self.assertEqual(response.status_code, 201)
-        self.assertEqual(GeneratedFile.objects.filter(project=self.project).count(), 8)
+        self.assertGreater(GeneratedFile.objects.filter(project=self.project).count(), 8)
         self.assertTrue(Activity.objects.filter(
             project=self.project,
             activity_type='generated',
@@ -155,8 +243,9 @@ class GeneratorEndpointTests(TestCase):
 
         response = self.client.get('/api/generator/files/', {'project_id': self.project.id})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.data), 8)
+        self.assertGreater(len(response.data), 8)
         self.assertNotIn('content', response.data[0])
+        self.assertIn('root', response.data[0])
 
         file_id = response.data[0]['id']
         response = self.client.get(f'/api/generator/files/{file_id}/')
@@ -166,8 +255,28 @@ class GeneratorEndpointTests(TestCase):
     def test_generate_regenerating_replaces_previous_files(self):
         self.client.force_authenticate(user=self.owner)
         self.client.post('/api/generator/generate/', {'project_id': self.project.id}, format='json')
+        first_count = GeneratedFile.objects.filter(project=self.project).count()
         self.client.post('/api/generator/generate/', {'project_id': self.project.id}, format='json')
-        self.assertEqual(GeneratedFile.objects.filter(project=self.project).count(), 8)
+        self.assertGreater(first_count, 8)
+        self.assertEqual(GeneratedFile.objects.filter(project=self.project).count(), first_count)
+
+    def test_generation_failure_preserves_previous_files(self):
+        GeneratedFile.objects.create(
+            project=self.project,
+            root='docs',
+            app_label='_project',
+            category='documentation',
+            path='README.md',
+            content='last valid export',
+        )
+        self.client.force_authenticate(user=self.owner)
+        self.client.raise_request_exception = False
+
+        with patch('generator.views.generate_files_for_project', side_effect=RuntimeError('render failed')):
+            response = self.client.post('/api/generator/generate/', {'project_id': self.project.id}, format='json')
+
+        self.assertEqual(response.status_code, 500)
+        self.assertTrue(GeneratedFile.objects.filter(project=self.project, content='last valid export').exists())
 
     def test_reviewer_cannot_generate_but_can_read(self):
         self.client.force_authenticate(user=self.owner)
@@ -209,6 +318,9 @@ class GeneratorEndpointTests(TestCase):
         self.assertIn('frontend/', names)
         self.assertIn('docs/', names)
         self.assertIn('backend/shop/models.py', names)
+        self.assertIn('backend/manage.py', names)
+        self.assertIn('backend/endpoint_project_backend/settings.py', names)
+        self.assertIn('frontend/package.json', names)
         self.assertIn('frontend/src/services/widget.api.ts', names)
         self.assertIn('frontend/src/components/WidgetTable.tsx', names)
         self.assertIn('docs/README.md', names)
@@ -216,10 +328,26 @@ class GeneratorEndpointTests(TestCase):
         self.assertNotIn('backend/src/services/widget.api.ts', names)
 
         docs_content = archive.read('docs/README.md').decode('utf-8')
-        self.assertIn('backend/shop/models.py', docs_content)
-        self.assertIn('frontend/src/services/widget.api.ts', docs_content)
+        self.assertIn('manage.py makemigrations', docs_content)
+        self.assertIn('npm run dev', docs_content)
 
     def test_export_without_generated_files_returns_404(self):
         self.client.force_authenticate(user=self.owner)
         response = self.client.get('/api/generator/export/', {'project_id': self.project.id})
         self.assertEqual(response.status_code, 404)
+
+    def test_export_rejects_path_traversal(self):
+        GeneratedFile.objects.create(
+            project=self.project,
+            root='docs',
+            app_label='_project',
+            category='documentation',
+            path='../escape.txt',
+            content='unsafe',
+        )
+        self.client.force_authenticate(user=self.owner)
+
+        response = self.client.get('/api/generator/export/', {'project_id': self.project.id})
+
+        self.assertEqual(response.status_code, 500)
+        self.assertIn('Unsafe generated path', response.data['detail'])

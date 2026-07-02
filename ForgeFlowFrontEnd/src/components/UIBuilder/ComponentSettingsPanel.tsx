@@ -8,6 +8,7 @@ import {
   type UpdateComponentPayload,
   type UpdatePagePayload,
 } from '../../api/uiBuilderApi';
+import { ComponentBindingEditor } from './ComponentBindingEditor';
 
 type ComponentSettingsPanelProps = {
   page: UIPage | null;
@@ -184,6 +185,9 @@ export function ComponentSettingsPanel({
             </div>
           )}
         </form>
+        {page.project && (selectedComponent.component_type === 'table' || selectedComponent.component_type === 'form') ? (
+          <ComponentBindingEditor componentId={selectedComponent.id} projectId={page.project} isReviewer={isReviewer} />
+        ) : null}
       </aside>
     );
   }

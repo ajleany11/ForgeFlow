@@ -25,7 +25,7 @@ class GeneratedFileSummarySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = GeneratedFile
-        fields = ['id', 'app_label', 'category', 'path', 'updated_at']
+        fields = ['id', 'root', 'app_label', 'category', 'path', 'updated_at']
 
 
 class GeneratedFileSerializer(serializers.ModelSerializer):
@@ -33,4 +33,4 @@ class GeneratedFileSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = GeneratedFile
-        fields = ['id', 'project', 'app_label', 'category', 'path', 'content', 'created_at', 'updated_at']
+        fields = ['id', 'project', 'root', 'app_label', 'category', 'path', 'content', 'created_at', 'updated_at']
