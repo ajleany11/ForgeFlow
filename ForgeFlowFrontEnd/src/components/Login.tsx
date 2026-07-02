@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import api from '../api/api';
 import { loginUser, type LoginResponse } from '../api/authApi';
+import { ForgeFlowMark } from './brand/ForgeFlowMark';
 
 interface LoginProps {
     onLogin: (token: string, refreshToken: string) => void;
@@ -66,7 +67,12 @@ export const Login: React.FC<LoginProps> = ({ onLogin, onCancel }) => {
                         {'<- Back'}
                     </button>
                 )}
-                <h2 style={{ textAlign: 'center', margin: '0' }}>{isSignup ? 'Create Account' : onCancel ? 'Add another account' : 'Django Sign in'}</h2> {/* Display Sign up or Login based on mode */}
+                {!onCancel && !isSignup && (
+                    <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '4px' }}>
+                        <ForgeFlowMark size={64} />
+                    </div>
+                )}
+                <h2 style={{ textAlign: 'center', margin: '0' }}>{isSignup ? 'Create Account' : onCancel ? 'Add another account' : 'ForgeFlow Sign In'}</h2> {/* Display Sign up or Login based on mode */}
                 <p style={{ textAlign: 'center', color: '#6b7280', fontSize: '14px', margin: '0' }}>{isSignup ? 'Welcome! Please fill in the details to create your account.' : onCancel ? 'Sign in with a different account. Your current session stays signed in.' : 'Welcome back! Please enter your credentials to log in.'}</p>
                 {error && <div style={{ color: '#dc3545', fontSize: '14px', textAlign: 'center' }}>{error}</div>}
                 {success && <div style={{ color: '#28a745', fontSize: '14px', textAlign: 'center' }}>{success}</div>}
