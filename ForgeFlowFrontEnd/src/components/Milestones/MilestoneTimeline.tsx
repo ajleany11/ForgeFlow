@@ -25,7 +25,10 @@ export function MilestoneTimeline({ milestones }: MilestoneTimelineProps) {
       </div>
 
       {sorted.length === 0 ? (
-        <div className="ff-uibuilder-state">No milestones to plot yet.</div>
+        <div className="ff-uibuilder-state">
+          <strong>No milestones to plot</strong>
+          <span>Milestones will appear on this timeline once they are created.</span>
+        </div>
       ) : (
         <ol className="ff-milestonespage-timeline">
           {sorted.map((milestone) => {

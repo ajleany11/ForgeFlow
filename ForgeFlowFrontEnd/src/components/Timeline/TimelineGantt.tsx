@@ -22,7 +22,12 @@ export function TimelineGantt({ events, isReviewer, onEdit }: TimelineGanttProps
       </div>
 
       {sorted.length === 0 ? (
-        <div className="ff-uibuilder-state">No timeline phases yet.</div>
+        <div className="ff-uibuilder-state">
+          <strong>No timeline phases yet</strong>
+          {isReviewer
+            ? <span>Timeline phases will appear here once they are created.</span>
+            : <span>Click "Add Phase" to define how work flows across your project timeline.</span>}
+        </div>
       ) : (
         <div className="ff-timelinepage-gantt">
           <div className="ff-timelinepage-gantt-head">

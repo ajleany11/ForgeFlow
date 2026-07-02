@@ -26,7 +26,12 @@ export function MilestoneList({ milestones, isReviewer, onEdit }: MilestoneListP
       </div>
 
       {sorted.length === 0 ? (
-        <div className="ff-uibuilder-state">No milestones yet.</div>
+        <div className="ff-uibuilder-state">
+          <strong>No milestones yet</strong>
+          {isReviewer
+            ? <span>Milestones will appear here once they are created.</span>
+            : <span>Click "Add Milestone" to mark a key delivery checkpoint.</span>}
+        </div>
       ) : (
         <div className="ff-milestonespage-list">
           {sorted.map((milestone) => (
