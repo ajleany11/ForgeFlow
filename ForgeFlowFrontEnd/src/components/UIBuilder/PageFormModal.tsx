@@ -27,7 +27,7 @@ export function PageFormModal({ isSubmitting, onClose, onSubmit }: PageFormModal
   const [slugTouched, setSlugTouched] = useState(false);
   const [description, setDescription] = useState('');
   const [status, setStatus] = useState<PageStatus>('draft');
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ name?: string; slug?: string; form?: string }>({});
 
   const handleNameChange = (value: string) => {
     setName(value);
@@ -40,12 +40,12 @@ export function PageFormModal({ isSubmitting, onClose, onSubmit }: PageFormModal
     event.preventDefault();
     const trimmedName = name.trim();
     const trimmedSlug = slug.trim();
-    if (!trimmedName || !trimmedSlug) {
-      setError('Enter a page name and slug.');
-      return;
-    }
+    const nextErrors: typeof errors = {};
+    if (!trimmedName) nextErrors.name = 'Enter a page name.';
+    if (!trimmedSlug) nextErrors.slug = 'Enter a URL slug.';
+    if (Object.keys(nextErrors).length) { setErrors(nextErrors); return; }
 
-    setError(null);
+    setErrors({});
 
     try {
       await onSubmit({
@@ -61,7 +61,7 @@ export function PageFormModal({ isSubmitting, onClose, onSubmit }: PageFormModal
       const flatMessage = serverMessage
         ? Object.values(serverMessage).flat().join(' ')
         : undefined;
-      setError(flatMessage || 'Unable to create this page. Please try again.');
+      setErrors({ form: flatMessage || 'Unable to create this page. Please try again.' });
     }
   };
 
@@ -85,16 +85,21 @@ export function PageFormModal({ isSubmitting, onClose, onSubmit }: PageFormModal
           <span>Name</span>
           <input
             autoFocus
+            aria-invalid={!!errors.name}
+            aria-describedby={errors.name ? 'page-name-error' : undefined}
             disabled={isSubmitting}
             placeholder="Customer Dashboard"
             value={name}
             onChange={(event) => handleNameChange(event.target.value)}
           />
+          {errors.name && <small id="page-name-error">{errors.name}</small>}
         </label>
 
         <label>
           <span>Slug</span>
           <input
+            aria-invalid={!!errors.slug}
+            aria-describedby={errors.slug ? 'page-slug-error' : undefined}
             disabled={isSubmitting}
             placeholder="customer-dashboard"
             value={slug}
@@ -103,6 +108,7 @@ export function PageFormModal({ isSubmitting, onClose, onSubmit }: PageFormModal
               setSlug(event.target.value);
             }}
           />
+          {errors.slug && <small id="page-slug-error">{errors.slug}</small>}
         </label>
 
         <label>
@@ -125,7 +131,7 @@ export function PageFormModal({ isSubmitting, onClose, onSubmit }: PageFormModal
           </select>
         </label>
 
-        {error && <div className="ff-model-form-error" role="alert">{error}</div>}
+        {errors.form && <div className="ff-model-form-error" role="alert">{errors.form}</div>}
 
         <div className="ff-model-dialog-actions">
           <button className="ff-button ff-button-secondary" disabled={isSubmitting} type="button" onClick={onClose}>

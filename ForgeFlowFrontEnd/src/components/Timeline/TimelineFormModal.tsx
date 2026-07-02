@@ -25,17 +25,17 @@ export function TimelineFormModal({ event = null, isSubmitting, onClose, onSubmi
   const [start, setStart] = useState(event?.start ?? 0);
   const [width, setWidth] = useState(event?.width ?? 10);
   const [color, setColor] = useState(event?.color || '#55b95e');
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ label?: string; form?: string }>({});
 
   const handleSubmit = async (formEvent: FormEvent) => {
     formEvent.preventDefault();
     const trimmedLabel = label.trim();
     if (!trimmedLabel) {
-      setError('Enter a phase label.');
+      setErrors({ label: 'Enter a phase label.' });
       return;
     }
 
-    setError(null);
+    setErrors({});
 
     try {
       await onSubmit({
@@ -49,7 +49,7 @@ export function TimelineFormModal({ event = null, isSubmitting, onClose, onSubmi
         ? (submitError.response?.data as Record<string, unknown> | undefined)
         : undefined;
       const flatMessage = serverMessage ? Object.values(serverMessage).flat().join(' ') : undefined;
-      setError(flatMessage || `Unable to ${isEditing ? 'update' : 'create'} this phase. Please try again.`);
+      setErrors({ form: flatMessage || `Unable to ${isEditing ? 'update' : 'create'} this phase. Please try again.` });
     }
   };
 
@@ -77,11 +77,14 @@ export function TimelineFormModal({ event = null, isSubmitting, onClose, onSubmi
           <span>Label</span>
           <input
             autoFocus
+            aria-invalid={!!errors.label}
+            aria-describedby={errors.label ? 'timeline-label-error' : undefined}
             disabled={isSubmitting}
             placeholder="Design phase"
             value={label}
             onChange={(formEvent) => setLabel(formEvent.target.value)}
           />
+          {errors.label && <small id="timeline-label-error">{errors.label}</small>}
         </label>
 
         <label>
@@ -117,7 +120,7 @@ export function TimelineFormModal({ event = null, isSubmitting, onClose, onSubmi
           </select>
         </label>
 
-        {error && <div className="ff-model-form-error" role="alert">{error}</div>}
+        {errors.form && <div className="ff-model-form-error" role="alert">{errors.form}</div>}
 
         <div className="ff-model-dialog-actions">
           <button className="ff-button ff-button-secondary" disabled={isSubmitting} type="button" onClick={onClose}>

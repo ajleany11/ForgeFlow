@@ -14,21 +14,19 @@ export function SprintFormModal({ sprint = null, isSubmitting, onClose, onSubmit
   const [name, setName] = useState(sprint?.name || '');
   const [startDate, setStartDate] = useState(sprint?.start_date || '');
   const [endDate, setEndDate] = useState(sprint?.end_date || '');
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ name?: string; startDate?: string; endDate?: string; form?: string }>({});
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const trimmedName = name.trim();
-    if (!trimmedName || !startDate || !endDate) {
-      setError('Enter a sprint name, start date, and end date.');
-      return;
-    }
-    if (endDate < startDate) {
-      setError('End date must be on or after the start date.');
-      return;
-    }
+    const nextErrors: typeof errors = {};
+    if (!trimmedName) nextErrors.name = 'Enter a sprint name.';
+    if (!startDate) nextErrors.startDate = 'Select a start date.';
+    if (!endDate) nextErrors.endDate = 'Select an end date.';
+    else if (startDate && endDate < startDate) nextErrors.endDate = 'End date must be on or after the start date.';
+    if (Object.keys(nextErrors).length) { setErrors(nextErrors); return; }
 
-    setError(null);
+    setErrors({});
 
     try {
       await onSubmit({
@@ -42,7 +40,7 @@ export function SprintFormModal({ sprint = null, isSubmitting, onClose, onSubmit
         ? (submitError.response?.data as Record<string, unknown> | undefined)
         : undefined;
       const flatMessage = serverMessage ? Object.values(serverMessage).flat().join(' ') : undefined;
-      setError(flatMessage || `Unable to ${isEditing ? 'update' : 'create'} this sprint. Please try again.`);
+      setErrors({ form: flatMessage || `Unable to ${isEditing ? 'update' : 'create'} this sprint. Please try again.` });
     }
   };
 
@@ -66,11 +64,14 @@ export function SprintFormModal({ sprint = null, isSubmitting, onClose, onSubmit
           <span>Name</span>
           <input
             autoFocus
+            aria-invalid={!!errors.name}
+            aria-describedby={errors.name ? 'sprint-name-error' : undefined}
             disabled={isSubmitting}
             placeholder="Sprint 4"
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
+          {errors.name && <small id="sprint-name-error">{errors.name}</small>}
         </label>
 
         <div className="ff-sprintspage-form-grid">
@@ -78,23 +79,29 @@ export function SprintFormModal({ sprint = null, isSubmitting, onClose, onSubmit
             <span>Start date</span>
             <input
               type="date"
+              aria-invalid={!!errors.startDate}
+              aria-describedby={errors.startDate ? 'sprint-start-error' : undefined}
               disabled={isSubmitting}
               value={startDate}
               onChange={(event) => setStartDate(event.target.value)}
             />
+            {errors.startDate && <small id="sprint-start-error">{errors.startDate}</small>}
           </label>
           <label>
             <span>End date</span>
             <input
               type="date"
+              aria-invalid={!!errors.endDate}
+              aria-describedby={errors.endDate ? 'sprint-end-error' : undefined}
               disabled={isSubmitting}
               value={endDate}
               onChange={(event) => setEndDate(event.target.value)}
             />
+            {errors.endDate && <small id="sprint-end-error">{errors.endDate}</small>}
           </label>
         </div>
 
-        {error && <div className="ff-model-form-error" role="alert">{error}</div>}
+        {errors.form && <div className="ff-model-form-error" role="alert">{errors.form}</div>}
 
         <div className="ff-model-dialog-actions">
           <button className="ff-button ff-button-secondary" disabled={isSubmitting} type="button" onClick={onClose}>

@@ -38,18 +38,18 @@ export function NewDiscussionModal({
   const [targetObjectId, setTargetObjectId] = useState('');
   const [targetLabel, setTargetLabel] = useState('');
   const [body, setBody] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ title?: string; body?: string; form?: string }>({});
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmedTitle = title.trim();
     const trimmedBody = body.trim();
-    if (!trimmedTitle || !trimmedBody) {
-      setError('Enter a title and first message.');
-      return;
-    }
+    const nextErrors: typeof errors = {};
+    if (!trimmedTitle) nextErrors.title = 'Enter a discussion title.';
+    if (!trimmedBody) nextErrors.body = 'Enter a first message to start the discussion.';
+    if (Object.keys(nextErrors).length) { setErrors(nextErrors); return; }
 
-    setError(null);
+    setErrors({});
     try {
       await onSubmit({
         title: trimmedTitle,
@@ -59,7 +59,7 @@ export function NewDiscussionModal({
         body: trimmedBody,
       });
     } catch (submitError) {
-      setError(getSubmitError(submitError));
+      setErrors({ form: getSubmitError(submitError) });
     }
   };
 
@@ -88,11 +88,14 @@ export function NewDiscussionModal({
           <span>Title</span>
           <input
             autoFocus
+            aria-invalid={!!errors.title}
+            aria-describedby={errors.title ? 'discussion-title-error' : undefined}
             disabled={isSubmitting}
             placeholder="Review customer approval workflow"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
+          {errors.title && <small id="discussion-title-error">{errors.title}</small>}
         </label>
 
         <div className="ff-discussion-form-grid">
@@ -132,15 +135,18 @@ export function NewDiscussionModal({
         <label>
           <span>First message</span>
           <textarea
+            aria-invalid={!!errors.body}
+            aria-describedby={errors.body ? 'discussion-body-error' : undefined}
             disabled={isSubmitting}
             placeholder="Describe the question, decision, or feedback."
             rows={5}
             value={body}
             onChange={(event) => setBody(event.target.value)}
           />
+          {errors.body && <small id="discussion-body-error">{errors.body}</small>}
         </label>
 
-        {error ? <div className="ff-model-form-error" role="alert">{error}</div> : null}
+        {errors.form && <div className="ff-model-form-error" role="alert">{errors.form}</div>}
 
         <div className="ff-model-dialog-actions">
           <button

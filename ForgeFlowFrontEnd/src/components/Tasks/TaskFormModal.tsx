@@ -36,17 +36,17 @@ export function TaskFormModal({ task = null, members, sprints, isSubmitting, onC
   const [estimate, setEstimate] = useState(task?.estimate ? String(task.estimate) : '');
   const [labelsText, setLabelsText] = useState(task?.labels.join(', ') || '');
   const [dueDate, setDueDate] = useState(task?.due_date || '');
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ title?: string; form?: string }>({});
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      setError('Enter a task title.');
+      setErrors({ title: 'Enter a task title.' });
       return;
     }
 
-    setError(null);
+    setErrors({});
 
     try {
       await onSubmit({
@@ -62,9 +62,9 @@ export function TaskFormModal({ task = null, members, sprints, isSubmitting, onC
       });
     } catch (submitError) {
       const serverMessage = axios.isAxiosError(submitError)
-        ? (submitError.response?.data as { error?: string } | undefined)?.error
+        ? (submitError.response?.data as { detail?: string } | undefined)?.detail
         : undefined;
-      setError(serverMessage || `Unable to ${isEditing ? 'update' : 'create'} this task. Please try again.`);
+      setErrors({ form: serverMessage || `Unable to ${isEditing ? 'update' : 'create'} this task. Please try again.` });
     }
   };
 
@@ -93,11 +93,14 @@ export function TaskFormModal({ task = null, members, sprints, isSubmitting, onC
           <span>Title</span>
           <input
             autoFocus
+            aria-invalid={!!errors.title}
+            aria-describedby={errors.title ? 'task-title-error' : undefined}
             disabled={isSubmitting}
             placeholder="Implement login form"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
+          {errors.title && <small id="task-title-error">{errors.title}</small>}
         </label>
 
         <label>
@@ -187,7 +190,7 @@ export function TaskFormModal({ task = null, members, sprints, isSubmitting, onC
           <small>Comma-separated.</small>
         </label>
 
-        {error && <div className="ff-model-form-error" role="alert">{error}</div>}
+        {errors.form && <div className="ff-model-form-error" role="alert">{errors.form}</div>}
 
         <div className="ff-model-dialog-actions">
           <button className="ff-button ff-button-secondary" disabled={isSubmitting} type="button" onClick={onClose}>

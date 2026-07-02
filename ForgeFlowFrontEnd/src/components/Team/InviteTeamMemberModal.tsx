@@ -19,30 +19,29 @@ export function InviteTeamMemberModal({ projectId, onClose, onInvited }: InviteT
   const [identifier, setIdentifier] = useState('');
   const [role, setRole] = useState<ProjectMemberRole>('developer');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ identifier?: string; form?: string }>({});
   const [sentMessage, setSentMessage] = useState<string | null>(null);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const trimmed = identifier.trim();
     if (!trimmed) {
-      setError('Enter a username or email address.');
+      setErrors({ identifier: 'Enter a username or email address.' });
       return;
     }
 
     setIsSubmitting(true);
-    setError(null);
+    setErrors({});
 
     try {
       const { invitation } = await inviteProjectMember(projectId, { identifier: trimmed, role });
       setSentMessage(`Invitation sent to ${invitation.invited_username}. They'll need to accept it before joining.`);
       onInvited();
     } catch (submitError) {
-      console.error('Unable to send invitation:', submitError);
       const serverMessage = axios.isAxiosError(submitError)
-        ? (submitError.response?.data as { error?: string } | undefined)?.error
+        ? (submitError.response?.data as { detail?: string } | undefined)?.detail
         : undefined;
-      setError(serverMessage || 'Unable to send this invitation. Check the username/email and try again.');
+      setErrors({ identifier: serverMessage || 'Unable to send this invitation. Check the username or email and try again.' });
     } finally {
       setIsSubmitting(false);
     }
@@ -85,11 +84,14 @@ export function InviteTeamMemberModal({ projectId, onClose, onInvited }: InviteT
             <span>Username or email</span>
             <input
               autoFocus
+              aria-invalid={!!errors.identifier}
+              aria-describedby={errors.identifier ? 'invite-identifier-error' : undefined}
               disabled={isSubmitting}
               placeholder="jane@company.com"
               value={identifier}
               onChange={(event) => setIdentifier(event.target.value)}
             />
+            {errors.identifier && <small id="invite-identifier-error">{errors.identifier}</small>}
           </label>
 
           <label>
@@ -105,7 +107,7 @@ export function InviteTeamMemberModal({ projectId, onClose, onInvited }: InviteT
             </select>
           </label>
 
-          {error && <div className="ff-model-form-error" role="alert">{error}</div>}
+          {errors.form && <div className="ff-model-form-error" role="alert">{errors.form}</div>}
 
           <div className="ff-model-dialog-actions">
             <button className="ff-button ff-button-secondary" disabled={isSubmitting} type="button" onClick={onClose}>

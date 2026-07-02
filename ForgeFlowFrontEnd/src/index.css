@@ -2121,7 +2121,8 @@ a.ff-graph-item-active:hover {
   box-shadow: 0 0 0 3px rgba(101, 70, 216, 0.1);
 }
 
-.ff-model-dialog input[aria-invalid="true"] {
+.ff-model-dialog input[aria-invalid="true"],
+.ff-model-dialog textarea[aria-invalid="true"] {
   border-color: var(--ff-red);
 }
 

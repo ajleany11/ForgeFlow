@@ -26,17 +26,17 @@ export function MilestoneFormModal({ milestone = null, isSubmitting, onClose, on
   const [percent, setPercent] = useState(milestone?.percent ?? 0);
   const [tone, setTone] = useState(milestone?.tone || '#6a45d8');
   const [completed, setCompleted] = useState(milestone?.completed ?? false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ title?: string; date?: string; form?: string }>({});
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const trimmedTitle = title.trim();
-    if (!trimmedTitle || !date) {
-      setError('Enter a title and a date.');
-      return;
-    }
+    const nextErrors: typeof errors = {};
+    if (!trimmedTitle) nextErrors.title = 'Enter a milestone title.';
+    if (!date) nextErrors.date = 'Select a target date.';
+    if (Object.keys(nextErrors).length) { setErrors(nextErrors); return; }
 
-    setError(null);
+    setErrors({});
 
     try {
       await onSubmit({
@@ -51,7 +51,7 @@ export function MilestoneFormModal({ milestone = null, isSubmitting, onClose, on
         ? (submitError.response?.data as Record<string, unknown> | undefined)
         : undefined;
       const flatMessage = serverMessage ? Object.values(serverMessage).flat().join(' ') : undefined;
-      setError(flatMessage || `Unable to ${isEditing ? 'update' : 'create'} this milestone. Please try again.`);
+      setErrors({ form: flatMessage || `Unable to ${isEditing ? 'update' : 'create'} this milestone. Please try again.` });
     }
   };
 
@@ -75,21 +75,27 @@ export function MilestoneFormModal({ milestone = null, isSubmitting, onClose, on
           <span>Title</span>
           <input
             autoFocus
+            aria-invalid={!!errors.title}
+            aria-describedby={errors.title ? 'milestone-title-error' : undefined}
             disabled={isSubmitting}
             placeholder="Beta launch"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
+          {errors.title && <small id="milestone-title-error">{errors.title}</small>}
         </label>
 
         <label>
           <span>Date</span>
           <input
             type="date"
+            aria-invalid={!!errors.date}
+            aria-describedby={errors.date ? 'milestone-date-error' : undefined}
             disabled={isSubmitting}
             value={date}
             onChange={(event) => setDate(event.target.value)}
           />
+          {errors.date && <small id="milestone-date-error">{errors.date}</small>}
         </label>
 
         <label>
@@ -123,7 +129,7 @@ export function MilestoneFormModal({ milestone = null, isSubmitting, onClose, on
           <span>Mark as completed</span>
         </label>
 
-        {error && <div className="ff-model-form-error" role="alert">{error}</div>}
+        {errors.form && <div className="ff-model-form-error" role="alert">{errors.form}</div>}
 
         <div className="ff-model-dialog-actions">
           <button className="ff-button ff-button-secondary" disabled={isSubmitting} type="button" onClick={onClose}>
