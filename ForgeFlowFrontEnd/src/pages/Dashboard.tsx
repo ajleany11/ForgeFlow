@@ -42,6 +42,127 @@ const EmptyState: React.FC<{ message: string }> = ({ message }) => (
   <div className="ff-empty-state">{message}</div>
 );
 
+type QuickActionItem = {
+  id: string;
+  kicker: string;
+  title: string;
+  description: string;
+  page: string;
+  ctaLabel: string;
+};
+
+const ALL_QUICK_STEPS: QuickActionItem[] = [
+  {
+    id: 'models',
+    kicker: 'Step 1 · Data layer',
+    title: 'Design your data models',
+    description: 'Define models, fields, and relationships — everything else generates from here.',
+    page: 'Models & Routing',
+    ctaLabel: 'Open Models →',
+  },
+  {
+    id: 'architecture',
+    kicker: 'Step 2 · System design',
+    title: 'Map your architecture',
+    description: 'Drag components onto the canvas to visualise how your system fits together.',
+    page: 'Architecture',
+    ctaLabel: 'Open Canvas →',
+  },
+  {
+    id: 'ui',
+    kicker: 'Step 3 · Interface',
+    title: 'Build your UI pages',
+    description: 'Create pages and arrange components for each screen in your app.',
+    page: 'UI Builder',
+    ctaLabel: 'Open UI Builder →',
+  },
+  {
+    id: 'tasks',
+    kicker: 'Planning',
+    title: 'Create your first task',
+    description: 'Break work into tasks and track them on the Kanban board.',
+    page: 'Tasks',
+    ctaLabel: 'Open Board →',
+  },
+  {
+    id: 'milestones',
+    kicker: 'Planning',
+    title: 'Set a project milestone',
+    description: 'Mark key delivery checkpoints so the whole team knows what to aim for.',
+    page: 'Milestones',
+    ctaLabel: 'Add Milestone →',
+  },
+  {
+    id: 'timeline',
+    kicker: 'Planning',
+    title: 'Map out your timeline',
+    description: 'Add project phases and see how your work is spread across time.',
+    page: 'Timeline',
+    ctaLabel: 'Open Timeline →',
+  },
+  {
+    id: 'team',
+    kicker: 'Collaboration',
+    title: 'Invite your team',
+    description: 'Add developers and reviewers so they can collaborate on this project.',
+    page: 'Team',
+    ctaLabel: 'Invite Team →',
+  },
+];
+
+function getPendingSteps(data: DashboardData): QuickActionItem[] {
+  const { stats } = data;
+  const hasModelActivity = data.graphChanges.length > 0 || data.activities.some((a) => a.tag === 'Models');
+  const hasUiActivity = data.activities.some((a) => a.tag === 'UI Builder');
+
+  const doneIds = new Set<string>();
+  if (hasModelActivity) doneIds.add('models');
+  if (data.graphChanges.length > 0) doneIds.add('architecture');
+  if (hasUiActivity) doneIds.add('ui');
+  if (stats.totalTasks > 0) doneIds.add('tasks');
+  if (stats.totalMilestones > 0) doneIds.add('milestones');
+  if (data.timelineRows.length > 0) doneIds.add('timeline');
+  if (stats.activeTeamMembers > 1) doneIds.add('team');
+
+  return ALL_QUICK_STEPS.filter((step) => !doneIds.has(step.id));
+}
+
+const QuickActions: React.FC<{ data: DashboardData; onNavigate: (page: string) => void }> = ({ data, onNavigate }) => {
+  const pending = getPendingSteps(data);
+  if (pending.length === 0) return null;
+
+  return (
+    <section className="ff-card ff-quick-actions" aria-labelledby="quick-actions-title">
+      <div className="ff-section-header">
+        <div>
+          <span className="ff-feature-kicker">Get started</span>
+          <h2 id="quick-actions-title">Your next steps</h2>
+        </div>
+        <span className="ff-quick-actions-tally">{pending.length} remaining</span>
+      </div>
+      <div className="ff-quick-actions-grid">
+        {pending.slice(0, 4).map((step, index) => (
+          <div className="ff-quick-action-card" key={step.id}>
+            <span className="ff-quick-action-step" aria-hidden="true">{index + 1}</span>
+            <div className="ff-quick-action-body">
+              <span className="ff-feature-kicker">{step.kicker}</span>
+              <strong>{step.title}</strong>
+              <p>{step.description}</p>
+            </div>
+            <button
+              className="ff-button ff-button-primary ff-quick-action-btn"
+              type="button"
+              onClick={() => onNavigate(step.page)}
+            >
+              {step.ctaLabel}
+            </button>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+};
+
 export const Dashboard: React.FC<DashboardProps> = ({
   data,
   isLoading,
@@ -149,6 +270,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
           }
         />
       </div>
+
+      <QuickActions data={data} onNavigate={onNavigate} />
 
       <div className="ff-dashboard-grid">
         <section className="ff-card ff-activity-card">
