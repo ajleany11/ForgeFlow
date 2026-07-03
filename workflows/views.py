@@ -47,6 +47,8 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
 from projects.activity import log_project_activity
 from projects.permissions import assert_project_write_access, has_project_access
@@ -938,6 +940,7 @@ class WorkflowsOverviewView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['workflows'], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         return Response({
             'page': 'Workflows',
@@ -996,6 +999,7 @@ class WorkflowValidateView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['workflows'], request=WorkflowGraphValidationSerializer, responses=OpenApiTypes.OBJECT)
     def post(self, request):
         serializer = WorkflowGraphValidationSerializer(
             data=request.data,

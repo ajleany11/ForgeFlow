@@ -306,10 +306,10 @@ class WorkflowSerializer(serializers.ModelSerializer):
                 Q(created_by=user) | Q(members__user=user)
             ).distinct()
 
-    def get_node_count(self, obj):
+    def get_node_count(self, obj) -> int:
         return obj.nodes.count()
 
-    def get_edge_count(self, obj):
+    def get_edge_count(self, obj) -> int:
         return obj.edges.count()
 
     def validate_status(self, value):
@@ -444,10 +444,10 @@ class WorkflowBulkSerializer(serializers.ModelSerializer):
                 Q(created_by=user) | Q(members__user=user)
             ).distinct()
 
-    def get_node_count(self, obj):
+    def get_node_count(self, obj) -> int:
         return obj.nodes.count()
 
-    def get_edge_count(self, obj):
+    def get_edge_count(self, obj) -> int:
         return obj.edges.count()
 
     def validate(self, data):

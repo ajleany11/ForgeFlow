@@ -26,6 +26,8 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
 from projects.activity import log_project_activity
 from projects.permissions import assert_project_write_access, has_project_access
@@ -525,6 +527,7 @@ class UIBuilderOverviewView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['ui-builder'], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         user = request.user
         page_count = Page.objects.filter(_user_page_filter(user)).distinct().count()

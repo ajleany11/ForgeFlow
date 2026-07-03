@@ -2,6 +2,8 @@
 
 This `generator` app provides code generation and preview utilities for ForgeFlow.
 
+Platform documentation: [Generator architecture](../documentation/developer-guide/generator/overview.md) and [generated package validation](../documentation/developer-guide/generator/generated-package.md).
+
 Structure:
 - `serializers.py` - input serializers for generation previews
 - `views.py` - IR, validation, generation, file, preview, and ZIP export actions

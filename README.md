@@ -1,8 +1,51 @@
+# ForgeFlow
+
+ForgeFlow is a project-centered low-code application design platform. It combines architecture, data modeling, UI, API, workflow, planning, generation, repository, and deployment-readiness tools in a Django and React application.
+
+## Documentation
+
+- [User Guide](documentation/user-guide/intro.md)
+- [Developer Guide](documentation/developer-guide/intro.md)
+- [Local development](documentation/developer-guide/setup/local-development.md)
+- [Generated API schema](documentation/static/openapi/forgeflow.yaml)
+- [Documentation authoring guide](documentation/README.md)
+
+The documentation site is a separate Docusaurus application under `documentation/`. The root `docs/` directory is a Django app and must not be used for site content.
+
+## Quick start on Windows
+
+```powershell
+py -m venv venv
+venv\Scripts\python.exe -m pip install -r requirements.txt
+venv\Scripts\python.exe manage.py migrate
+venv\Scripts\python.exe manage.py runserver
+```
+
+In a second terminal:
+
+```powershell
+
+cd ForgeFlowFrontEnd
+npm.cmd install
+npm.cmd run dev
+```
+
+The backend runs at `http://127.0.0.1:8000` and the frontend at `http://127.0.0.1:5173`.
+
+## Documentation site
+
+```powershell
+cd documentation
+npm.cmd install
+npm.cmd run start
+```
+
+See the [Developer Guide](documentation/developer-guide/intro.md) for architecture, tests, schema generation, contribution rules, and release checks.
+
 # ForgeFlow Startup Guide
 
 This repository contains a Django backend and a Vite + React frontend.
-
-## 1. Backend (Django)
+# 1. Backend (Django)
 
 ### Prerequisites
 - Python 3.11+ (or compatible Python 3.x)

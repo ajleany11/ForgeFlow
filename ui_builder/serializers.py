@@ -204,7 +204,7 @@ class PageComponentSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
 
-    def get_children_count(self, obj):
+    def get_children_count(self, obj) -> int:
         """Return the number of direct child components."""
         return obj.children.count()
 
@@ -239,7 +239,7 @@ class PageComponentSummarySerializer(PageComponentSerializer):
         fields = ['id', 'component_id', 'component_type', 'component_type_display',
                   'label', 'order', 'parent', 'children_count', 'binding_count']
 
-    def get_binding_count(self, obj):
+    def get_binding_count(self, obj) -> int:
         return obj.bindings.count()
 
 
@@ -300,7 +300,7 @@ class PageSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
 
-    def get_component_count(self, obj):
+    def get_component_count(self, obj) -> int:
         return obj.components.count()
 
     def validate_status(self, value):

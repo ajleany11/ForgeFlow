@@ -35,6 +35,8 @@ venv.bak/
 node_modules/
 /dist/
 /build/
+/documentation/.docusaurus/
+/documentation/build/
 .next/
 out/
 .pnp

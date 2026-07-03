@@ -1,0 +1,17 @@
+.header {
+  max-width: 82rem;
+  margin: 0 auto;
+  padding: 3.5rem 2rem 2rem;
+}
+
+.header h1 { margin-bottom: .55rem; }
+.header p { color: var(--ff-muted); margin: 0; max-width: 48rem; }
+
+.reference {
+  min-height: 70vh;
+  background: #fff;
+  border-top: 1px solid var(--ff-border);
+  color: #172033;
+}
+
+.loading { padding: 3rem; text-align: center; }
