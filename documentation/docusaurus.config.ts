@@ -11,8 +11,10 @@ const config: Config = {
   organizationName: 'ForgeFlow',
   projectName: 'ForgeFlow',
   onBrokenLinks: 'throw',
-  onBrokenMarkdownLinks: 'throw',
-  markdown: {mermaid: true},
+  markdown: {
+    mermaid: true,
+    hooks: {onBrokenMarkdownLinks: 'throw'},
+  },
   i18n: {defaultLocale: 'en', locales: ['en']},
   presets: [
     [
@@ -20,7 +22,6 @@ const config: Config = {
       {
         docs: false,
         blog: false,
-        pages: true,
         theme: {customCss: './src/css/custom.css'},
       } satisfies Options,
     ],
@@ -50,7 +51,7 @@ const config: Config = {
     ],
     [
       '@cmfcmf/docusaurus-search-local',
-      {indexDocs: true, indexPages: true, indexBlog: false, hashed: true, language: ['en']},
+      {indexDocs: true, indexPages: true, indexBlog: false, language: ['en']},
     ],
   ],
   themes: ['@docusaurus/theme-mermaid'],

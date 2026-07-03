@@ -2,7 +2,7 @@ import BrowserOnly from '@docusaurus/BrowserOnly';
 import Layout from '@theme/Layout';
 import Heading from '@theme/Heading';
 import type {ReactNode} from 'react';
-import styles from './api-reference.module.css';
+import styles from '../api-reference.module.css';
 
 const ApiReference = (): ReactNode => (
   <Layout title="API Reference" description="Generated OpenAPI reference for the ForgeFlow backend.">
