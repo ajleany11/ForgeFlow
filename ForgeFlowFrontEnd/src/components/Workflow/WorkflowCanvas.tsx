@@ -6,6 +6,7 @@ import {
   type NodeMouseHandler,
   type OnConnect,
   type OnEdgesChange,
+  type OnNodeDrag,
   type OnNodesChange,
   type ReactFlowInstance,
 } from '@xyflow/react';
@@ -20,6 +21,7 @@ type WorkflowCanvasProps = {
   nodes: CanvasNode[];
   edges: CanvasEdge[];
   onNodesChange: OnNodesChange<CanvasNode>;
+  onNodeDragStop?: OnNodeDrag<CanvasNode>;
   onEdgesChange: OnEdgesChange<CanvasEdge>;
   onConnect: OnConnect;
   onNodeClick?: NodeMouseHandler<CanvasNode>;
@@ -34,6 +36,7 @@ export function WorkflowCanvas({
   nodes,
   edges,
   onNodesChange,
+  onNodeDragStop,
   onEdgesChange,
   onConnect,
   onNodeClick,
@@ -79,6 +82,7 @@ export function WorkflowCanvas({
       edges={edges}
       nodeTypes={nodeTypes}
       onNodesChange={onNodesChange}
+      onNodeDragStop={onNodeDragStop}
       onEdgesChange={onEdgesChange}
       onConnect={onConnect}
       onNodeClick={onNodeClick}

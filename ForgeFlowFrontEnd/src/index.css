@@ -3487,35 +3487,6 @@ a.ff-graph-item-active:hover {
   background-size: 28px 28px;
 }
 
-.ff-architecture-node {
-  position: absolute;
-  width: 190px;
-  min-height: 108px;
-  display: grid;
-  grid-template-columns: 42px 1fr;
-  align-items: start;
-  gap: 12px;
-  padding: 15px;
-  border: 1px solid #cfd9ea;
-  border-radius: 8px;
-  color: var(--ff-text);
-  background: #ffffff;
-  box-shadow: 0 12px 28px rgba(26, 39, 74, 0.1);
-  text-align: left;
-  user-select: none;
-  touch-action: none;
-}
-
-.ff-architecture-node.selected {
-  border-color: var(--ff-primary);
-  box-shadow: 0 0 0 3px rgba(101, 70, 216, 0.16), 0 16px 32px rgba(26, 39, 74, 0.14);
-}
-
-.ff-architecture-node.connect-source {
-  border-color: #2cad5f;
-  box-shadow: 0 0 0 3px rgba(44, 173, 95, 0.18), 0 16px 32px rgba(26, 39, 74, 0.14);
-}
-
 .ff-architecture-node-icon {
   display: grid;
   place-items: center;
@@ -3526,30 +3497,6 @@ a.ff-graph-item-active:hover {
   background: var(--ff-primary);
   font-size: 10px;
   font-weight: 900;
-}
-
-.ff-architecture-node.frontend .ff-architecture-node-icon {
-  background: #3678dc;
-}
-
-.ff-architecture-node.api .ff-architecture-node-icon {
-  background: #6546d8;
-}
-
-.ff-architecture-node.service .ff-architecture-node-icon {
-  background: #2cad5f;
-}
-
-.ff-architecture-node.database .ff-architecture-node-icon {
-  background: #1d5f8f;
-}
-
-.ff-architecture-node.external .ff-architecture-node-icon {
-  background: #d48a1f;
-}
-
-.ff-architecture-node.worker .ff-architecture-node-icon {
-  background: #8f53b5;
 }
 
 .ff-architecture-node-copy {
@@ -4390,29 +4337,45 @@ a.ff-graph-item-active:hover {
 }
 
 .ff-api-endpoint-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 11px 12px 11px 14px;
   border: 1px solid var(--ff-border-soft);
+  border-left: 3px solid var(--ff-endpoint-accent, var(--ff-border));
   border-radius: 6px;
   background: var(--ff-surface);
   text-align: left;
   width: 100%;
   cursor: pointer;
-  transition: all 0.15s ease;
+  box-shadow: 0 2px 8px rgba(26, 39, 74, 0.04);
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .ff-api-endpoint-item:hover {
-  border-color: var(--ff-primary);
+  border-color: color-mix(in srgb, var(--ff-endpoint-accent, var(--ff-primary)) 62%, var(--ff-border));
   background: #f8f6ff;
+  box-shadow: 0 8px 20px rgba(26, 39, 74, 0.09);
 }
 
 .ff-api-endpoint-item.selected {
   border-color: var(--ff-primary);
+  border-left-color: var(--ff-endpoint-accent, var(--ff-primary));
   background: #f3f0ff;
   box-shadow: 0 0 0 2px rgba(101, 70, 216, 0.12);
 }
+
+.ff-api-endpoint-item:focus-visible {
+  outline: 3px solid rgba(101, 70, 216, 0.2);
+  outline-offset: 2px;
+}
+
+.ff-api-endpoint-item.method-get { --ff-endpoint-accent: #3678dc; }
+.ff-api-endpoint-item.method-post { --ff-endpoint-accent: #45b965; }
+.ff-api-endpoint-item.method-put { --ff-endpoint-accent: #d48a1f; }
+.ff-api-endpoint-item.method-patch { --ff-endpoint-accent: #8c5cf6; }
+.ff-api-endpoint-item.method-delete { --ff-endpoint-accent: #ef476f; }
 
 .ff-api-endpoint-item span {
   display: flex;
@@ -4950,7 +4913,7 @@ a.ff-graph-item-active:hover {
 }
 
 .ff-graph-canvas .react-flow__edge-path {
-  transition: stroke 0.15s ease, stroke-width 0.15s ease;
+  vector-effect: non-scaling-stroke;
 }
 
 .ff-graph-canvas .react-flow__edge:hover .react-flow__edge-path,
@@ -5085,13 +5048,20 @@ a.ff-graph-item-active:hover {
   box-shadow: 0 12px 30px rgba(26, 39, 74, 0.11);
   text-align: left;
   user-select: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .ff-architecture-node:hover {
   border-color: var(--ff-node-accent);
   box-shadow: 0 16px 36px rgba(26, 39, 74, 0.16);
-  transform: translateY(-1px);
+}
+
+.ff-architecture-canvas .react-flow__node.dragging .ff-architecture-node,
+.ff-workflow-canvas .react-flow__node.dragging .ff-workflow-node {
+  cursor: grabbing;
+  transition: none;
+  box-shadow: 0 18px 42px rgba(26, 39, 74, 0.2);
 }
 
 .ff-architecture-node.selected {
@@ -5143,7 +5113,7 @@ a.ff-graph-item-active:hover {
 .ff-architecture-node .react-flow__handle:hover,
 .ff-workflow-node .react-flow__handle:hover {
   background: var(--ff-primary);
-  transform: translate(-50%, -50%) scale(1.18);
+  box-shadow: 0 0 0 4px rgba(101, 70, 216, 0.14);
 }
 
 /* Database schema nodes inside React Flow */
@@ -5260,6 +5230,12 @@ a.ff-graph-item-active:hover {
 .ff-workflow-node:hover {
   border-color: #b7c4dc;
   box-shadow: 0 16px 34px rgba(26, 39, 74, 0.15);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ff-graph-canvas .react-flow__edge.animated path {
+    animation: none;
+  }
 }
 
 .ff-workflow-node-icon,

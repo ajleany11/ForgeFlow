@@ -27,12 +27,14 @@ vi.mock('@xyflow/react', () => ({
   ),
   Background: () => <div data-testid="react-flow-background" />,
   BackgroundVariant: { Dots: 'dots' },
+  ConnectionLineType: { SmoothStep: 'smoothstep' },
   Controls: () => <div data-testid="react-flow-controls" />,
   Handle: () => <span data-testid="react-flow-handle" />,
   MarkerType: { ArrowClosed: 'arrowclosed' },
   MiniMap: () => <div data-testid="react-flow-minimap" />,
   Position: { Left: 'left', Right: 'right' },
   ReactFlowProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  useUpdateNodeInternals: () => vi.fn(),
   ReactFlow: ({
     children,
     edges,
@@ -70,6 +72,7 @@ vi.mock('@xyflow/react', () => ({
           return (
             <button
               aria-label={`Select ${node.data.title}`}
+              data-position={`${node.position.x},${node.position.y}`}
               key={node.id}
               type="button"
               onClick={(event) => onNodeClick?.(event, node)}
@@ -85,6 +88,11 @@ vi.mock('@xyflow/react', () => ({
           onNodesChange?.([{ id: nodes[0].id, type: 'position', position: moved.position }]);
           onNodeDragStop?.(event, moved);
         }}>Mock Drag</button>
+        <button type="button" onClick={(event) => {
+          const moved = { ...nodes[0], position: { x: 620, y: 280 } };
+          onNodesChange?.([{ id: nodes[0].id, type: 'position', position: moved.position }]);
+          onNodeDragStop?.(event, moved);
+        }}>Mock Drag Again</button>
         <button type="button" onClick={() => onMoveEnd?.(null, { x: 30, y: 40, zoom: 1.2 })}>Mock Move</button>
         {children}
       </div>
@@ -159,6 +167,22 @@ describe('ArchitectureDesignerPage', () => {
     await waitFor(() => expect(updateArchitectureCanvas).toHaveBeenCalledWith(12, expect.objectContaining({
       viewport: { x: 12, y: 18, zoom: 0.9 },
     })));
+  });
+
+  it('does not snap a live drag backward when an older save resolves late', async () => {
+    let resolveFirstSave: ((value: CanvasState) => void) | undefined;
+    vi.mocked(updateArchitectureCanvas)
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveFirstSave = resolve; }))
+      .mockResolvedValue(canvas);
+
+    render(<ArchitectureDesignerPage project={currentProject} />);
+    const apiNode = await screen.findByRole('button', { name: 'Select API Gateway' });
+    fireEvent.click(screen.getByRole('button', { name: 'Mock Drag' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mock Drag Again' }));
+
+    await waitFor(() => expect(apiNode).toHaveAttribute('data-position', '620,280'));
+    resolveFirstSave?.(canvas);
+    await waitFor(() => expect(apiNode).toHaveAttribute('data-position', '620,280'));
   });
 
   it('blocks graph mutations for reviewers', async () => {

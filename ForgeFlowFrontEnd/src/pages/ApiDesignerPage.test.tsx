@@ -97,9 +97,14 @@ describe('ApiDesignerPage', () => {
   it('updates the detail panel when another endpoint is selected', async () => {
     render(<ApiDesignerPage project={currentProject} />);
 
+    const customerListButton = (await screen.findAllByText('Customer List'))
+      .map((element) => element.closest('button'))
+      .find(Boolean);
+    expect(customerListButton).toHaveClass('method-get', 'selected');
     const createCustomer = await screen.findByText('Create Customer');
     fireEvent.click(createCustomer);
 
+    expect(createCustomer.closest('button')).toHaveClass('method-post', 'selected');
     expect(screen.getByDisplayValue('Create Customer')).toBeInTheDocument();
     expect(screen.getByDisplayValue('Create a customer.')).toBeInTheDocument();
   });

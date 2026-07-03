@@ -1,6 +1,6 @@
-import { memo } from 'react';
+import { memo, useEffect } from 'react';
 import { Database, KeyRound } from 'lucide-react';
-import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
+import { Handle, Position, useUpdateNodeInternals, type Node, type NodeProps } from '@xyflow/react';
 import type { DatabaseErdNodeData } from '../../api/databaseErdApi';
 
 export type DatabaseTableFlowNode = Node<
@@ -12,10 +12,17 @@ const sortedFields = (data: DatabaseErdNodeData) => [...data.fields]
   .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
 
 export const DatabaseTableNode = memo(function DatabaseTableNode({
+  id,
   data,
   selected,
 }: NodeProps<DatabaseTableFlowNode>) {
   const fields = sortedFields(data);
+  const updateNodeInternals = useUpdateNodeInternals();
+  const handleSignature = fields.map((field) => field.name).join('|');
+
+  useEffect(() => {
+    updateNodeInternals(id);
+  }, [handleSignature, id, updateNodeInternals]);
 
   return (
     <article

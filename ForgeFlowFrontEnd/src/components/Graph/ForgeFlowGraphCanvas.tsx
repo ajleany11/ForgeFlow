@@ -1,7 +1,8 @@
-import type { HTMLAttributes } from 'react';
+import { useMemo, type HTMLAttributes } from 'react';
 import {
   Background,
   BackgroundVariant,
+  ConnectionLineType,
   Controls,
   MiniMap,
   ReactFlow,
@@ -34,6 +35,8 @@ function ForgeFlowGraphCanvasSurface<
   children,
   containerClassName = '',
   containerProps,
+  connectionLineStyle,
+  connectionLineType = ConnectionLineType.SmoothStep,
   defaultEdgeOptions,
   fitView = false,
   fitViewOptions,
@@ -43,6 +46,15 @@ function ForgeFlowGraphCanvasSurface<
   readOnly = false,
   ...reactFlowProps
 }: ForgeFlowGraphCanvasProps<NodeType, EdgeType>) {
+  const mergedEdgeOptions = useMemo(() => ({
+    ...GRAPH_DEFAULT_EDGE_OPTIONS,
+    ...defaultEdgeOptions,
+    style: {
+      ...GRAPH_DEFAULT_EDGE_OPTIONS.style,
+      ...defaultEdgeOptions?.style,
+    },
+  }), [defaultEdgeOptions]);
+
   return (
     <div
       {...containerProps}
@@ -50,9 +62,12 @@ function ForgeFlowGraphCanvasSurface<
     >
       <ReactFlow<NodeType, EdgeType>
         {...reactFlowProps}
-        defaultEdgeOptions={{ ...GRAPH_DEFAULT_EDGE_OPTIONS, ...defaultEdgeOptions }}
+        connectionLineStyle={{ stroke: '#71809f', strokeWidth: 2, ...connectionLineStyle }}
+        connectionLineType={connectionLineType}
+        defaultEdgeOptions={mergedEdgeOptions}
         deleteKeyCode={readOnly ? null : reactFlowProps.deleteKeyCode}
         edgesFocusable
+        elevateEdgesOnSelect
         elementsSelectable
         fitView={fitView}
         fitViewOptions={{ padding: 0.18, duration: 260, ...fitViewOptions }}
