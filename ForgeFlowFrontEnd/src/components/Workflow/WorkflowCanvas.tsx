@@ -1,32 +1,20 @@
-// components/Workflow/WorkflowCanvas.tsx
 import { useCallback, useEffect, useRef } from 'react';
 import type { DragEvent } from 'react';
 import {
-  ReactFlow,
-  ReactFlowProvider,
-  Background,
-  BackgroundVariant,
-  Controls,
-  MiniMap,
-  MarkerType,
-  useReactFlow,
-  type OnNodesChange,
-  type OnEdgesChange,
-  type OnConnect,
-  type NodeMouseHandler,
+  ConnectionLineType,
   type EdgeMouseHandler,
+  type NodeMouseHandler,
+  type OnConnect,
+  type OnEdgesChange,
+  type OnNodesChange,
+  type ReactFlowInstance,
 } from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
 import { NODE_TYPE_COLORS, type WorkflowNodeType } from '../../api/workflowApi';
+import { ForgeFlowGraphCanvas } from '../Graph/ForgeFlowGraphCanvas';
 import { WorkflowCanvasNode } from './WorkflowCanvasNode';
 import type { CanvasNode, CanvasEdge } from './workflowTypes';
 
 const nodeTypes = { workflowNode: WorkflowCanvasNode };
-
-const defaultEdgeOptions = {
-  style: { stroke: '#8a94aa', strokeWidth: 2 },
-  markerEnd: { type: MarkerType.ArrowClosed, color: '#8a94aa', width: 16, height: 16 },
-};
 
 type WorkflowCanvasProps = {
   nodes: CanvasNode[];
@@ -38,12 +26,11 @@ type WorkflowCanvasProps = {
   onEdgeClick?: EdgeMouseHandler<CanvasEdge>;
   onPaneClick?: () => void;
   onDropNode: (nodeType: WorkflowNodeType, position: { x: number; y: number }) => void;
-  /** False for reviewers: blocks dragging, connecting, and deleting; viewing/selecting still works. */
   editable?: boolean;
   children?: React.ReactNode;
 };
 
-function WorkflowCanvasInner({
+export function WorkflowCanvas({
   nodes,
   edges,
   onNodesChange,
@@ -56,74 +43,56 @@ function WorkflowCanvasInner({
   editable = true,
   children,
 }: WorkflowCanvasProps) {
-  const { screenToFlowPosition, fitView } = useReactFlow();
+  const flowRef = useRef<ReactFlowInstance<CanvasNode, CanvasEdge> | null>(null);
   const hadNodesRef = useRef(false);
 
   useEffect(() => {
-    if (nodes.length > 0 && !hadNodesRef.current) {
+    if (nodes.length > 0 && !hadNodesRef.current && flowRef.current) {
       hadNodesRef.current = true;
-      window.requestAnimationFrame(() => fitView({ padding: 0.2, duration: 200 }));
+      window.requestAnimationFrame(() => void flowRef.current?.fitView({ padding: 0.2, duration: 220 }));
     }
-    if (nodes.length === 0) {
-      hadNodesRef.current = false;
-    }
-  }, [nodes.length, fitView]);
+    if (nodes.length === 0) hadNodesRef.current = false;
+  }, [nodes.length]);
 
-  const handleDragOver = useCallback((event: DragEvent) => {
+  const handleDragOver = useCallback((event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     event.dataTransfer.dropEffect = 'copy';
   }, []);
 
-  const handleDrop = useCallback((event: DragEvent) => {
+  const handleDrop = useCallback((event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
-    if (!editable) return;
+    if (!editable || !flowRef.current) return;
     try {
       const { nodeType } = JSON.parse(event.dataTransfer.getData('application/json'));
-      const position = screenToFlowPosition({ x: event.clientX, y: event.clientY });
+      const position = flowRef.current.screenToFlowPosition({ x: event.clientX, y: event.clientY });
       onDropNode(nodeType as WorkflowNodeType, position);
     } catch {
-      // Ignore invalid drops
+      // Invalid palette data is ignored.
     }
-  }, [screenToFlowPosition, onDropNode, editable]);
+  }, [editable, onDropNode]);
 
   return (
-    <div className="ff-workflow-canvas" onDragOver={handleDragOver} onDrop={handleDrop}>
-      <ReactFlow<CanvasNode, CanvasEdge>
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        defaultEdgeOptions={defaultEdgeOptions}
-        onNodesChange={onNodesChange}
-        onEdgesChange={onEdgesChange}
-        onConnect={onConnect}
-        onNodeClick={onNodeClick}
-        onEdgeClick={onEdgeClick}
-        onPaneClick={onPaneClick}
-        nodesDraggable={editable}
-        nodesConnectable={editable}
-        deleteKeyCode={editable ? undefined : null}
-        minZoom={0.3}
-        maxZoom={1.8}
-      >
-        <Background variant={BackgroundVariant.Dots} gap={24} size={1} color="rgba(101, 70, 216, 0.18)" />
-        <Controls position="bottom-right" showInteractive={false} />
-        <MiniMap
-          position="bottom-left"
-          pannable
-          zoomable
-          nodeColor={(node) => NODE_TYPE_COLORS[(node as CanvasNode).data.nodeType] || '#8a94aa'}
-        />
-        {children}
-      </ReactFlow>
-    </div>
-  );
-}
-
-export function WorkflowCanvas(props: WorkflowCanvasProps) {
-  return (
-    <ReactFlowProvider>
-      <WorkflowCanvasInner {...props} />
-    </ReactFlowProvider>
+    <ForgeFlowGraphCanvas<CanvasNode, CanvasEdge>
+      containerClassName="ff-workflow-canvas"
+      containerProps={{ onDragOver: handleDragOver, onDrop: handleDrop }}
+      nodes={nodes}
+      edges={edges}
+      nodeTypes={nodeTypes}
+      onNodesChange={onNodesChange}
+      onEdgesChange={onEdgesChange}
+      onConnect={onConnect}
+      onNodeClick={onNodeClick}
+      onEdgeClick={onEdgeClick}
+      onPaneClick={onPaneClick}
+      onInit={(instance) => { flowRef.current = instance; }}
+      connectionLineType={ConnectionLineType.SmoothStep}
+      nodesDraggable={editable}
+      nodesConnectable={editable}
+      readOnly={!editable}
+      miniMapNodeColor={(node) => NODE_TYPE_COLORS[node.data.nodeType] || '#8a94aa'}
+    >
+      {children}
+    </ForgeFlowGraphCanvas>
   );
 }
 

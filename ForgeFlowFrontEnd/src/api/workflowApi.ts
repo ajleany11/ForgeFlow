@@ -377,15 +377,6 @@ export const NODE_TYPE_COLORS: Record<WorkflowNodeType, string> = {
   end: '#ef476f',
 };
 
-export const NODE_TYPE_ICONS: Record<WorkflowNodeType, string> = {
-  start: '▶',
-  task: '⚡',
-  approval: '✓',
-  condition: '◇',
-  notification: '🔔',
-  end: '■',
-};
-
 export function generateNodeId(): string {
   return `node-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
