@@ -24,7 +24,7 @@ const roleOptions: { value: ProjectMemberRole; label: string }[] = [
 
 function extractError(err: unknown, fallback: string): string {
   const serverMessage = axios.isAxiosError(err)
-    ? (err.response?.data as { error?: string } | undefined)?.error
+    ? (err.response?.data as { detail?: string } | undefined)?.detail
     : undefined;
   return serverMessage || fallback;
 }
@@ -42,7 +42,6 @@ export function ManageRolesModal({ projectId, members, currentUserId, onClose, o
       await updateProjectMemberRole(projectId, member.id, role);
       onChanged();
     } catch (changeError) {
-      console.error('Unable to update member role:', changeError);
       setError(extractError(changeError, 'Unable to update this member\'s role.'));
     } finally {
       setBusyMemberId(null);
@@ -57,7 +56,6 @@ export function ManageRolesModal({ projectId, members, currentUserId, onClose, o
       await removeProjectMember(projectId, member.id);
       onChanged();
     } catch (removeError) {
-      console.error('Unable to remove member:', removeError);
       setError(extractError(removeError, 'Unable to remove this member.'));
     } finally {
       setBusyMemberId(null);
