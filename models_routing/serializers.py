@@ -301,7 +301,7 @@ class RouteDefinitionSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'project', 'created_at', 'updated_at']
 
-    def get_method_count(self, obj):
+    def get_method_count(self, obj) -> int:
         """Return the number of HTTP methods currently set on this route."""
         return len(obj.methods) if obj.methods else 0
 

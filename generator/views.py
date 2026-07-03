@@ -7,6 +7,8 @@ from django.http import HttpResponse
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
 from projects.models import Project
 from projects.activity import log_project_activity
@@ -40,7 +42,9 @@ def _get_project_for_user(project_id, user):
 
 class GeneratorViewSet(viewsets.ViewSet):
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = GenerateRequestSerializer
 
+    @extend_schema(tags=['generator'], parameters=[IRRequestSerializer], responses=OpenApiTypes.OBJECT)
     @action(detail=False, methods=['get'], url_path='ir')
     def ir(self, request):
         """
@@ -58,6 +62,7 @@ class GeneratorViewSet(viewsets.ViewSet):
         ir = build_ir_for_project(project.id)
         return Response(ir, status=status.HTTP_200_OK)
 
+    @extend_schema(tags=['generator'], request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
     @action(detail=False, methods=['post'], url_path='ir/validate')
     def ir_validate(self, request):
         """
@@ -79,6 +84,7 @@ class GeneratorViewSet(viewsets.ViewSet):
             'errors': errors,
         }, status=status.HTTP_200_OK)
 
+    @extend_schema(tags=['generator'], request=CodeGenerationSerializer, responses=OpenApiTypes.OBJECT)
     @action(detail=False, methods=['post'], url_path='preview')
     def preview(self, request):
         """
@@ -96,6 +102,7 @@ class GeneratorViewSet(viewsets.ViewSet):
 
         return Response({'name': name, 'language': language, 'content': content})
 
+    @extend_schema(tags=['generator'], request=GenerateRequestSerializer, responses={201: GeneratedFileSummarySerializer(many=True)})
     @action(detail=False, methods=['post'], url_path='generate')
     def generate(self, request):
         """
@@ -164,6 +171,7 @@ class GeneratorViewSet(viewsets.ViewSet):
             status=status.HTTP_201_CREATED,
         )
 
+    @extend_schema(tags=['generator'], parameters=[IRRequestSerializer], responses=GeneratedFileSummarySerializer(many=True))
     @action(detail=False, methods=['get'], url_path='files')
     def files(self, request):
         """
@@ -181,6 +189,7 @@ class GeneratorViewSet(viewsets.ViewSet):
         queryset = GeneratedFile.objects.filter(project=project).order_by('root', 'path')
         return Response(GeneratedFileSummarySerializer(queryset, many=True).data)
 
+    @extend_schema(tags=['generator'], responses=GeneratedFileSerializer)
     @action(detail=False, methods=['get'], url_path=r'files/(?P<file_id>\d+)')
     def file_detail(self, request, file_id=None):
         """GET /api/generator/files/<file_id>/ — full content of one generated file."""
@@ -195,6 +204,7 @@ class GeneratorViewSet(viewsets.ViewSet):
 
         return Response(GeneratedFileSerializer(generated_file).data)
 
+    @extend_schema(tags=['generator'], parameters=[IRRequestSerializer], responses={(200, 'application/zip'): OpenApiTypes.BINARY})
     @action(detail=False, methods=['get'], url_path='export')
     def export(self, request):
         """

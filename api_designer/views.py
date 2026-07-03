@@ -23,6 +23,8 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
 from projects.activity import log_project_activity
 from projects.permissions import assert_project_write_access, has_project_access
@@ -346,7 +348,9 @@ class APIDesignerViewSet(viewsets.ViewSet):
     """
 
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = DRFPreviewSerializer
 
+    @extend_schema(tags=['api-designer'], request=DRFPreviewSerializer, responses=OpenApiTypes.OBJECT)
     @action(detail=False, methods=['post'], url_path='preview')
     def preview(self, request):
         """
@@ -455,6 +459,7 @@ class APIDesignerOverviewView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['api-designer'], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         user = request.user
         endpoint_count = ApiEndpoint.objects.filter(

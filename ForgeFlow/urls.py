@@ -16,10 +16,14 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView
 
 urlpatterns = [
     # django admin
     path('admin/', admin.site.urls),
+
+    # Machine-readable API schema used by the repository documentation.
+    path('api/schema/', SpectacularAPIView.as_view(), name='api-schema'),
 
     # User management
     path('api/auth/', include('accounts.urls')),

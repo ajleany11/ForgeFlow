@@ -39,6 +39,8 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
 from comments.models import DiscussionThread
 from models_routing.models import ModelDefinition, RouteDefinition
@@ -1207,6 +1209,7 @@ class MyInvitationsView(APIView):
     """
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['projects'], responses=ProjectInvitationSerializer(many=True))
     def get(self, request):
         invitations = ProjectInvitation.objects.filter(
             invited_user=request.user, status='pending'
@@ -1226,6 +1229,7 @@ class InvitationRespondView(APIView):
     """
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['projects'], request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
     def post(self, request, invitation_id):
         response_action = request.data.get('action')
         if response_action not in ('accept', 'decline'):
@@ -1329,6 +1333,7 @@ class DashboardMetricsView(APIView):
         own = user_projects.filter(created_by=user).order_by('-created_at').first()
         return own or user_projects.first()
 
+    @extend_schema(tags=['projects'], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         project = self.get_dashboard_project(request)
         if project is None:

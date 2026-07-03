@@ -41,6 +41,8 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
 from projects.activity import log_project_activity
 from projects.permissions import assert_project_write_access, has_project_access
@@ -736,6 +738,7 @@ class ModelsRoutingOverviewView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['models-routing'], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         return Response({
             'page': 'Models & Routing',
@@ -764,6 +767,7 @@ class FieldTypesView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['models-routing'], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         field_types = [
             {
@@ -825,6 +829,7 @@ class ValidationView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['models-routing'], request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
     def post(self, request):
         errors = []
         user = request.user
