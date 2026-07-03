@@ -40,3 +40,7 @@ export async function updateProjectSettings(
   const response = await api.patch<ProjectSettings>(settingsPath(projectId), payload);
   return response.data;
 }
+
+export async function deleteProject(projectId: number): Promise<void> {
+  await api.delete(`/projects/${projectId}/`);
+}

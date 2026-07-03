@@ -9,6 +9,7 @@ import {
   type TeamMember,
 } from '../api/dashboardApi';
 import {
+  deleteProject,
   getProjectSettings,
   updateProjectSettings,
   type ProjectEnvironmentKey,
@@ -29,6 +30,7 @@ type ProjectSettingsPageProps = {
   currentUserRole?: ProjectMemberRole;
   isReviewer?: boolean;
   onProjectSaved: () => void | Promise<void>;
+  onProjectDeleted: () => void | Promise<void>;
 };
 
 type SettingsField = Exclude<keyof UpdateProjectSettingsPayload, 'environments'>;
@@ -160,6 +162,7 @@ export function ProjectSettingsPage({
   currentUserRole,
   isReviewer = false,
   onProjectSaved,
+  onProjectDeleted,
 }: ProjectSettingsPageProps) {
   const projectId = project?.id;
   const [activeTab, setActiveTab] = useState<ProjectSettingsTab>(() => getProjectSettingsTab());
@@ -176,6 +179,10 @@ export function ProjectSettingsPage({
   const [membersError, setMembersError] = useState<string | null>(null);
   const [busyMemberId, setBusyMemberId] = useState<number | null>(null);
   const [isInviteOpen, setIsInviteOpen] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteNameInput, setDeleteNameInput] = useState('');
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const isOwner = currentUserRole === 'owner';
   const isDirty = useMemo(() => (
@@ -347,6 +354,19 @@ export function ProjectSettingsPage({
       setMembersError(parseApiError(removeError, 'Unable to remove this member.'));
     } finally {
       setBusyMemberId(null);
+    }
+  };
+
+  const handleDeleteProject = async () => {
+    if (!projectId || deleteNameInput !== project?.name) return;
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteProject(projectId);
+      await onProjectDeleted();
+    } catch (deleteErr) {
+      setDeleteError(parseApiError(deleteErr, 'Unable to delete this project. Please try again.'));
+      setIsDeleting(false);
     }
   };
 
@@ -600,6 +620,56 @@ export function ProjectSettingsPage({
             <button className="ff-button ff-button-primary" disabled={isReviewer || !isDirty || isSaving} type="submit">{isSaving ? 'Saving...' : 'Save Settings'}</button>
           </div>
         </form>
+      )}
+
+      {isOwner && activeTab === 'general' && (
+        <section className="ff-card ff-danger-zone" aria-labelledby="danger-zone-title">
+          <div className="ff-project-settings-section-header">
+            <div><span>Danger zone</span><h2 id="danger-zone-title">Delete Project</h2></div>
+            <p>Permanently deletes this project and all its data — models, tasks, milestones, timeline, team members, and generated files. This cannot be undone.</p>
+          </div>
+          {deleteError && <div className="ff-model-form-error" role="alert">{deleteError}</div>}
+          {showDeleteConfirm ? (
+            <div className="ff-danger-zone-confirm">
+              <label>
+                <span>Type <strong>{project?.name}</strong> to confirm deletion</span>
+                <input
+                  autoFocus
+                  disabled={isDeleting}
+                  placeholder={project?.name}
+                  value={deleteNameInput}
+                  onChange={(e) => setDeleteNameInput(e.target.value)}
+                />
+              </label>
+              <div className="ff-danger-zone-actions">
+                <button
+                  className="ff-button ff-button-secondary"
+                  disabled={isDeleting}
+                  type="button"
+                  onClick={() => { setShowDeleteConfirm(false); setDeleteNameInput(''); setDeleteError(null); }}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="ff-button ff-button-danger"
+                  disabled={isDeleting || deleteNameInput !== project?.name}
+                  type="button"
+                  onClick={() => void handleDeleteProject()}
+                >
+                  {isDeleting ? 'Deleting...' : 'Delete permanently'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              className="ff-button ff-button-danger"
+              type="button"
+              onClick={() => setShowDeleteConfirm(true)}
+            >
+              Delete this project
+            </button>
+          )}
+        </section>
       )}
     </section>
   );

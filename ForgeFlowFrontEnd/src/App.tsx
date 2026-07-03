@@ -465,6 +465,22 @@ const App: React.FC = () => {
     }
   }, [currentProject?.slug, projects]);
 
+  const handleProjectDeleted = useCallback(async () => {
+    const deletedSlug = currentProject?.slug;
+    const remaining = projects.filter((p) => p.slug !== deletedSlug);
+    if (remaining.length > 0) {
+      localStorage.setItem(selectedProjectStorageKey, remaining[0].slug);
+      await loadDashboardData();
+    } else {
+      localStorage.removeItem(selectedProjectStorageKey);
+      setCurrentProject(null);
+      setProjects([]);
+      setDashboardData(fallbackDashboardData);
+      setActivePage('Dashboard');
+      openCreateProjectModal();
+    }
+  }, [currentProject?.slug, projects, loadDashboardData, openCreateProjectModal]);
+
   if (!token) {
     return <Login onLogin={handleLogin} />;
   }
@@ -566,6 +582,7 @@ const App: React.FC = () => {
           currentUserRole={currentProjectRole}
           isReviewer={isReviewer}
           onProjectSaved={loadDashboardData}
+          onProjectDeleted={handleProjectDeleted}
         />
       ) : featurePages.has(activePage) ? (
         <FeatureLandingPage

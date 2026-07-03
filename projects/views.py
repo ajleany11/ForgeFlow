@@ -56,7 +56,7 @@ from .models import (
     Task,
     TimelineEvent,
 )
-from .permissions import assert_project_write_access
+from .permissions import assert_project_owner_access, assert_project_write_access
 from .serializers import (
     ActivitySerializer,
     GraphChangeSerializer,
@@ -342,8 +342,8 @@ class ProjectViewSet(viewsets.ModelViewSet):
         )
 
     def perform_destroy(self, instance):
-        """Reviewers may not delete the project."""
-        assert_project_write_access(instance, self.request.user)
+        """Only owners may delete a project."""
+        assert_project_owner_access(instance, self.request.user)
         instance.delete()
 
     def _log_activity(self, project, activity_type, description, metadata=None, **target):

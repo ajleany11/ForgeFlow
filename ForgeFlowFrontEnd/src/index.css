@@ -7148,6 +7148,32 @@ a.ff-graph-item-active:hover {
   backdrop-filter: blur(8px);
 }
 
+.ff-danger-zone {
+  border-left: 3px solid var(--ff-red);
+}
+
+.ff-danger-zone .ff-project-settings-section-header p {
+  color: var(--ff-muted);
+}
+
+.ff-danger-zone-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ff-danger-zone-confirm label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 360px;
+}
+
+.ff-danger-zone-actions {
+  display: flex;
+  gap: 10px;
+}
+
 .ff-project-settings-empty {
   display: flex;
   align-items: center;
