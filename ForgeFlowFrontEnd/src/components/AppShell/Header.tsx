@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp, Search } from 'lucide-react';
 import type { Activity, ProjectInvitation, ProjectSummary } from '../../api/dashboardApi';
 import type { RememberedAccount } from '../../api/accountsStorage';
 import { searchProject, type SearchResultCategory } from '../../api/searchApi';
@@ -293,7 +293,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       <div className="ff-header-search" ref={searchRef}>
-        <span aria-hidden="true">Search</span>
+        <Search size={15} aria-hidden="true" strokeWidth={2} />
         <input
           type="search"
           placeholder="Search models, tasks, discussions, team..."

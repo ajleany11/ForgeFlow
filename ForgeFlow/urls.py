@@ -54,4 +54,7 @@ urlpatterns = [
 
     # Git Integration API
     path('api/git-integration/', include('git_integration.urls')),
+
+    # In-app Documentation API
+    path('api/docs/', include('docs.urls')),
 ]

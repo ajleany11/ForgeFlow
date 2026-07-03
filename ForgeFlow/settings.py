@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     'generator',
     'comments',
     'git_integration',
+    'docs',
     "corsheaders",
 ]
 
