@@ -1,12 +1,18 @@
 // components/Workflow/WorkflowCanvasNode.tsx
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { useEffect } from 'react';
+import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 import { NODE_TYPE_COLORS, NODE_TYPE_LABELS } from '../../api/workflowApi';
 import { WORKFLOW_NODE_ICONS } from '../Graph/graphTheme';
 import type { CanvasNode } from './workflowTypes';
 
-export function WorkflowCanvasNode({ data, selected, isConnectable }: NodeProps<CanvasNode>) {
+export function WorkflowCanvasNode({ id, data, selected, isConnectable }: NodeProps<CanvasNode>) {
   const color = NODE_TYPE_COLORS[data.nodeType];
   const Icon = WORKFLOW_NODE_ICONS[data.nodeType];
+  const updateNodeInternals = useUpdateNodeInternals();
+
+  useEffect(() => {
+    updateNodeInternals(id);
+  }, [data.nodeType, id, updateNodeInternals]);
 
   return (
     <div className={`ff-workflow-node ${data.nodeType} ${selected ? 'selected' : ''}`}>
