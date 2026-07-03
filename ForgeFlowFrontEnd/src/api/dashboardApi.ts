@@ -111,6 +111,9 @@ export type DashboardData = {
     completedMilestones: number;
     totalMilestones: number;
     activeTeamMembers: number;
+    totalModels: number;
+    totalPages: number;
+    hasArchitecture: boolean;
     buildStatus: "Passed" | "Failed" | "Running";
     buildDetail: string;
     lastBuildLabel: string;
@@ -155,6 +158,9 @@ export const fallbackDashboardData: DashboardData = {
     completedMilestones: 3,
     totalMilestones: 7,
     activeTeamMembers: 6,
+    totalModels: 0,
+    totalPages: 0,
+    hasArchitecture: false,
     buildStatus: "Passed",
     buildDetail: "",
     lastBuildLabel: "2 hours ago",

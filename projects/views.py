@@ -1482,6 +1482,12 @@ class DashboardMetricsView(APIView):
                 'completedMilestones': milestones.filter(completed=True).count(),
                 'totalMilestones': milestones.count(),
                 'activeTeamMembers': members.count(),
+                'totalModels': project.models.count(),
+                'totalPages': project.pages.count(),
+                'hasArchitecture': bool(
+                    (arch := project.canvases.filter(canvas_type='architecture').first())
+                    and arch.nodes
+                ),
                 'buildStatus': (_build_info := _compute_build_info(tasks, status_counts, total_tasks, project))[0],
                 'buildDetail': _build_info[1],
                 'lastBuildLabel': _compute_last_build_label(tasks, project),

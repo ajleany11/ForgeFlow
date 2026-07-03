@@ -78,7 +78,7 @@ const ALL_QUICK_STEPS: QuickActionItem[] = [
   },
   {
     id: 'tasks',
-    kicker: 'Planning',
+    kicker: 'Step 4 · Planning',
     title: 'Create your first task',
     description: 'Break work into tasks and track them on the Kanban board.',
     page: 'Tasks',
@@ -86,7 +86,7 @@ const ALL_QUICK_STEPS: QuickActionItem[] = [
   },
   {
     id: 'milestones',
-    kicker: 'Planning',
+    kicker: 'Step 5 · Planning',
     title: 'Set a project milestone',
     description: 'Mark key delivery checkpoints so the whole team knows what to aim for.',
     page: 'Milestones',
@@ -94,7 +94,7 @@ const ALL_QUICK_STEPS: QuickActionItem[] = [
   },
   {
     id: 'timeline',
-    kicker: 'Planning',
+    kicker: 'Step 6 · Planning',
     title: 'Map out your timeline',
     description: 'Add project phases and see how your work is spread across time.',
     page: 'Timeline',
@@ -102,7 +102,7 @@ const ALL_QUICK_STEPS: QuickActionItem[] = [
   },
   {
     id: 'team',
-    kicker: 'Collaboration',
+    kicker: 'Step 7 · Collaboration',
     title: 'Invite your team',
     description: 'Add developers and reviewers so they can collaborate on this project.',
     page: 'Team',
@@ -112,13 +112,11 @@ const ALL_QUICK_STEPS: QuickActionItem[] = [
 
 function getPendingSteps(data: DashboardData): QuickActionItem[] {
   const { stats } = data;
-  const hasModelActivity = data.graphChanges.length > 0 || data.activities.some((a) => a.tag === 'Models');
-  const hasUiActivity = data.activities.some((a) => a.tag === 'UI Builder');
 
   const doneIds = new Set<string>();
-  if (hasModelActivity) doneIds.add('models');
-  if (data.graphChanges.length > 0) doneIds.add('architecture');
-  if (hasUiActivity) doneIds.add('ui');
+  if (stats.totalModels > 0) doneIds.add('models');
+  if (stats.hasArchitecture) doneIds.add('architecture');
+  if (stats.totalPages > 0) doneIds.add('ui');
   if (stats.totalTasks > 0) doneIds.add('tasks');
   if (stats.totalMilestones > 0) doneIds.add('milestones');
   if (data.timelineRows.length > 0) doneIds.add('timeline');
@@ -141,9 +139,9 @@ const QuickActions: React.FC<{ data: DashboardData; onNavigate: (page: string) =
         <span className="ff-quick-actions-tally">{pending.length} remaining</span>
       </div>
       <div className="ff-quick-actions-grid">
-        {pending.slice(0, 4).map((step, index) => (
+        {pending.slice(0, 4).map((step) => (
           <div className="ff-quick-action-card" key={step.id}>
-            <span className="ff-quick-action-step" aria-hidden="true">{index + 1}</span>
+            <span className="ff-quick-action-step" aria-hidden="true">{ALL_QUICK_STEPS.findIndex((s) => s.id === step.id) + 1}</span>
             <div className="ff-quick-action-body">
               <span className="ff-feature-kicker">{step.kicker}</span>
               <strong>{step.title}</strong>
