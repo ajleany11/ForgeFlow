@@ -63,6 +63,7 @@ const config: Config = {
         {type: 'docSidebar', sidebarId: 'userSidebar', docsPluginId: 'users', position: 'left', label: 'User Guide'},
         {type: 'docSidebar', sidebarId: 'developerSidebar', docsPluginId: 'developers', position: 'left', label: 'Developer Guide'},
         {to: '/developers/api-reference', label: 'API Reference', position: 'left'},
+        {to: '/demo', label: 'Demo', position: 'right'},
       ],
     },
     footer: {
