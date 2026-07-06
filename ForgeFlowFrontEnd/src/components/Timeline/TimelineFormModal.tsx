@@ -1,10 +1,8 @@
-// components/Timeline/TimelineFormModal.tsx
 import { useState, type FormEvent } from 'react';
 import axios from 'axios';
 import type { CreateTimelineEventPayload, TimelineEvent } from '../../api/timelineApi';
 
 type TimelineFormModalProps = {
-  /** When provided, the form edits this phase instead of creating a new one. */
   event?: TimelineEvent | null;
   isSubmitting: boolean;
   onClose: () => void;
@@ -17,39 +15,42 @@ const colorOptions = [
   { value: '#f7b538', label: 'Yellow' },
   { value: '#ef476f', label: 'Red' },
   { value: '#6a45d8', label: 'Purple' },
+  { value: '#24b8bf', label: 'Teal' },
 ];
+
+const today = new Date().toISOString().slice(0, 10);
 
 export function TimelineFormModal({ event = null, isSubmitting, onClose, onSubmit }: TimelineFormModalProps) {
   const isEditing = event !== null;
-  const [label, setLabel] = useState(event?.label || '');
-  const [start, setStart] = useState(event?.start ?? 0);
-  const [width, setWidth] = useState(event?.width ?? 10);
-  const [color, setColor] = useState(event?.color || '#55b95e');
-  const [errors, setErrors] = useState<{ label?: string; form?: string }>({});
+  const [label, setLabel] = useState(event?.label ?? '');
+  const [startDate, setStartDate] = useState(event?.start_date ?? today);
+  const [endDate, setEndDate] = useState(event?.end_date ?? today);
+  const [color, setColor] = useState(event?.color ?? '#45b965');
+  const [errors, setErrors] = useState<{ label?: string; dates?: string; form?: string }>({});
 
   const handleSubmit = async (formEvent: FormEvent) => {
     formEvent.preventDefault();
     const trimmedLabel = label.trim();
-    if (!trimmedLabel) {
-      setErrors({ label: 'Enter a phase label.' });
+    const nextErrors: typeof errors = {};
+
+    if (!trimmedLabel) nextErrors.label = 'Enter a phase label.';
+    if (!startDate || !endDate) nextErrors.dates = 'Both dates are required.';
+    else if (endDate <= startDate) nextErrors.dates = 'End date must be after start date.';
+
+    if (Object.keys(nextErrors).length) {
+      setErrors(nextErrors);
       return;
     }
 
     setErrors({});
-
     try {
-      await onSubmit({
-        label: trimmedLabel,
-        start: Math.min(100, Math.max(0, Number(start) || 0)),
-        width: Math.min(100, Math.max(1, Number(width) || 1)),
-        color,
-      });
+      await onSubmit({ label: trimmedLabel, start_date: startDate, end_date: endDate, color });
     } catch (submitError) {
-      const serverMessage = axios.isAxiosError(submitError)
+      const serverData = axios.isAxiosError(submitError)
         ? (submitError.response?.data as Record<string, unknown> | undefined)
         : undefined;
-      const flatMessage = serverMessage ? Object.values(serverMessage).flat().join(' ') : undefined;
-      setErrors({ form: flatMessage || `Unable to ${isEditing ? 'update' : 'create'} this phase. Please try again.` });
+      const flat = serverData ? Object.values(serverData).flat().join(' ') : undefined;
+      setErrors({ form: flat || `Unable to ${isEditing ? 'update' : 'create'} this phase. Please try again.` });
     }
   };
 
@@ -66,11 +67,7 @@ export function TimelineFormModal({ event = null, isSubmitting, onClose, onSubmi
         <div>
           <span className="ff-model-dialog-kicker">Timeline</span>
           <h2 id="timeline-dialog-title">{isEditing ? 'Edit Phase' : 'Add Phase'}</h2>
-          <p>
-            {isEditing
-              ? "Update this phase's position on the timeline."
-              : 'Add a phase bar positioned across the project timeline.'}
-          </p>
+          <p>{isEditing ? 'Update this phase.' : 'Define a new phase with a start and end date.'}</p>
         </div>
 
         <label>
@@ -78,44 +75,43 @@ export function TimelineFormModal({ event = null, isSubmitting, onClose, onSubmi
           <input
             autoFocus
             aria-invalid={!!errors.label}
-            aria-describedby={errors.label ? 'timeline-label-error' : undefined}
+            aria-describedby={errors.label ? 'tl-label-err' : undefined}
             disabled={isSubmitting}
             placeholder="Design phase"
             value={label}
-            onChange={(formEvent) => setLabel(formEvent.target.value)}
+            onChange={(e) => setLabel(e.target.value)}
           />
-          {errors.label && <small id="timeline-label-error">{errors.label}</small>}
+          {errors.label && <small id="tl-label-err">{errors.label}</small>}
         </label>
 
-        <label>
-          <span>Start (% of timeline)</span>
-          <input
-            type="number"
-            min={0}
-            max={100}
-            disabled={isSubmitting}
-            value={start}
-            onChange={(formEvent) => setStart(Number(formEvent.target.value))}
-          />
-        </label>
-
-        <label>
-          <span>Width (% of timeline)</span>
-          <input
-            type="number"
-            min={1}
-            max={100}
-            disabled={isSubmitting}
-            value={width}
-            onChange={(formEvent) => setWidth(Number(formEvent.target.value))}
-          />
-        </label>
+        <div className="ff-model-dialog-row">
+          <label>
+            <span>Start date</span>
+            <input
+              type="date"
+              disabled={isSubmitting}
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+            />
+          </label>
+          <label>
+            <span>End date</span>
+            <input
+              type="date"
+              disabled={isSubmitting}
+              value={endDate}
+              min={startDate}
+              onChange={(e) => setEndDate(e.target.value)}
+            />
+          </label>
+        </div>
+        {errors.dates && <small style={{ color: 'var(--ff-danger, #ef476f)' }}>{errors.dates}</small>}
 
         <label>
           <span>Color</span>
-          <select disabled={isSubmitting} value={color} onChange={(formEvent) => setColor(formEvent.target.value)}>
-            {colorOptions.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
+          <select disabled={isSubmitting} value={color} onChange={(e) => setColor(e.target.value)}>
+            {colorOptions.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
           </select>
         </label>

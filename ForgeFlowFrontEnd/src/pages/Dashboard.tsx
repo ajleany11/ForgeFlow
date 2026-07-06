@@ -1,6 +1,40 @@
 import React from 'react';
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
-import type { DashboardData } from '../api/dashboardApi';
+import type { DashboardData, TimelineRow, TimelineSprint } from '../api/dashboardApi';
+
+// ─── Timeline date helpers (dashboard preview) ────────────────────────────────
+function parseIso(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function timelinePct(iso: string, minMs: number, spanMs: number): number {
+  if (spanMs === 0) return 0;
+  return Math.max(0, Math.min(100, ((parseIso(iso).getTime() - minMs) / spanMs) * 100));
+}
+
+function buildDashboardTicks(
+  rows: TimelineRow[],
+  sprints: TimelineSprint[],
+  count = 6,
+): Array<{ pct: number; label: string }> {
+  const all: Date[] = [
+    ...rows.flatMap((r) => [parseIso(r.start_date), parseIso(r.end_date)]),
+    ...sprints.flatMap((s) => [parseIso(s.start_date), parseIso(s.end_date)]),
+  ];
+  if (all.length === 0) return [];
+  const minMs = Math.min(...all.map((d) => d.getTime()));
+  const maxMs = Math.max(...all.map((d) => d.getTime()));
+  const span = maxMs - minMs;
+  return Array.from({ length: count }, (_, i) => {
+    const frac = i / (count - 1);
+    const d = new Date(minMs + span * frac);
+    return {
+      pct: frac * 100,
+      label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    };
+  });
+}
 
 type DashboardProps = {
   data: DashboardData;
@@ -295,19 +329,57 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <section className="ff-card ff-timeline-card">
           <div className="ff-section-header">
             <h2>Project Timeline (Overview)</h2>
-            <div className="ff-toolbar"><button type="button">Weeks</button><button type="button">Filter</button><button type="button">Full</button></div>
           </div>
-          <div className="ff-timeline">
-            <div className="ff-timeline-head"><span /><span>Jun 24</span><span>Jul 1</span><span>Jul 8</span><span>Jul 15</span><span>Jul 22</span><span>Jul 29</span><span>Aug 5</span></div>
-            {data.timelineRows.length > 0 ? data.timelineRows.map((row) => (
-              <div className="ff-timeline-row" key={row.label}>
-                <span>{row.label}</span>
-                <div className="ff-timeline-track">
-                  <span className="ff-timeline-bar" style={{ left: `${row.start}%`, width: `${row.width}%`, background: row.color }} />
+          {(() => {
+            const allRows = data.timelineRows ?? [];
+            const allSprints = data.timelineSprints ?? [];
+            const hasData = allRows.length > 0 || allSprints.length > 0;
+            if (!hasData) return <EmptyState message="No timeline items yet. Add phases or sprints to see them here." />;
+
+            const allDates = [
+              ...allRows.flatMap((r) => [parseIso(r.start_date), parseIso(r.end_date)]),
+              ...allSprints.flatMap((s) => [parseIso(s.start_date), parseIso(s.end_date)]),
+            ];
+            const minMs = Math.min(...allDates.map((d) => d.getTime()));
+            const spanMs = Math.max(...allDates.map((d) => d.getTime())) - minMs;
+            const toPct = (iso: string) => timelinePct(iso, minMs, spanMs);
+            const ticks = buildDashboardTicks(allRows, allSprints);
+
+            return (
+              <div className="ff-timeline">
+                <div className="ff-timeline-head">
+                  <span />
+                  <div className="ff-timeline-axis">
+                    {ticks.map((t) => <span key={t.pct} style={{ left: `${t.pct}%` }}>{t.label}</span>)}
+                  </div>
                 </div>
+                {allSprints.map((s) => (
+                  <div className="ff-timeline-row ff-timeline-row--sprint" key={s.label}>
+                    <span>{s.label}</span>
+                    <div className="ff-timeline-track">
+                      <span
+                        className="ff-timeline-bar ff-timeline-bar--sprint"
+                        style={{ left: `${toPct(s.start_date)}%`, width: `${Math.max(1, toPct(s.end_date) - toPct(s.start_date))}%` }}
+                        title={`${s.label}: ${s.start_date} → ${s.end_date}`}
+                      />
+                    </div>
+                  </div>
+                ))}
+                {allRows.map((row) => (
+                  <div className="ff-timeline-row" key={row.label}>
+                    <span>{row.label}</span>
+                    <div className="ff-timeline-track">
+                      <span
+                        className="ff-timeline-bar"
+                        style={{ left: `${toPct(row.start_date)}%`, width: `${Math.max(1, toPct(row.end_date) - toPct(row.start_date))}%`, background: row.color }}
+                        title={`${row.label}: ${row.start_date} → ${row.end_date}`}
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
-            )) : <EmptyState message="No timeline items yet." />}
-          </div>
+            );
+          })()}
           <a className="ff-link" href="#timeline" onClick={(e) => { e.preventDefault(); onNavigate('Timeline'); }}>View full timeline {'->'}</a>
         </section>
 

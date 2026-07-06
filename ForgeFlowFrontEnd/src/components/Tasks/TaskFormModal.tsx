@@ -1,4 +1,3 @@
-// components/Tasks/TaskFormModal.tsx
 import { useState, type FormEvent } from 'react';
 import axios from 'axios';
 import {
@@ -10,13 +9,14 @@ import {
   type TaskStatus,
 } from '../../api/tasksApi';
 import type { Sprint } from '../../api/sprintsApi';
+import type { TimelineEvent } from '../../api/timelineApi';
 import type { TeamMember } from '../../api/dashboardApi';
 
 type TaskFormModalProps = {
-  /** When provided, the form edits this task instead of creating a new one. */
   task?: Task | null;
   members: TeamMember[];
   sprints: Sprint[];
+  timelineEvents: TimelineEvent[];
   isSubmitting: boolean;
   onClose: () => void;
   onSubmit: (payload: CreateTaskPayload) => Promise<void>;
@@ -25,17 +25,26 @@ type TaskFormModalProps = {
 const statusOptions: TaskStatus[] = ['todo', 'in_progress', 'in_review', 'done'];
 const priorityOptions: TaskPriority[] = ['high', 'medium', 'low'];
 
-export function TaskFormModal({ task = null, members, sprints, isSubmitting, onClose, onSubmit }: TaskFormModalProps) {
+export function TaskFormModal({
+  task = null,
+  members,
+  sprints,
+  timelineEvents,
+  isSubmitting,
+  onClose,
+  onSubmit,
+}: TaskFormModalProps) {
   const isEditing = task !== null;
-  const [title, setTitle] = useState(task?.title || '');
-  const [description, setDescription] = useState(task?.description || '');
-  const [taskStatus, setTaskStatus] = useState<TaskStatus>(task?.status || 'todo');
-  const [priority, setPriority] = useState<TaskPriority>(task?.priority || 'medium');
+  const [title, setTitle] = useState(task?.title ?? '');
+  const [description, setDescription] = useState(task?.description ?? '');
+  const [taskStatus, setTaskStatus] = useState<TaskStatus>(task?.status ?? 'todo');
+  const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? 'medium');
   const [ownerId, setOwnerId] = useState(task?.owner ? String(task.owner) : '');
   const [sprintId, setSprintId] = useState(task?.sprint ? String(task.sprint) : '');
+  const [timelineEventId, setTimelineEventId] = useState(task?.timeline_event ? String(task.timeline_event) : '');
   const [estimate, setEstimate] = useState(task?.estimate ? String(task.estimate) : '');
-  const [labelsText, setLabelsText] = useState(task?.labels.join(', ') || '');
-  const [dueDate, setDueDate] = useState(task?.due_date || '');
+  const [labelsText, setLabelsText] = useState(task?.labels.join(', ') ?? '');
+  const [dueDate, setDueDate] = useState(task?.due_date ?? '');
   const [errors, setErrors] = useState<{ title?: string; form?: string }>({});
 
   const handleSubmit = async (event: FormEvent) => {
@@ -45,9 +54,7 @@ export function TaskFormModal({ task = null, members, sprints, isSubmitting, onC
       setErrors({ title: 'Enter a task title.' });
       return;
     }
-
     setErrors({});
-
     try {
       await onSubmit({
         title: trimmedTitle,
@@ -56,8 +63,9 @@ export function TaskFormModal({ task = null, members, sprints, isSubmitting, onC
         priority,
         owner: ownerId ? Number(ownerId) : null,
         sprint: sprintId ? Number(sprintId) : null,
+        timeline_event: timelineEventId ? Number(timelineEventId) : null,
         estimate: estimate ? Number(estimate) : null,
-        labels: labelsText.split(',').map((label) => label.trim()).filter(Boolean),
+        labels: labelsText.split(',').map((l) => l.trim()).filter(Boolean),
         due_date: dueDate || null,
       });
     } catch (submitError) {
@@ -98,7 +106,7 @@ export function TaskFormModal({ task = null, members, sprints, isSubmitting, onC
             disabled={isSubmitting}
             placeholder="Implement login form"
             value={title}
-            onChange={(event) => setTitle(event.target.value)}
+            onChange={(e) => setTitle(e.target.value)}
           />
           {errors.title && <small id="task-title-error">{errors.title}</small>}
         </label>
@@ -110,36 +118,36 @@ export function TaskFormModal({ task = null, members, sprints, isSubmitting, onC
             disabled={isSubmitting}
             placeholder="Optional details"
             value={description}
-            onChange={(event) => setDescription(event.target.value)}
+            onChange={(e) => setDescription(e.target.value)}
           />
         </label>
 
         <div className="ff-taskboard-form-grid">
           <label>
             <span>Status</span>
-            <select disabled={isSubmitting} value={taskStatus} onChange={(event) => setTaskStatus(event.target.value as TaskStatus)}>
-              {statusOptions.map((option) => (
-                <option key={option} value={option}>{TASK_STATUS_LABELS[option]}</option>
+            <select disabled={isSubmitting} value={taskStatus} onChange={(e) => setTaskStatus(e.target.value as TaskStatus)}>
+              {statusOptions.map((opt) => (
+                <option key={opt} value={opt}>{TASK_STATUS_LABELS[opt]}</option>
               ))}
             </select>
           </label>
 
           <label>
             <span>Priority</span>
-            <select disabled={isSubmitting} value={priority} onChange={(event) => setPriority(event.target.value as TaskPriority)}>
-              {priorityOptions.map((option) => (
-                <option key={option} value={option}>{TASK_PRIORITY_LABELS[option]}</option>
+            <select disabled={isSubmitting} value={priority} onChange={(e) => setPriority(e.target.value as TaskPriority)}>
+              {priorityOptions.map((opt) => (
+                <option key={opt} value={opt}>{TASK_PRIORITY_LABELS[opt]}</option>
               ))}
             </select>
           </label>
 
           <label>
             <span>Assignee</span>
-            <select disabled={isSubmitting} value={ownerId} onChange={(event) => setOwnerId(event.target.value)}>
+            <select disabled={isSubmitting} value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
               <option value="">Unassigned</option>
-              {members.map((member) => (
-                <option key={member.id} value={member.user_id}>
-                  {member.full_name || member.username || member.email}
+              {members.map((m) => (
+                <option key={m.id} value={m.user_id}>
+                  {m.full_name || m.username || m.email}
                 </option>
               ))}
             </select>
@@ -147,16 +155,28 @@ export function TaskFormModal({ task = null, members, sprints, isSubmitting, onC
 
           <label>
             <span>Sprint</span>
-            <select disabled={isSubmitting} value={sprintId} onChange={(event) => setSprintId(event.target.value)}>
+            <select disabled={isSubmitting} value={sprintId} onChange={(e) => setSprintId(e.target.value)}>
               <option value="">No sprint</option>
-              {sprints.map((sprint) => (
-                <option key={sprint.id} value={sprint.id}>{sprint.name}</option>
+              {sprints.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
               ))}
             </select>
           </label>
 
           <label>
-            <span>Estimate</span>
+            <span>Timeline phase</span>
+            <select disabled={isSubmitting} value={timelineEventId} onChange={(e) => setTimelineEventId(e.target.value)}>
+              <option value="">No phase</option>
+              {timelineEvents.map((te) => (
+                <option key={te.id} value={te.id}>
+                  {te.label} ({te.start_date} → {te.end_date})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            <span>Estimate (hrs)</span>
             <input
               type="number"
               min={0}
@@ -164,7 +184,7 @@ export function TaskFormModal({ task = null, members, sprints, isSubmitting, onC
               disabled={isSubmitting}
               placeholder="e.g. 3"
               value={estimate}
-              onChange={(event) => setEstimate(event.target.value)}
+              onChange={(e) => setEstimate(e.target.value)}
             />
           </label>
 
@@ -174,7 +194,7 @@ export function TaskFormModal({ task = null, members, sprints, isSubmitting, onC
               type="date"
               disabled={isSubmitting}
               value={dueDate}
-              onChange={(event) => setDueDate(event.target.value)}
+              onChange={(e) => setDueDate(e.target.value)}
             />
           </label>
         </div>
@@ -185,7 +205,7 @@ export function TaskFormModal({ task = null, members, sprints, isSubmitting, onC
             disabled={isSubmitting}
             placeholder="frontend, urgent, bug"
             value={labelsText}
-            onChange={(event) => setLabelsText(event.target.value)}
+            onChange={(e) => setLabelsText(e.target.value)}
           />
           <small>Comma-separated.</small>
         </label>

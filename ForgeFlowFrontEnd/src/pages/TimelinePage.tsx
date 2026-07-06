@@ -1,4 +1,3 @@
-// pages/TimelinePage.tsx
 import { useCallback, useEffect, useState } from 'react';
 import {
   createTimelineEvent,
@@ -7,6 +6,9 @@ import {
   type CreateTimelineEventPayload,
   type TimelineEvent,
 } from '../api/timelineApi';
+import { getSprints, type Sprint } from '../api/sprintsApi';
+import { getMilestones, type Milestone } from '../api/milestonesApi';
+import { getTasks, type Task } from '../api/tasksApi';
 import type { ProjectSummary } from '../api/dashboardApi';
 import { TimelineGantt } from '../components/Timeline/TimelineGantt';
 import { TimelineFormModal } from '../components/Timeline/TimelineFormModal';
@@ -14,11 +16,15 @@ import { TimelineFormModal } from '../components/Timeline/TimelineFormModal';
 type TimelinePageProps = {
   project: ProjectSummary | null;
   isReviewer?: boolean;
+  isActive?: boolean;
 };
 
-export function TimelinePage({ project, isReviewer = false }: TimelinePageProps) {
+export function TimelinePage({ project, isReviewer = false, isActive = false }: TimelinePageProps) {
   const projectId = project?.id;
   const [events, setEvents] = useState<TimelineEvent[]>([]);
+  const [sprints, setSprints] = useState<Sprint[]>([]);
+  const [milestones, setMilestones] = useState<Milestone[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -26,18 +32,27 @@ export function TimelinePage({ project, isReviewer = false }: TimelinePageProps)
   const [editingEvent, setEditingEvent] = useState<TimelineEvent | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const loadEvents = useCallback(async () => {
+  const loadAll = useCallback(async () => {
     if (!projectId) {
       setEvents([]);
+      setSprints([]);
+      setMilestones([]);
+      setTasks([]);
       return;
     }
-
     setIsLoading(true);
     setError(null);
-
     try {
-      const next = await getTimelineEvents(projectId);
-      setEvents(next);
+      const [nextEvents, nextSprints, nextMilestones, nextTasks] = await Promise.all([
+        getTimelineEvents(projectId),
+        getSprints(projectId),
+        getMilestones(projectId),
+        getTasks(projectId),
+      ]);
+      setEvents(nextEvents);
+      setSprints(nextSprints);
+      setMilestones(nextMilestones);
+      setTasks(nextTasks);
     } catch {
       setError('Unable to load the timeline from the backend.');
     } finally {
@@ -45,12 +60,13 @@ export function TimelinePage({ project, isReviewer = false }: TimelinePageProps)
     }
   }, [projectId]);
 
+  // Re-fetch on mount and every time the page becomes active (navigating back
+  // from another page with the same projectId must still see fresh sprint data).
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      void loadEvents();
-    }, 0);
-    return () => window.clearTimeout(timeoutId);
-  }, [loadEvents]);
+    if (!isActive) return;
+    const id = window.setTimeout(() => { void loadAll(); }, 0);
+    return () => window.clearTimeout(id);
+  }, [isActive, loadAll]);
 
   const handleCreateEvent = async (payload: CreateTimelineEventPayload) => {
     if (!projectId) return;
@@ -60,7 +76,7 @@ export function TimelinePage({ project, isReviewer = false }: TimelinePageProps)
       setIsFormOpen(false);
       setNotice('Phase added.');
       setTimeout(() => setNotice(null), 3000);
-      await loadEvents();
+      await loadAll();
     } finally {
       setIsSubmitting(false);
     }
@@ -74,7 +90,7 @@ export function TimelinePage({ project, isReviewer = false }: TimelinePageProps)
       setEditingEvent(null);
       setNotice('Phase updated.');
       setTimeout(() => setNotice(null), 3000);
-      await loadEvents();
+      await loadAll();
     } finally {
       setIsSubmitting(false);
     }
@@ -94,10 +110,12 @@ export function TimelinePage({ project, isReviewer = false }: TimelinePageProps)
         <div>
           <span className="ff-feature-kicker">Project phases</span>
           <h1 id="timeline-title">Timeline</h1>
-          <p>See how work is broken into phases across {project?.name || 'this project'}'s timeline.</p>
+          <p>
+            Phases, sprints, and milestones across {project?.name || 'this project'}'s timeline.
+          </p>
         </div>
         <div className="ff-timelinepage-actions">
-          <button className="ff-button" type="button" onClick={loadEvents} disabled={isLoading}>
+          <button className="ff-button" type="button" onClick={loadAll} disabled={isLoading}>
             {isLoading ? 'Refreshing...' : 'Refresh'}
           </button>
           {!isReviewer && (
@@ -111,7 +129,7 @@ export function TimelinePage({ project, isReviewer = false }: TimelinePageProps)
       {(error || notice) && (
         <div className={`ff-state-banner ${error ? 'error' : ''}`}>
           <span>{error || notice}</span>
-          {error && <button type="button" onClick={loadEvents}>Retry</button>}
+          {error && <button type="button" onClick={loadAll}>Retry</button>}
         </div>
       )}
 
@@ -120,6 +138,9 @@ export function TimelinePage({ project, isReviewer = false }: TimelinePageProps)
       ) : (
         <TimelineGantt
           events={events}
+          sprints={sprints}
+          milestones={milestones}
+          tasks={tasks}
           isReviewer={isReviewer}
           onEdit={(event) => setEditingEvent(event)}
         />
@@ -129,10 +150,7 @@ export function TimelinePage({ project, isReviewer = false }: TimelinePageProps)
         <TimelineFormModal
           event={editingEvent}
           isSubmitting={isSubmitting}
-          onClose={() => {
-            setIsFormOpen(false);
-            setEditingEvent(null);
-          }}
+          onClose={() => { setIsFormOpen(false); setEditingEvent(null); }}
           onSubmit={editingEvent ? handleUpdateEvent : handleCreateEvent}
         />
       )}

@@ -72,9 +72,23 @@ export type GraphChange = {
 
 export type TimelineRow = {
   label: string;
-  start: number;
-  width: number;
+  start_date: string;
+  end_date: string;
   color: string;
+};
+
+export type TimelineSprint = {
+  label: string;
+  start_date: string;
+  end_date: string;
+  progress: number;
+};
+
+export type TimelineMilestone = {
+  label: string;
+  date: string;
+  color: string;
+  completed: boolean;
 };
 
 export type TeamMember = {
@@ -123,6 +137,8 @@ export type DashboardData = {
   kanbanColumns: KanbanColumn[];
   graphChanges: GraphChange[];
   timelineRows: TimelineRow[];
+  timelineSprints: TimelineSprint[];
+  timelineMilestones: TimelineMilestone[];
   teamMembers: TeamMember[];
   sprint: SprintSummary;
   navigation: {
@@ -224,13 +240,21 @@ export const fallbackDashboardData: DashboardData = {
     { title: "Order -> Payment connection added", author: "Lisa", time: "5 hours ago", tone: "#2cad5f" },
   ],
   timelineRows: [
-    { label: "Requirements", start: 23, width: 18, color: "#55b95e" },
-    { label: "Database Design", start: 33, width: 19, color: "#56bb62" },
-    { label: "Backend Development", start: 42, width: 34, color: "#6d4bd6" },
-    { label: "API Integration", start: 63, width: 25, color: "#3578d8" },
-    { label: "Frontend Development", start: 49, width: 39, color: "#f6b73d" },
-    { label: "Testing", start: 78, width: 22, color: "#24b8bf" },
-    { label: "Deployment", start: 89, width: 11, color: "#aeb5c5" },
+    { label: "Requirements", start_date: "2024-06-01", end_date: "2024-06-21", color: "#55b95e" },
+    { label: "Backend Development", start_date: "2024-06-15", end_date: "2024-07-20", color: "#6d4bd6" },
+    { label: "Frontend Development", start_date: "2024-07-01", end_date: "2024-08-10", color: "#f6b73d" },
+    { label: "Testing", start_date: "2024-07-28", end_date: "2024-08-18", color: "#24b8bf" },
+    { label: "Deployment", start_date: "2024-08-19", end_date: "2024-08-28", color: "#aeb5c5" },
+  ],
+  timelineSprints: [
+    { label: "Sprint 1", start_date: "2024-06-01", end_date: "2024-06-14", progress: 100 },
+    { label: "Sprint 2", start_date: "2024-06-15", end_date: "2024-06-28", progress: 100 },
+    { label: "Sprint 3", start_date: "2024-07-01", end_date: "2024-07-14", progress: 78 },
+  ],
+  timelineMilestones: [
+    { label: "API Integration", date: "2024-07-20", color: "#6a45d8", completed: false },
+    { label: "Frontend Complete", date: "2024-08-12", color: "#527fdc", completed: false },
+    { label: "Deployment", date: "2024-08-28", color: "#4cbf7c", completed: false },
   ],
   teamMembers: [
     { initials: "SH", color: "#f5b8a9" },

@@ -363,6 +363,7 @@ class TaskSerializer(serializers.ModelSerializer):
     owner_name = serializers.CharField(source='owner.username', read_only=True)
     owner_full_name = serializers.CharField(source='owner.get_full_name', read_only=True)
     sprint_name = serializers.CharField(source='sprint.name', read_only=True, default=None)
+    timeline_event_label = serializers.CharField(source='timeline_event.label', read_only=True, default=None)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     priority_display = serializers.CharField(source='get_priority_display', read_only=True)
 
@@ -376,6 +377,8 @@ class TaskSerializer(serializers.ModelSerializer):
             'owner_full_name',
             'sprint',
             'sprint_name',
+            'timeline_event',
+            'timeline_event_label',
             'title',
             'description',
             'status',
@@ -389,10 +392,6 @@ class TaskSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
-        # 'position' is read-only here: it's only ever changed via the dedicated
-        # kanban_move/kanban_reorder actions, which renumber a whole column
-        # atomically. Allowing arbitrary PATCH writes would let a client set a
-        # duplicate/out-of-range position and desync the column ordering.
         read_only_fields = ['id', 'project', 'position', 'created_at', 'updated_at']
 
     def validate_labels(self, value):
@@ -472,30 +471,17 @@ class SprintSerializer(serializers.ModelSerializer):
 
 
 class TimelineEventSerializer(serializers.ModelSerializer):
-    """
-    Serializes a TimelineEvent — a horizontal bar entry in the project timeline.
-
-    Writable fields
-    ---------------
-    label — display label for this event/phase.
-    start — left offset of the bar as a percentage or pixel value.
-    width — width of the bar as a percentage or pixel value.
-    color — CSS color string for the bar background.
-
-    Note: 'project' is read-only; the view injects it via serializer.save(project=project).
-    """
-
     class Meta:
         model = TimelineEvent
-        fields = [
-            'id',
-            'project',
-            'label',
-            'start',
-            'width',
-            'color',
-        ]
+        fields = ['id', 'project', 'label', 'start_date', 'end_date', 'color']
         read_only_fields = ['id', 'project']
+
+    def validate(self, data):
+        start = data.get('start_date') or getattr(self.instance, 'start_date', None)
+        end = data.get('end_date') or getattr(self.instance, 'end_date', None)
+        if start and end and end <= start:
+            raise serializers.ValidationError({'end_date': 'End date must be after start date.'})
+        return data
 
 
 class GraphChangeSerializer(serializers.ModelSerializer):

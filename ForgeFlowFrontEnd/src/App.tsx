@@ -570,7 +570,7 @@ const App: React.FC = () => {
       ) : activePage === 'Milestones' ? (
         <MilestonesPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Timeline' ? (
-        <TimelinePage project={currentProject} isReviewer={isReviewer} />
+        <TimelinePage project={currentProject} isReviewer={isReviewer} isActive={activePage === 'Timeline'} />
       ) : activePage === 'Deployments' ? (
         <DeploymentPage project={currentProject} onNavigate={handleNavigate} />
       ) : activePage === 'Discussions' ? (

@@ -690,17 +690,23 @@ class ProjectViewSet(viewsets.ModelViewSet):
         return None
 
     def _validate_task_sprint(self, sprint, project):
-        """
-        Ensure the assigned sprint belongs to this project.
-
-        Returns None on success, or a Response with a 400 error if the sprint
-        is from a different project. Mirrors _validate_task_owner.
-        """
+        """Ensure the assigned sprint belongs to this project."""
         if sprint is None:
             return None
         if sprint.project_id != project.id:
             return Response(
                 {'detail': f'Sprint "{sprint.name}" does not belong to this project.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return None
+
+    def _validate_task_timeline_event(self, timeline_event, project):
+        """Ensure the assigned timeline phase belongs to this project."""
+        if timeline_event is None:
+            return None
+        if timeline_event.project_id != project.id:
+            return Response(
+                {'detail': f'Timeline phase "{timeline_event.label}" does not belong to this project.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return None
@@ -713,7 +719,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         """
         project = self.get_object()
         if request.method == 'GET':
-            serializer = TaskSerializer(project.tasks.select_related('owner', 'sprint').all(), many=True)
+            serializer = TaskSerializer(project.tasks.select_related('owner', 'sprint', 'timeline_event').all(), many=True)
             return Response(serializer.data)
         assert_project_write_access(project, request.user)
         serializer = TaskSerializer(data=request.data)
@@ -728,6 +734,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
             )
             if sprint_error:
                 return sprint_error
+            timeline_error = self._validate_task_timeline_event(
+                serializer.validated_data.get('timeline_event'), project
+            )
+            if timeline_error:
+                return timeline_error
             target_status = serializer.validated_data.get('status', 'todo')
             next_position = Task.objects.filter(project=project, status=target_status).count()
             task = serializer.save(project=project, position=next_position)
@@ -776,6 +787,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
             )
             if sprint_error:
                 return sprint_error
+            timeline_error = self._validate_task_timeline_event(
+                serializer.validated_data.get('timeline_event'), project
+            )
+            if timeline_error:
+                return timeline_error
             updated_task = serializer.save()
             if partial and 'status' in request.data:
                 self._log_activity(
@@ -1066,7 +1082,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get', 'post'], url_path='timeline')
     def timeline(self, request, pk=None):
         """
-        GET  — list all timeline rows for this project ordered by start.
+        GET  — list all timeline rows for this project ordered by start_date.
         POST — create a timeline row.
         """
         project = self.get_object()
@@ -1372,7 +1388,7 @@ class DashboardMetricsView(APIView):
         milestones = project.milestones.order_by('date')
         sprint = project.sprints.order_by('-start_date').first()
         graph_changes = project.graph_changes.order_by('-created_at')[:4]
-        timeline_rows = project.timeline_rows.order_by('start')
+        timeline_rows = project.timeline_rows.order_by('start_date')
         project_activities = project.activities.select_related('user').order_by('-created_at')[:8]
 
         status_counts = {
@@ -1520,11 +1536,29 @@ class DashboardMetricsView(APIView):
             'timelineRows': [
                 {
                     'label': row.label,
-                    'start': row.start,
-                    'width': row.width,
+                    'start_date': row.start_date.isoformat(),
+                    'end_date': row.end_date.isoformat(),
                     'color': row.color,
                 }
                 for row in timeline_rows
+            ],
+            'timelineSprints': [
+                {
+                    'label': s.name,
+                    'start_date': s.start_date.isoformat(),
+                    'end_date': s.end_date.isoformat(),
+                    'progress': s.progress,
+                }
+                for s in project.sprints.order_by('start_date')
+            ],
+            'timelineMilestones': [
+                {
+                    'label': m.title,
+                    'date': m.date.isoformat(),
+                    'color': m.tone,
+                    'completed': m.completed,
+                }
+                for m in milestones
             ],
             'teamMembers': team_members,
             'sprint': {

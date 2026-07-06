@@ -128,6 +128,7 @@ class Task(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='tasks')
     owner = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
     sprint = models.ForeignKey('Sprint', on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
+    timeline_event = models.ForeignKey('TimelineEvent', on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='todo')
@@ -184,12 +185,12 @@ class Sprint(models.Model):
 class TimelineEvent(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='timeline_rows')
     label = models.CharField(max_length=200)
-    start = models.PositiveIntegerField(default=0)
-    width = models.PositiveIntegerField(default=0)
+    start_date = models.DateField()
+    end_date = models.DateField()
     color = models.CharField(max_length=20, default='#55b95e')
 
     class Meta:
-        ordering = ['start']
+        ordering = ['start_date']
         verbose_name = 'timeline event'
         verbose_name_plural = 'timeline events'
 
