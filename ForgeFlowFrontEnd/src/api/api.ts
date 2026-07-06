@@ -1,21 +1,12 @@
 import axios from "axios";
+import { DEFAULT_API_BASE_URL, resolveApiBaseUrl } from "./apiBaseUrl";
 
 const rawApiBaseUrl = import.meta.env.VITE_API_BASE_URL;
-const defaultApiBaseUrl = "http://localhost:8000/api";
+const apiBaseURL = resolveApiBaseUrl(rawApiBaseUrl);
 
-let apiBaseURL = defaultApiBaseUrl;
-
-if (typeof rawApiBaseUrl === "string" && rawApiBaseUrl.length > 0) {
-  try {
-    apiBaseURL = new URL(rawApiBaseUrl).toString();
-  } catch {
-    console.warn(
-      `Invalid VITE_API_BASE_URL value "${rawApiBaseUrl}". Falling back to ${defaultApiBaseUrl}`
-    );
-  }
-} else {
+if (!rawApiBaseUrl) {
   console.warn(
-    `VITE_API_BASE_URL is not defined. Falling back to ${defaultApiBaseUrl}`
+    `VITE_API_BASE_URL is not defined. Falling back to ${DEFAULT_API_BASE_URL}`
   );
 }
 
