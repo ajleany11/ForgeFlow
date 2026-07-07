@@ -2,8 +2,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   bulkUpdateWorkflow,
+  createWorkflow,
   getWorkflow,
   getWorkflows,
+  simulateWorkflow,
+  updateWorkflow,
+  validateWorkflow,
   type Workflow,
 } from '../api/workflowApi';
 import { WorkflowDesignerPage } from './WorkflowDesignerPage';
@@ -20,13 +24,41 @@ vi.mock('../api/workflowApi', async (importOriginal) => ({
 }));
 
 vi.mock('../components/Workflow/WorkflowNodePalette', () => ({
-  WorkflowNodePalette: () => <aside>Node palette</aside>,
+  WorkflowNodePalette: ({ onAddNode }: { onAddNode: (nodeType: 'start' | 'task') => void }) => (
+    <aside>
+      <span>Node palette</span>
+      <button type="button" onClick={() => onAddNode('task')}>Add Task Node</button>
+    </aside>
+  ),
 }));
 vi.mock('../components/Workflow/WorkflowPropertiesPanel', () => ({
-  WorkflowPropertiesPanel: () => <aside>Workflow properties</aside>,
+  WorkflowPropertiesPanel: ({ onUpdateWorkflow, readOnly }: {
+    onUpdateWorkflow: (data: { name: string; description: string; status: 'active' }) => void;
+    readOnly: boolean;
+  }) => (
+    <aside>
+      <span>Workflow properties</span>
+      {!readOnly && (
+        <button type="button" onClick={() => onUpdateWorkflow({ name: 'Updated Workflow', description: 'Updated process', status: 'active' })}>
+          Mock Save Settings
+        </button>
+      )}
+    </aside>
+  ),
 }));
 vi.mock('../components/Workflow/WorkflowValidationPanel', () => ({
-  WorkflowValidationPanel: () => <section>Workflow validation</section>,
+  WorkflowValidationPanel: ({ isLoading, validationResult, simulationResult }: {
+    isLoading: boolean;
+    validationResult: { valid: boolean } | null;
+    simulationResult: { steps_executed: number } | null;
+  }) => (
+    <section>
+      <span>Workflow validation</span>
+      {isLoading && <span>Validation loading</span>}
+      {validationResult && <span>Validation valid: {String(validationResult.valid)}</span>}
+      {simulationResult && <span>Simulation steps: {simulationResult.steps_executed}</span>}
+    </section>
+  ),
 }));
 vi.mock('../components/Workflow/WorkflowCanvas', () => ({
   WorkflowCanvas: ({ children, nodes, onNodeDragStop, onNodesChange }: {
@@ -84,6 +116,11 @@ const workflow: Workflow = {
 describe('WorkflowDesignerPage graph persistence', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:workflow'),
+      revokeObjectURL: vi.fn(),
+    });
     vi.mocked(getWorkflows).mockResolvedValue({
       page: '1',
       status: 'ok',
@@ -92,7 +129,125 @@ describe('WorkflowDesignerPage graph persistence', () => {
       results: [workflow],
     });
     vi.mocked(getWorkflow).mockResolvedValue(workflow);
+    vi.mocked(createWorkflow).mockResolvedValue({ ...workflow, nodes: [], edges: [], node_count: 0, edge_count: 0 });
     vi.mocked(bulkUpdateWorkflow).mockResolvedValue(workflow);
+    vi.mocked(updateWorkflow).mockResolvedValue({ ...workflow, name: 'Updated Workflow', status: 'active', status_display: 'Active' });
+    vi.mocked(validateWorkflow).mockResolvedValue({
+      valid: true,
+      workflow_id: 4,
+      workflow_name: 'Main Workflow',
+      errors: [],
+      warnings: [],
+    });
+    vi.mocked(simulateWorkflow).mockResolvedValue({
+      workflow_id: 4,
+      workflow_name: 'Main Workflow',
+      start_node_id: 'start-1',
+      simulation_path: [],
+      steps_executed: 3,
+      end_nodes_reached: [],
+      completed: true,
+      unvisited_nodes: [],
+    });
+  });
+
+  it('shows a project-required state without calling workflow APIs', () => {
+    render(<WorkflowDesignerPage project={null} />);
+
+    expect(screen.getByText('Select a project before opening the Workflow Designer.')).toBeInTheDocument();
+    expect(getWorkflows).not.toHaveBeenCalled();
+    expect(getWorkflow).not.toHaveBeenCalled();
+  });
+
+  it('loads the first workflow and renders the designer panels', async () => {
+    render(<WorkflowDesignerPage project={currentProject} />);
+
+    expect(await screen.findByRole('heading', { name: 'Workflow Designer' })).toBeInTheDocument();
+    expect(screen.getByText('Node palette')).toBeInTheDocument();
+    expect(screen.getByText('Workflow validation')).toBeInTheDocument();
+    expect(screen.getByText('Workflow properties')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('workflow-canvas')).toHaveAttribute('data-position', '80,80'));
+    expect(getWorkflows).toHaveBeenCalledWith({ project: 7 });
+    expect(getWorkflow).toHaveBeenCalledWith(4);
+  });
+
+  it('creates a default workflow when none exist', async () => {
+    vi.mocked(getWorkflows).mockResolvedValue({ page: '1', status: 'ok', description: '', count: 0, results: [] });
+
+    render(<WorkflowDesignerPage project={currentProject} />);
+
+    expect(await screen.findByText('No workflow nodes yet')).toBeInTheDocument();
+    expect(createWorkflow).toHaveBeenCalledWith({
+      project: 7,
+      name: 'Main Workflow',
+      description: 'Automation process flow',
+      status: 'draft',
+      nodes: [],
+      edges: [],
+    });
+  });
+
+  it('shows load errors and retries workflow loading', async () => {
+    vi.mocked(getWorkflows)
+      .mockRejectedValueOnce(new Error('Backend unavailable'))
+      .mockResolvedValueOnce({ page: '1', status: 'ok', description: '', count: 1, results: [workflow] });
+
+    render(<WorkflowDesignerPage project={currentProject} />);
+
+    expect(await screen.findByText('Unable to load the workflow from the backend.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    await waitFor(() => expect(getWorkflows).toHaveBeenCalledTimes(2));
+    expect(await screen.findByTestId('workflow-canvas')).toHaveAttribute('data-position', '80,80');
+  });
+
+  it('adds nodes, saves workflow settings, validates, simulates, and exports', async () => {
+    const clickMock = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+
+    render(<WorkflowDesignerPage project={currentProject} />);
+
+    await screen.findByTestId('workflow-canvas');
+    fireEvent.click(screen.getByRole('button', { name: 'Add Task Node' }));
+
+    await waitFor(() => expect(bulkUpdateWorkflow).toHaveBeenCalledWith(4, expect.objectContaining({
+      nodes: expect.arrayContaining([expect.objectContaining({ node_type: 'task', label: 'Task 2' })]),
+    })));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mock Save Settings' }));
+    await waitFor(() => expect(updateWorkflow).toHaveBeenCalledWith(4, {
+      name: 'Updated Workflow',
+      description: 'Updated process',
+      status: 'active',
+    }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Validate' }));
+    await waitFor(() => expect(validateWorkflow).toHaveBeenCalledWith(4));
+    expect(await screen.findByText('Workflow is valid!')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Simulate' }));
+    await waitFor(() => expect(simulateWorkflow).toHaveBeenCalledWith(4));
+    expect(await screen.findByText('Simulation completed: 3 steps.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    expect(URL.createObjectURL).toHaveBeenCalled();
+    expect(clickMock).toHaveBeenCalled();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:workflow');
+
+    clickMock.mockRestore();
+  });
+
+  it('blocks mutation controls for reviewers', async () => {
+    render(<WorkflowDesignerPage project={currentProject} isReviewer />);
+
+    await screen.findByTestId('workflow-canvas');
+    expect(screen.getByText('You have read-only access to this workflow. Switch to an owner or developer to make changes.')).toBeInTheDocument();
+    expect(screen.queryByText('Node palette')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save Workflow' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Auto Arrange' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mock Save Settings' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mock Workflow Drag' }));
+    expect(bulkUpdateWorkflow).not.toHaveBeenCalled();
   });
 
   it('persists once from drag stop instead of saving inside node change state updates', async () => {
