@@ -1,5 +1,6 @@
 // components/Workflow/WorkflowValidationPanel.tsx
 import { useState } from 'react';
+import { CheckCircle2, Minus, Plus, TriangleAlert, XCircle, type LucideIcon } from 'lucide-react';
 import type { WorkflowValidationResult, WorkflowSimulationResult, WorkflowValidationIssue } from '../../api/workflowApi';
 
 type WorkflowValidationPanelProps = {
@@ -14,9 +15,9 @@ type WorkflowValidationPanelProps = {
 
 type IssueSeverity = 'error' | 'warning';
 
-const issueIconMap: Record<IssueSeverity, string> = {
-  error: '✖',
-  warning: '⚠',
+const issueIconMap: Record<IssueSeverity, LucideIcon> = {
+  error: XCircle,
+  warning: TriangleAlert,
 };
 
 const issueColorMap: Record<IssueSeverity, string> = {
@@ -80,7 +81,8 @@ export function WorkflowValidationPanel({
       <div className="ff-validation-header" onClick={() => setIsExpanded(!isExpanded)}>
         <div className="ff-validation-status">
           <span className={`ff-validation-badge ${isValid ? 'pass' : 'fail'}`}>
-            {isValid ? '✓ Valid' : '✖ Invalid'}
+            {isValid ? <CheckCircle2 size={14} aria-hidden="true" /> : <XCircle size={14} aria-hidden="true" />}
+            {isValid ? 'Valid' : 'Invalid'}
           </span>
           {validationResult && (
             <span className="ff-validation-summary">
@@ -94,7 +96,7 @@ export function WorkflowValidationPanel({
           )}
         </div>
         <button className="ff-validation-toggle" type="button">
-          {isExpanded ? '−' : '+'}
+          {isExpanded ? <Minus size={14} aria-hidden="true" /> : <Plus size={14} aria-hidden="true" />}
         </button>
       </div>
 
@@ -142,7 +144,7 @@ export function WorkflowValidationPanel({
               <div className="ff-validation-issues">
                 {validationResult.errors.length === 0 && validationResult.warnings.length === 0 && (
                   <div className="ff-issue-item info">
-                    <span className="ff-issue-icon">✓</span>
+                    <span className="ff-issue-icon"><CheckCircle2 size={14} aria-hidden="true" /></span>
                     <span className="ff-issue-message">All validation checks passed!</span>
                   </div>
                 )}
@@ -179,7 +181,7 @@ export function WorkflowValidationPanel({
                   <span>End nodes reached</span>
                 </div>
                 <div className="ff-metric-item">
-                  <strong>{simulationResult.completed ? '✓' : '✗'}</strong>
+                  <strong>{simulationResult.completed ? <CheckCircle2 size={16} aria-hidden="true" /> : <XCircle size={16} aria-hidden="true" />}</strong>
                   <span>Completed</span>
                 </div>
                 <div className="ff-metric-item">
@@ -247,12 +249,12 @@ function ValidationIssueItem({
   severity: IssueSeverity;
   onSelectNode: (nodeId: string) => void;
 }) {
-  const icon = issueIconMap[severity];
+  const Icon = issueIconMap[severity];
   const color = issueColorMap[severity];
 
   return (
     <div className={`ff-issue-item ${severity}`}>
-      <span className="ff-issue-icon" style={{ color }}>{icon}</span>
+      <span className="ff-issue-icon" style={{ color }}><Icon size={14} aria-hidden="true" /></span>
       <span className="ff-issue-message">{issue.message}</span>
       {issue.node_id && (
         <button

@@ -47,6 +47,7 @@ const members = [
 
 describe('ProjectSettingsPage', () => {
   const onProjectSaved = vi.fn();
+  const onProjectDeleted = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -57,7 +58,7 @@ describe('ProjectSettingsPage', () => {
   });
 
   it('loads settings and renders all four query-linked tabs', async () => {
-    render(<ProjectSettingsPage project={currentProject} onProjectSaved={onProjectSaved} />);
+    render(<ProjectSettingsPage project={currentProject} onProjectSaved={onProjectSaved} onProjectDeleted={onProjectDeleted} />);
 
     expect(await screen.findByDisplayValue('ForgeFlow Demo')).toBeInTheDocument();
     expect(screen.getAllByRole('tab')).toHaveLength(4);
@@ -73,7 +74,7 @@ describe('ProjectSettingsPage', () => {
   it('saves edits across tabs and refreshes shared project state', async () => {
     const saved = { ...settings, name: 'Renamed Project', database_target: 'PostgreSQL-compatible' };
     vi.mocked(updateProjectSettings).mockResolvedValue(saved);
-    render(<ProjectSettingsPage project={currentProject} onProjectSaved={onProjectSaved} />);
+    render(<ProjectSettingsPage project={currentProject} onProjectSaved={onProjectSaved} onProjectDeleted={onProjectDeleted} />);
 
     fireEvent.change(await screen.findByLabelText('Project name'), { target: { value: ' Renamed Project ' } });
     fireEvent.click(screen.getByRole('tab', { name: /stack/i }));
@@ -97,7 +98,7 @@ describe('ProjectSettingsPage', () => {
   });
 
   it('resets unsaved edits to the last server snapshot', async () => {
-    render(<ProjectSettingsPage project={currentProject} onProjectSaved={onProjectSaved} />);
+    render(<ProjectSettingsPage project={currentProject} onProjectSaved={onProjectSaved} onProjectDeleted={onProjectDeleted} />);
     const nameInput = await screen.findByLabelText('Project name');
     fireEvent.change(nameInput, { target: { value: 'Unsaved name' } });
     fireEvent.click(screen.getByRole('button', { name: 'Reset Changes' }));
@@ -107,7 +108,7 @@ describe('ProjectSettingsPage', () => {
   });
 
   it('validates required fields, dates, and environment URLs before saving', async () => {
-    render(<ProjectSettingsPage project={currentProject} onProjectSaved={onProjectSaved} />);
+    render(<ProjectSettingsPage project={currentProject} onProjectSaved={onProjectSaved} onProjectDeleted={onProjectDeleted} />);
     await screen.findByLabelText('Project name');
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-10-01' } });
     fireEvent.change(screen.getByLabelText('Target end date'), { target: { value: '2026-09-30' } });
@@ -127,7 +128,7 @@ describe('ProjectSettingsPage', () => {
 
   it('renders reviewer settings as read-only', async () => {
     render(
-      <ProjectSettingsPage project={currentProject} currentUserRole="reviewer" isReviewer onProjectSaved={onProjectSaved} />,
+      <ProjectSettingsPage project={currentProject} currentUserRole="reviewer" isReviewer onProjectSaved={onProjectSaved} onProjectDeleted={onProjectDeleted} />,
     );
 
     expect(await screen.findByLabelText('Project name')).toBeDisabled();
@@ -145,7 +146,7 @@ describe('ProjectSettingsPage', () => {
     };
     vi.mocked(updateProjectSettings).mockResolvedValue(saved);
     window.history.replaceState({}, '', '/?tab=environments#project-settings');
-    render(<ProjectSettingsPage project={currentProject} onProjectSaved={onProjectSaved} />);
+    render(<ProjectSettingsPage project={currentProject} onProjectSaved={onProjectSaved} onProjectDeleted={onProjectDeleted} />);
 
     const urlInputs = await screen.findAllByLabelText('Application URL');
     const descriptions = screen.getAllByLabelText('Description');
@@ -159,7 +160,7 @@ describe('ProjectSettingsPage', () => {
   it('renders owner member controls and protects the last owner', async () => {
     window.history.replaceState({}, '', '/?tab=permissions#project-settings');
     render(
-      <ProjectSettingsPage project={currentProject} currentUserId={10} currentUserRole="owner" onProjectSaved={onProjectSaved} />,
+      <ProjectSettingsPage project={currentProject} currentUserId={10} currentUserRole="owner" onProjectSaved={onProjectSaved} onProjectDeleted={onProjectDeleted} />,
     );
 
     expect(await screen.findByText('Project Owner (you)')).toBeInTheDocument();
@@ -173,7 +174,7 @@ describe('ProjectSettingsPage', () => {
   it('shows disabled member controls to non-owners', async () => {
     window.history.replaceState({}, '', '/?tab=permissions#project-settings');
     render(
-      <ProjectSettingsPage project={currentProject} currentUserId={20} currentUserRole="developer" onProjectSaved={onProjectSaved} />,
+      <ProjectSettingsPage project={currentProject} currentUserId={20} currentUserRole="developer" onProjectSaved={onProjectSaved} onProjectDeleted={onProjectDeleted} />,
     );
 
     expect(await screen.findByText(/only project owners can invite/i)).toBeInTheDocument();
@@ -183,7 +184,7 @@ describe('ProjectSettingsPage', () => {
   });
 
   it('shows a no-project state without requesting settings', () => {
-    render(<ProjectSettingsPage project={null} onProjectSaved={onProjectSaved} />);
+    render(<ProjectSettingsPage project={null} onProjectSaved={onProjectSaved} onProjectDeleted={onProjectDeleted} />);
     expect(screen.getByText('Select a project before opening Project Settings.')).toBeInTheDocument();
     expect(getProjectSettings).not.toHaveBeenCalled();
   });

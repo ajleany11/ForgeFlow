@@ -2,6 +2,7 @@ import type { TimelineEvent } from '../../api/timelineApi';
 import type { Sprint } from '../../api/sprintsApi';
 import type { Milestone } from '../../api/milestonesApi';
 import type { Task } from '../../api/tasksApi';
+import { CheckCircle2, Circle, CircleDot, LoaderCircle, type LucideIcon } from 'lucide-react';
 
 type TimelineGanttProps = {
   events: TimelineEvent[];
@@ -70,11 +71,11 @@ const PRIORITY_COLOR: Record<string, string> = {
   low: '#34d399',
 };
 
-const STATUS_ICON: Record<string, string> = {
-  todo: '○',
-  in_progress: '◑',
-  in_review: '◕',
-  done: '●',
+const STATUS_ICON: Record<string, LucideIcon> = {
+  todo: Circle,
+  in_progress: LoaderCircle,
+  in_review: CircleDot,
+  done: CheckCircle2,
 };
 
 // ─── Sprint completion derived from tasks ─────────────────────────────────────
@@ -210,28 +211,32 @@ export function TimelineGantt({ events, sprints, milestones, tasks, isReviewer, 
               </div>
 
               {/* Task rows under this phase */}
-              {phaseTasks.map((task) => (
-                <div className="ff-timelinepage-gantt-row ff-timelinepage-gantt-row--task" key={task.id}>
-                  <span className="ff-timelinepage-gantt-label ff-timelinepage-task-label">
-                    <span style={{ color: PRIORITY_COLOR[task.priority] ?? '#aaa' }}>
-                      {STATUS_ICON[task.status] ?? '○'}
+              {phaseTasks.map((task) => {
+                const StatusIcon = STATUS_ICON[task.status] ?? Circle;
+
+                return (
+                  <div className="ff-timelinepage-gantt-row ff-timelinepage-gantt-row--task" key={task.id}>
+                    <span className="ff-timelinepage-gantt-label ff-timelinepage-task-label">
+                      <span style={{ color: PRIORITY_COLOR[task.priority] ?? '#aaa' }}>
+                        <StatusIcon size={14} aria-hidden="true" />
+                      </span>
+                      {task.title}
+                      {task.estimate && (
+                        <span className="ff-timelinepage-task-est">{task.estimate}h</span>
+                      )}
                     </span>
-                    {task.title}
-                    {task.estimate && (
-                      <span className="ff-timelinepage-task-est">{task.estimate}h</span>
-                    )}
-                  </span>
-                  <div className="ff-timelinepage-gantt-track ff-timelinepage-gantt-track--task">
-                    {task.due_date && (
-                      <span
-                        className="ff-timelinepage-task-due-marker"
-                        style={{ left: `${pos(task.due_date)}%`, '--task-color': PRIORITY_COLOR[task.priority] ?? '#aaa' } as React.CSSProperties}
-                        title={`Due: ${task.due_date}`}
-                      />
-                    )}
+                    <div className="ff-timelinepage-gantt-track ff-timelinepage-gantt-track--task">
+                      {task.due_date && (
+                        <span
+                          className="ff-timelinepage-task-due-marker"
+                          style={{ left: `${pos(task.due_date)}%`, '--task-color': PRIORITY_COLOR[task.priority] ?? '#aaa' } as React.CSSProperties}
+                          title={`Due: ${task.due_date}`}
+                        />
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           );
         })}
@@ -262,26 +267,30 @@ export function TimelineGantt({ events, sprints, milestones, tasks, isReviewer, 
         {unphasedTasks.some((t) => t.due_date) && (
           <>
             <div className="ff-timelinepage-gantt-section-label">Unphased tasks</div>
-            {unphasedTasks.filter((t) => t.due_date).map((task) => (
-              <div className="ff-timelinepage-gantt-row ff-timelinepage-gantt-row--task" key={task.id}>
-                <span className="ff-timelinepage-gantt-label ff-timelinepage-task-label">
-                  <span style={{ color: PRIORITY_COLOR[task.priority] ?? '#aaa' }}>
-                    {STATUS_ICON[task.status] ?? '○'}
+            {unphasedTasks.filter((t) => t.due_date).map((task) => {
+              const StatusIcon = STATUS_ICON[task.status] ?? Circle;
+
+              return (
+                <div className="ff-timelinepage-gantt-row ff-timelinepage-gantt-row--task" key={task.id}>
+                  <span className="ff-timelinepage-gantt-label ff-timelinepage-task-label">
+                    <span style={{ color: PRIORITY_COLOR[task.priority] ?? '#aaa' }}>
+                      <StatusIcon size={14} aria-hidden="true" />
+                    </span>
+                    {task.title}
+                    {task.estimate && (
+                      <span className="ff-timelinepage-task-est">{task.estimate}h</span>
+                    )}
                   </span>
-                  {task.title}
-                  {task.estimate && (
-                    <span className="ff-timelinepage-task-est">{task.estimate}h</span>
-                  )}
-                </span>
-                <div className="ff-timelinepage-gantt-track ff-timelinepage-gantt-track--task">
-                  <span
-                    className="ff-timelinepage-task-due-marker"
-                    style={{ left: `${pos(task.due_date!)}%`, '--task-color': PRIORITY_COLOR[task.priority] ?? '#aaa' } as React.CSSProperties}
-                    title={`Due: ${task.due_date}`}
-                  />
+                  <div className="ff-timelinepage-gantt-track ff-timelinepage-gantt-track--task">
+                    <span
+                      className="ff-timelinepage-task-due-marker"
+                      style={{ left: `${pos(task.due_date!)}%`, '--task-color': PRIORITY_COLOR[task.priority] ?? '#aaa' } as React.CSSProperties}
+                      title={`Due: ${task.due_date}`}
+                    />
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </>
         )}
       </div>
