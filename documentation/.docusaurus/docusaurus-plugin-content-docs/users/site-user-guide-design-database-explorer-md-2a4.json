@@ -1,0 +1,29 @@
+{
+  "id": "design/database-explorer",
+  "title": "Database Explorer",
+  "description": "Inspect the project ERD, fields, constraints, and relationships.",
+  "source": "@site/user-guide/design/database-explorer.md",
+  "sourceDirName": "design",
+  "slug": "/design/database-explorer",
+  "permalink": "/users/design/database-explorer",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "lastUpdatedAt": 1539502055000,
+  "frontMatter": {
+    "title": "Database Explorer",
+    "description": "Inspect the project ERD, fields, constraints, and relationships.",
+    "audience": "users",
+    "last_reviewed": "2026-07-03T00:00:00.000Z"
+  },
+  "sidebar": "userSidebar",
+  "previous": {
+    "title": "Models & Routing",
+    "permalink": "/users/design/models-routing"
+  },
+  "next": {
+    "title": "UI Builder",
+    "permalink": "/users/design/ui-builder"
+  }
+}

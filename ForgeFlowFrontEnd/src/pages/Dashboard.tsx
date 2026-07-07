@@ -1,5 +1,18 @@
 import React from 'react';
-import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
+import {
+  Blocks,
+  CheckCircle2,
+  CheckSquare,
+  Clock3,
+  Flag,
+  GitBranch,
+  Loader2,
+  Network,
+  Route,
+  Users,
+  XCircle,
+  type LucideIcon,
+} from 'lucide-react';
 import type { DashboardData, TimelineRow, TimelineSprint } from '../api/dashboardApi';
 
 // ─── Timeline date helpers (dashboard preview) ────────────────────────────────
@@ -144,6 +157,16 @@ const ALL_QUICK_STEPS: QuickActionItem[] = [
   },
 ];
 
+const quickStepIcons: Record<string, LucideIcon> = {
+  models: Route,
+  architecture: Network,
+  ui: Blocks,
+  tasks: CheckSquare,
+  milestones: Flag,
+  timeline: Clock3,
+  team: Users,
+};
+
 function getPendingSteps(data: DashboardData): QuickActionItem[] {
   const { stats } = data;
 
@@ -173,23 +196,27 @@ const QuickActions: React.FC<{ data: DashboardData; onNavigate: (page: string) =
         <span className="ff-quick-actions-tally">{pending.length} remaining</span>
       </div>
       <div className="ff-quick-actions-grid">
-        {pending.slice(0, 4).map((step) => (
-          <div className="ff-quick-action-card" key={step.id}>
-            <span className="ff-quick-action-step" aria-hidden="true">{ALL_QUICK_STEPS.findIndex((s) => s.id === step.id) + 1}</span>
-            <div className="ff-quick-action-body">
-              <span className="ff-feature-kicker">{step.kicker}</span>
-              <strong>{step.title}</strong>
-              <p>{step.description}</p>
+        {pending.slice(0, 4).map((step) => {
+          const StepIcon = quickStepIcons[step.id] || CheckCircle2;
+
+          return (
+            <div className="ff-quick-action-card" key={step.id}>
+              <span className="ff-quick-action-step" aria-hidden="true"><StepIcon size={16} /></span>
+              <div className="ff-quick-action-body">
+                <span className="ff-feature-kicker">{step.kicker}</span>
+                <strong>{step.title}</strong>
+                <p>{step.description}</p>
+              </div>
+              <button
+                className="ff-button ff-button-primary ff-quick-action-btn"
+                type="button"
+                onClick={() => onNavigate(step.page)}
+              >
+                {step.ctaLabel}
+              </button>
             </div>
-            <button
-              className="ff-button ff-button-primary ff-quick-action-btn"
-              type="button"
-              onClick={() => onNavigate(step.page)}
-            >
-              {step.ctaLabel}
-            </button>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </section>
   );
@@ -392,7 +419,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 : milestone.percent;
               return (
                 <div className="ff-milestone-item" key={milestone.title}>
-                  <span className="ff-milestone-icon" style={{ color: milestone.tone }}>M</span>
+                  <span className="ff-milestone-icon" style={{ color: milestone.tone }}><Flag size={18} aria-hidden="true" /></span>
                   <div>
                     <strong>{milestone.title}</strong>
                     <p>{milestone.date}</p>
@@ -450,7 +477,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               const isLatest = index === 0;
               const itemContent = (
                 <>
-                  <span className="ff-graph-icon" style={{ color: change.tone }}>G</span>
+                  <span className="ff-graph-icon" style={{ color: change.tone }}><GitBranch size={18} aria-hidden="true" /></span>
                   <div>
                     <strong>{change.title}</strong>
                     <p>{change.time}</p>

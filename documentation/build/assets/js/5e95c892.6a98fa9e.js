@@ -1,0 +1,1 @@
+"use strict";(self.webpackChunkforgeflow_documentation=self.webpackChunkforgeflow_documentation||[]).push([[9647],{83124(e,r,o){o.r(r),o.d(r,{default:()=>f});o(96540);var s=o(34164),n=o(18630),t=o(17153),u=o(22831),a=o(86185),c=o(74848);function f(e){return(0,c.jsx)(t.e3,{className:(0,s.A)(n.G.wrapper.docsPages),children:(0,c.jsx)(a.A,{children:(0,u.v)(e.route.routes)})})}}}]);

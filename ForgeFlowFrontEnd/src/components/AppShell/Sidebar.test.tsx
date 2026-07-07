@@ -42,7 +42,7 @@ describe('Sidebar settings navigation', () => {
     const onNavigate = renderSidebar();
 
     const mark = screen.getByRole('img', { name: 'ForgeFlow logo mark' });
-    expect(mark).toHaveStyle({ width: '40px', height: '40px' });
+    expect(mark).toHaveStyle({ width: '48px', height: '48px' });
 
     fireEvent.click(screen.getByRole('button', { name: /forgeflow logo mark forgeflow/i }));
     expect(onNavigate).toHaveBeenCalledWith('Dashboard');

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Search } from 'lucide-react';
+import { BellRing, ChevronDown, ChevronUp, FolderOpen, MailPlus, Plus, Search, UserPlus } from 'lucide-react';
 import type { Activity, ProjectInvitation, ProjectSummary } from '../../api/dashboardApi';
 import type { RememberedAccount } from '../../api/accountsStorage';
 import { searchProject, type SearchResultCategory } from '../../api/searchApi';
@@ -250,7 +250,7 @@ export const Header: React.FC<HeaderProps> = ({
           aria-haspopup="true"
           onClick={() => setIsProjectMenuOpen((isOpen) => !isOpen)}
         >
-          <span className="ff-project-icon">P</span>
+          <span className="ff-project-icon" aria-hidden="true"><FolderOpen size={16} /></span>
           <strong>{projectName || 'No project selected'}</strong>
           <span className="ff-chevron">{isProjectMenuOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}</span>
         </button>
@@ -261,7 +261,7 @@ export const Header: React.FC<HeaderProps> = ({
               <span>{projects.length} available</span>
             </div>
             <button type="button" className="ff-header-project-menu-create" onClick={handleOpenCreateProject}>
-              <span aria-hidden="true">+</span> Create new project
+              <Plus size={15} aria-hidden="true" /> Create new project
             </button>
             <div className="ff-header-project-menu-list">
               {projects.length > 0 ? projects.map((availableProject) => {
@@ -346,7 +346,7 @@ export const Header: React.FC<HeaderProps> = ({
             className="ff-icon-button ff-notification-button"
             onClick={handleToggleNotifications}
           >
-            <span className="ff-notification-mark" aria-hidden="true">N</span>
+            <span className="ff-notification-mark" aria-hidden="true"><BellRing size={16} /></span>
             <span className="ff-notification-label">Notifications</span>
             {unseenNotificationCount > 0 && <span className="ff-notification-badge">{unseenNotificationCount}</span>}
           </button>
@@ -360,7 +360,7 @@ export const Header: React.FC<HeaderProps> = ({
                 {pendingInvitations.map((invitation) => (
                   <article className="ff-notification-item ff-invite-item" key={`invite-${invitation.id}`}>
                     <span className="ff-avatar ff-avatar-small" style={{ background: '#6546d8' }}>
-                      {invitation.project_name.slice(0, 2).toUpperCase()}
+                      <MailPlus size={14} aria-hidden="true" />
                     </span>
                     <div>
                       <p>
@@ -458,7 +458,7 @@ export const Header: React.FC<HeaderProps> = ({
                 )}
               </div>
               <button type="button" className="ff-header-account-menu-create" onClick={handleAddAccount}>
-                <span aria-hidden="true">+</span> Add another account
+                <UserPlus size={15} aria-hidden="true" /> Add another account
               </button>
               <button type="button" className="ff-header-account-menu-logout" onClick={handleLogout}>
                 Log out

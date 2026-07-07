@@ -1,0 +1,29 @@
+{
+  "id": "design/models-routing",
+  "title": "Models & Routing",
+  "description": "Define application models, fields, relationships, and routes.",
+  "source": "@site/user-guide/design/models-routing.md",
+  "sourceDirName": "design",
+  "slug": "/design/models-routing",
+  "permalink": "/users/design/models-routing",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "lastUpdatedAt": 1539502055000,
+  "frontMatter": {
+    "title": "Models & Routing",
+    "description": "Define application models, fields, relationships, and routes.",
+    "audience": "users",
+    "last_reviewed": "2026-07-03T00:00:00.000Z"
+  },
+  "sidebar": "userSidebar",
+  "previous": {
+    "title": "Architecture Designer",
+    "permalink": "/users/design/architecture"
+  },
+  "next": {
+    "title": "Database Explorer",
+    "permalink": "/users/design/database-explorer"
+  }
+}

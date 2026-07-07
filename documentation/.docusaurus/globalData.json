@@ -1,0 +1,232 @@
+{
+  "docusaurus-plugin-content-docs": {
+    "users": {
+      "path": "/users",
+      "versions": [
+        {
+          "name": "current",
+          "label": "Next",
+          "isLast": true,
+          "path": "/users",
+          "mainDocId": "intro",
+          "docs": [
+            {
+              "id": "collaboration/discussions-activity-and-team",
+              "path": "/users/collaboration/discussions-activity-and-team",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "collaboration/tasks-and-sprints",
+              "path": "/users/collaboration/tasks-and-sprints",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "collaboration/timeline-and-milestones",
+              "path": "/users/collaboration/timeline-and-milestones",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "concepts/roles-and-permissions",
+              "path": "/users/concepts/roles-and-permissions",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "design/api-designer",
+              "path": "/users/design/api-designer",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "design/architecture",
+              "path": "/users/design/architecture",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "design/database-explorer",
+              "path": "/users/design/database-explorer",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "design/models-routing",
+              "path": "/users/design/models-routing",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "design/ui-builder",
+              "path": "/users/design/ui-builder",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "design/workflows",
+              "path": "/users/design/workflows",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "development/code-generation",
+              "path": "/users/development/code-generation",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "development/git-and-deployments",
+              "path": "/users/development/git-and-deployments",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "getting-started/accounts-and-projects",
+              "path": "/users/getting-started/accounts-and-projects",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "getting-started/first-application",
+              "path": "/users/getting-started/first-application",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "glossary",
+              "path": "/users/glossary",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "intro",
+              "path": "/users/",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "product/dashboard",
+              "path": "/users/product/dashboard",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "settings/project-settings",
+              "path": "/users/settings/project-settings",
+              "sidebar": "userSidebar"
+            },
+            {
+              "id": "troubleshooting",
+              "path": "/users/troubleshooting",
+              "sidebar": "userSidebar"
+            }
+          ],
+          "draftIds": [],
+          "sidebars": {
+            "userSidebar": {
+              "link": {
+                "path": "/users/",
+                "label": "intro"
+              }
+            }
+          }
+        }
+      ],
+      "breadcrumbs": true
+    },
+    "developers": {
+      "path": "/developers",
+      "versions": [
+        {
+          "name": "current",
+          "label": "Next",
+          "isLast": true,
+          "path": "/developers",
+          "mainDocId": "intro",
+          "docs": [
+            {
+              "id": "api/overview",
+              "path": "/developers/api/overview",
+              "sidebar": "developerSidebar"
+            },
+            {
+              "id": "api/schema",
+              "path": "/developers/api/schema",
+              "sidebar": "developerSidebar"
+            },
+            {
+              "id": "architecture/backend",
+              "path": "/developers/architecture/backend",
+              "sidebar": "developerSidebar"
+            },
+            {
+              "id": "architecture/data-and-permissions",
+              "path": "/developers/architecture/data-and-permissions",
+              "sidebar": "developerSidebar"
+            },
+            {
+              "id": "architecture/frontend",
+              "path": "/developers/architecture/frontend",
+              "sidebar": "developerSidebar"
+            },
+            {
+              "id": "architecture/graph-canvases",
+              "path": "/developers/architecture/graph-canvases",
+              "sidebar": "developerSidebar"
+            },
+            {
+              "id": "architecture/system-overview",
+              "path": "/developers/architecture/system-overview",
+              "sidebar": "developerSidebar"
+            },
+            {
+              "id": "contributing",
+              "path": "/developers/contributing",
+              "sidebar": "developerSidebar"
+            },
+            {
+              "id": "generator/generated-package",
+              "path": "/developers/generator/generated-package",
+              "sidebar": "developerSidebar"
+            },
+            {
+              "id": "generator/overview",
+              "path": "/developers/generator/overview",
+              "sidebar": "developerSidebar"
+            },
+            {
+              "id": "intro",
+              "path": "/developers/",
+              "sidebar": "developerSidebar"
+            },
+            {
+              "id": "release-checklist",
+              "path": "/developers/release-checklist",
+              "sidebar": "developerSidebar"
+            },
+            {
+              "id": "setup/local-development",
+              "path": "/developers/setup/local-development",
+              "sidebar": "developerSidebar"
+            },
+            {
+              "id": "testing",
+              "path": "/developers/testing",
+              "sidebar": "developerSidebar"
+            },
+            {
+              "id": "troubleshooting",
+              "path": "/developers/troubleshooting",
+              "sidebar": "developerSidebar"
+            }
+          ],
+          "draftIds": [],
+          "sidebars": {
+            "developerSidebar": {
+              "link": {
+                "path": "/developers/",
+                "label": "intro"
+              }
+            }
+          }
+        }
+      ],
+      "breadcrumbs": true
+    }
+  },
+  "@cmfcmf/docusaurus-search-local": {
+    "default": {
+      "titleBoost": 5,
+      "contentBoost": 1,
+      "tagsBoost": 3,
+      "parentCategoriesBoost": 2,
+      "indexDocSidebarParentCategories": 0,
+      "maxSearchResults": 8
+    }
+  }
+}
