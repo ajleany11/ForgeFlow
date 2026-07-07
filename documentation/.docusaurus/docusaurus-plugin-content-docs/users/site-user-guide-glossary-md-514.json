@@ -1,0 +1,25 @@
+{
+  "id": "glossary",
+  "title": "Glossary",
+  "description": "Definitions for the main ForgeFlow product and generation concepts.",
+  "source": "@site/user-guide/glossary.md",
+  "sourceDirName": ".",
+  "slug": "/glossary",
+  "permalink": "/users/glossary",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "lastUpdatedAt": 1539502055000,
+  "frontMatter": {
+    "title": "Glossary",
+    "description": "Definitions for the main ForgeFlow product and generation concepts.",
+    "audience": "users",
+    "last_reviewed": "2026-07-03T00:00:00.000Z"
+  },
+  "sidebar": "userSidebar",
+  "previous": {
+    "title": "Troubleshooting",
+    "permalink": "/users/troubleshooting"
+  }
+}

@@ -1,0 +1,7 @@
+﻿{
+    "url":  "http://127.0.0.1:8080",
+    "port":  8080,
+    "database":  "C:\\Users\\ggreene\\Desktop\\ForgeFlow\\var\\demo\\demo.sqlite3",
+    "secret":  "xuEL7pjJBuaPQfUMVtMYdu7Z2PjUPd_4HMEpcMNBEsmiUnm2XNQDDfgrOD8mKE-8",
+    "baseline":  "C:\\Users\\ggreene\\Desktop\\ForgeFlow\\var\\demo\\demo.baseline.sqlite3"
+}

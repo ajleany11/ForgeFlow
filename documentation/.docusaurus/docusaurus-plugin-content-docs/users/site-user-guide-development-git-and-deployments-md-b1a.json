@@ -1,0 +1,29 @@
+{
+  "id": "development/git-and-deployments",
+  "title": "Git Integration and Deployments",
+  "description": "Connect project repository metadata and review deployment readiness.",
+  "source": "@site/user-guide/development/git-and-deployments.md",
+  "sourceDirName": "development",
+  "slug": "/development/git-and-deployments",
+  "permalink": "/users/development/git-and-deployments",
+  "draft": false,
+  "unlisted": false,
+  "tags": [],
+  "version": "current",
+  "lastUpdatedAt": 1539502055000,
+  "frontMatter": {
+    "title": "Git Integration and Deployments",
+    "description": "Connect project repository metadata and review deployment readiness.",
+    "audience": "users",
+    "last_reviewed": "2026-07-03T00:00:00.000Z"
+  },
+  "sidebar": "userSidebar",
+  "previous": {
+    "title": "Code Generation",
+    "permalink": "/users/development/code-generation"
+  },
+  "next": {
+    "title": "Project Settings",
+    "permalink": "/users/settings/project-settings"
+  }
+}
