@@ -129,12 +129,86 @@ describe('ArchitectureDesignerPage', () => {
     vi.mocked(updateArchitectureCanvas).mockImplementation(async (_id, payload) => ({ ...canvas, ...payload }));
   });
 
+  it('shows a project-required state without calling the canvas API', () => {
+    render(<ArchitectureDesignerPage project={null} />);
+
+    expect(screen.getByText('Select a project before opening the Architecture Designer.')).toBeInTheDocument();
+    expect(getArchitectureCanvases).not.toHaveBeenCalled();
+    expect(getArchitectureCanvas).not.toHaveBeenCalled();
+    expect(createArchitectureCanvas).not.toHaveBeenCalled();
+  });
+
+  it('creates an empty architecture canvas when the project has no canvas yet', async () => {
+    vi.mocked(getArchitectureCanvases).mockResolvedValue([]);
+    vi.mocked(createArchitectureCanvas).mockResolvedValue({ ...canvas, nodes: [], edges: [], node_count: 0, edge_count: 0 });
+
+    render(<ArchitectureDesignerPage project={currentProject} />);
+
+    await waitFor(() => expect(createArchitectureCanvas).toHaveBeenCalledWith({
+      project: 7,
+      name: 'Application Architecture',
+      canvas_type: 'architecture',
+      nodes: [],
+      edges: [],
+      viewport: { x: 0, y: 0, zoom: 1 },
+    }));
+  });
+
+  it('shows load errors and retries the canvas request', async () => {
+    vi.mocked(getArchitectureCanvases)
+      .mockRejectedValueOnce(new Error('Backend unavailable'))
+      .mockResolvedValueOnce([canvas]);
+
+    render(<ArchitectureDesignerPage project={currentProject} />);
+
+    expect(await screen.findByText('Unable to load the architecture canvas from the backend.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    await waitFor(() => expect(getArchitectureCanvases).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('API Gateway')).toBeInTheDocument();
+  });
+
   it('loads architecture nodes into the shared React Flow canvas', async () => {
     render(<ArchitectureDesignerPage project={currentProject} />);
     expect(await screen.findByText('API Gateway')).toBeInTheDocument();
     expect(screen.getByText('Order Service')).toBeInTheDocument();
     expect(screen.getByTestId('react-flow-controls')).toBeInTheDocument();
     expect(getArchitectureCanvases).toHaveBeenCalledWith(7);
+  });
+
+  it('adds, edits, and deletes architecture nodes through the details panel', async () => {
+    render(<ArchitectureDesignerPage project={currentProject} />);
+
+    await screen.findByText('API Gateway');
+    fireEvent.click(screen.getByRole('button', { name: /Add Node/ }));
+    fireEvent.change(screen.getByPlaceholderText('Customer API'), { target: { value: 'Worker Queue' } });
+    fireEvent.change(screen.getByPlaceholderText('What this component owns or depends on'), { target: { value: 'Processes jobs.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Node' }));
+
+    await waitFor(() => expect(updateArchitectureCanvas).toHaveBeenCalledWith(12, expect.objectContaining({
+      nodes: expect.arrayContaining([expect.objectContaining({
+        data: expect.objectContaining({ title: 'Worker Queue', description: 'Processes jobs.' }),
+      })]),
+    })));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select API Gateway' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByDisplayValue('API Gateway'), { target: { value: 'Edge API' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Node' }));
+
+    await waitFor(() => expect(updateArchitectureCanvas).toHaveBeenCalledWith(12, expect.objectContaining({
+      nodes: expect.arrayContaining([expect.objectContaining({
+        id: 'api',
+        data: expect.objectContaining({ title: 'Edge API' }),
+      })]),
+    })));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Select Edge API' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => expect(updateArchitectureCanvas).toHaveBeenCalledWith(12, expect.objectContaining({
+      nodes: expect.not.arrayContaining([expect.objectContaining({ id: 'api' })]),
+    })));
   });
 
   it('persists handle connections with the existing payload shape', async () => {
