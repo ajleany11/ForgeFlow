@@ -1542,6 +1542,8 @@ class DashboardMetricsView(APIView):
                     'date': milestone.date.strftime('%b %d, %Y'),
                     'percent': milestone.percent,
                     'tone': milestone.tone,
+                    'task_count': milestone.tasks.count(),
+                    'done_count': milestone.tasks.filter(status='done').count(),
                 }
                 for milestone in milestones
             ],

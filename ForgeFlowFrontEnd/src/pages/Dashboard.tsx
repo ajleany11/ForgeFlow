@@ -386,17 +386,27 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <section className="ff-card ff-milestone-card">
           <h2>Upcoming Milestones</h2>
           <div className="ff-milestone-list">
-            {data.milestones.length > 0 ? data.milestones.map((milestone) => (
-              <div className="ff-milestone-item" key={milestone.title}>
-                <span className="ff-milestone-icon" style={{ color: milestone.tone }}>M</span>
-                <div>
-                  <strong>{milestone.title}</strong>
-                  <p>{milestone.date}</p>
+            {data.milestones.length > 0 ? data.milestones.map((milestone) => {
+              const pct = milestone.task_count > 0
+                ? Math.round((milestone.done_count / milestone.task_count) * 100)
+                : milestone.percent;
+              return (
+                <div className="ff-milestone-item" key={milestone.title}>
+                  <span className="ff-milestone-icon" style={{ color: milestone.tone }}>M</span>
+                  <div>
+                    <strong>{milestone.title}</strong>
+                    <p>{milestone.date}</p>
+                    {milestone.task_count > 0 && (
+                      <small style={{ color: 'var(--ff-muted)', fontSize: '11px' }}>
+                        {milestone.done_count}/{milestone.task_count} tasks
+                      </small>
+                    )}
+                  </div>
+                  <span>{pct}%</span>
+                  <div className="ff-progress slim"><span style={{ width: `${pct}%`, background: milestone.tone }} /></div>
                 </div>
-                <span>{milestone.percent}%</span>
-                <div className="ff-progress slim"><span style={{ width: `${milestone.percent}%`, background: milestone.tone }} /></div>
-              </div>
-            )) : <EmptyState message="No milestones yet." />}
+              );
+            }) : <EmptyState message="No milestones yet." />}
           </div>
           <a className="ff-link" href="#milestones" onClick={(e) => { e.preventDefault(); onNavigate('Milestones'); }}>View all milestones {'->'}</a>
         </section>

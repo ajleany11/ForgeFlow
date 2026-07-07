@@ -47,6 +47,8 @@ export type Milestone = {
   date: string;
   percent: number;
   tone: string;
+  task_count: number;
+  done_count: number;
 };
 
 export type KanbanCard = {
@@ -189,11 +191,11 @@ export const fallbackDashboardData: DashboardData = {
     { avatar: "CI", color: "#6d55d8", name: "Build #1024", action: "completed successfully", time: "2 hours ago", tag: "Build", tagTone: "green" },
   ],
   milestones: [
-    { title: "API Integration", date: "Jul 20, 2024", percent: 60, tone: "#6a45d8" },
-    { title: "User Management", date: "Jul 28, 2024", percent: 30, tone: "#6a45d8" },
-    { title: "Frontend Complete", date: "Aug 12, 2024", percent: 15, tone: "#527fdc" },
-    { title: "Testing Complete", date: "Aug 20, 2024", percent: 0, tone: "#8c5cf6" },
-    { title: "Deployment", date: "Aug 28, 2024", percent: 0, tone: "#4cbf7c" },
+    { title: "API Integration", date: "Jul 20, 2024", percent: 60, tone: "#6a45d8", task_count: 0, done_count: 0 },
+    { title: "User Management", date: "Jul 28, 2024", percent: 30, tone: "#6a45d8", task_count: 0, done_count: 0 },
+    { title: "Frontend Complete", date: "Aug 12, 2024", percent: 15, tone: "#527fdc", task_count: 0, done_count: 0 },
+    { title: "Testing Complete", date: "Aug 20, 2024", percent: 0, tone: "#8c5cf6", task_count: 0, done_count: 0 },
+    { title: "Deployment", date: "Aug 28, 2024", percent: 0, tone: "#4cbf7c", task_count: 0, done_count: 0 },
   ],
   kanbanColumns: [
     {
