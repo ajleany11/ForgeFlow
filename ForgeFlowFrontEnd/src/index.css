@@ -7701,6 +7701,38 @@ a.ff-graph-item-active:hover {
   margin-top: 2px;
 }
 
+.ff-milestonespage-task-label {
+  font-size: 11px;
+  color: var(--ff-muted);
+}
+
+.ff-milestone-task-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--ff-card-bg);
+  border: 1px solid var(--ff-border);
+  font-size: 13px;
+}
+
+.ff-milestone-task-info > span {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ff-muted);
+}
+
+.ff-milestone-task-info > strong {
+  color: var(--ff-text);
+}
+
+.ff-milestone-task-info > small {
+  font-size: 11px;
+  color: var(--ff-muted);
+}
+
 .ff-milestonespage-percent {
   font-size: 12px;
   font-weight: 700;

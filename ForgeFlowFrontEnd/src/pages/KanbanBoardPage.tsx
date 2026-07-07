@@ -11,6 +11,7 @@ import {
 } from '../api/tasksApi';
 import { getSprints, type Sprint } from '../api/sprintsApi';
 import { getTimelineEvents, type TimelineEvent } from '../api/timelineApi';
+import { getMilestones, type Milestone } from '../api/milestonesApi';
 import { getProjectMembers, type ProjectSummary, type TeamMember } from '../api/dashboardApi';
 import { TaskCard } from '../components/Tasks/TaskCard';
 import { TaskFormModal } from '../components/Tasks/TaskFormModal';
@@ -26,6 +27,7 @@ export function KanbanBoardPage({ project, isReviewer = false }: KanbanBoardPage
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [sprints, setSprints] = useState<Sprint[]>([]);
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
+  const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -39,21 +41,24 @@ export function KanbanBoardPage({ project, isReviewer = false }: KanbanBoardPage
       setMembers([]);
       setSprints([]);
       setTimelineEvents([]);
+      setMilestones([]);
       return;
     }
     setIsLoading(true);
     setError(null);
     try {
-      const [nextBoard, nextMembers, nextSprints, nextPhases] = await Promise.all([
+      const [nextBoard, nextMembers, nextSprints, nextPhases, nextMilestones] = await Promise.all([
         getKanbanBoard(projectId),
         getProjectMembers(projectId),
         getSprints(projectId),
         getTimelineEvents(projectId),
+        getMilestones(projectId),
       ]);
       setBoard(nextBoard);
       setMembers(nextMembers);
       setSprints(nextSprints);
       setTimelineEvents(nextPhases);
+      setMilestones(nextMilestones);
     } catch {
       setError('Unable to load the task board from the backend.');
     } finally {
@@ -176,6 +181,7 @@ export function KanbanBoardPage({ project, isReviewer = false }: KanbanBoardPage
           members={members}
           sprints={sprints}
           timelineEvents={timelineEvents}
+          milestones={milestones}
           isSubmitting={isSubmitting}
           onClose={() => { setIsFormOpen(false); setEditingTask(null); }}
           onSubmit={editingTask ? handleUpdateTask : handleCreateTask}

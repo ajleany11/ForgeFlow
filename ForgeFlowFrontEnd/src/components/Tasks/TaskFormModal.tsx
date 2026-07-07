@@ -10,6 +10,7 @@ import {
 } from '../../api/tasksApi';
 import type { Sprint } from '../../api/sprintsApi';
 import type { TimelineEvent } from '../../api/timelineApi';
+import type { Milestone } from '../../api/milestonesApi';
 import type { TeamMember } from '../../api/dashboardApi';
 
 type TaskFormModalProps = {
@@ -17,6 +18,7 @@ type TaskFormModalProps = {
   members: TeamMember[];
   sprints: Sprint[];
   timelineEvents: TimelineEvent[];
+  milestones: Milestone[];
   isSubmitting: boolean;
   onClose: () => void;
   onSubmit: (payload: CreateTaskPayload) => Promise<void>;
@@ -30,6 +32,7 @@ export function TaskFormModal({
   members,
   sprints,
   timelineEvents,
+  milestones,
   isSubmitting,
   onClose,
   onSubmit,
@@ -42,6 +45,7 @@ export function TaskFormModal({
   const [ownerId, setOwnerId] = useState(task?.owner ? String(task.owner) : '');
   const [sprintId, setSprintId] = useState(task?.sprint ? String(task.sprint) : '');
   const [timelineEventId, setTimelineEventId] = useState(task?.timeline_event ? String(task.timeline_event) : '');
+  const [milestoneId, setMilestoneId] = useState(task?.milestone ? String(task.milestone) : '');
   const [estimate, setEstimate] = useState(task?.estimate ? String(task.estimate) : '');
   const [labelsText, setLabelsText] = useState(task?.labels.join(', ') ?? '');
   const [dueDate, setDueDate] = useState(task?.due_date ?? '');
@@ -64,6 +68,7 @@ export function TaskFormModal({
         owner: ownerId ? Number(ownerId) : null,
         sprint: sprintId ? Number(sprintId) : null,
         timeline_event: timelineEventId ? Number(timelineEventId) : null,
+        milestone: milestoneId ? Number(milestoneId) : null,
         estimate: estimate ? Number(estimate) : null,
         labels: labelsText.split(',').map((l) => l.trim()).filter(Boolean),
         due_date: dueDate || null,
@@ -171,6 +176,16 @@ export function TaskFormModal({
                 <option key={te.id} value={te.id}>
                   {te.label} ({te.start_date} → {te.end_date})
                 </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            <span>Milestone</span>
+            <select disabled={isSubmitting} value={milestoneId} onChange={(e) => setMilestoneId(e.target.value)}>
+              <option value="">No milestone</option>
+              {milestones.map((m) => (
+                <option key={m.id} value={m.id}>{m.title}</option>
               ))}
             </select>
           </label>

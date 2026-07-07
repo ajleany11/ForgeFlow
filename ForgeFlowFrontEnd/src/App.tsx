@@ -568,7 +568,7 @@ const App: React.FC = () => {
       ) : activePage === 'UI Builder' ? (
         <UIBuilderPage project={currentProject} isReviewer={isReviewer} />
       ) : activePage === 'Milestones' ? (
-        <MilestonesPage project={currentProject} isReviewer={isReviewer} />
+        <MilestonesPage project={currentProject} isReviewer={isReviewer} isActive={activePage === 'Milestones'} />
       ) : activePage === 'Timeline' ? (
         <TimelinePage project={currentProject} isReviewer={isReviewer} isActive={activePage === 'Timeline'} />
       ) : activePage === 'Deployments' ? (

@@ -15,9 +15,10 @@ import { MilestoneFormModal } from '../components/Milestones/MilestoneFormModal'
 type MilestonesPageProps = {
   project: ProjectSummary | null;
   isReviewer?: boolean;
+  isActive?: boolean;
 };
 
-export function MilestonesPage({ project, isReviewer = false }: MilestonesPageProps) {
+export function MilestonesPage({ project, isReviewer = false, isActive = false }: MilestonesPageProps) {
   const projectId = project?.id;
   const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -47,11 +48,10 @@ export function MilestonesPage({ project, isReviewer = false }: MilestonesPagePr
   }, [projectId]);
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      void loadMilestones();
-    }, 0);
+    if (!isActive) return;
+    const timeoutId = window.setTimeout(() => { void loadMilestones(); }, 0);
     return () => window.clearTimeout(timeoutId);
-  }, [loadMilestones]);
+  }, [isActive, loadMilestones]);
 
   const handleCreateMilestone = async (payload: CreateMilestonePayload) => {
     if (!projectId) return;

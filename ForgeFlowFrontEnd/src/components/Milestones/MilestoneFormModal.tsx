@@ -4,7 +4,6 @@ import axios from 'axios';
 import type { CreateMilestonePayload, Milestone } from '../../api/milestonesApi';
 
 type MilestoneFormModalProps = {
-  /** When provided, the form edits this milestone instead of creating a new one. */
   milestone?: Milestone | null;
   isSubmitting: boolean;
   onClose: () => void;
@@ -21,6 +20,7 @@ const toneOptions = [
 
 export function MilestoneFormModal({ milestone = null, isSubmitting, onClose, onSubmit }: MilestoneFormModalProps) {
   const isEditing = milestone !== null;
+  const hasTasks = (milestone?.task_count ?? 0) > 0;
   const [title, setTitle] = useState(milestone?.title || '');
   const [date, setDate] = useState(milestone?.date || '');
   const [percent, setPercent] = useState(milestone?.percent ?? 0);
@@ -42,9 +42,11 @@ export function MilestoneFormModal({ milestone = null, isSubmitting, onClose, on
       await onSubmit({
         title: trimmedTitle,
         date,
-        percent: Math.min(100, Math.max(0, Number(percent) || 0)),
+        ...(hasTasks ? {} : {
+          percent: Math.min(100, Math.max(0, Number(percent) || 0)),
+          completed,
+        }),
         tone,
-        completed,
       });
     } catch (submitError) {
       const serverMessage = axios.isAxiosError(submitError)
@@ -98,17 +100,40 @@ export function MilestoneFormModal({ milestone = null, isSubmitting, onClose, on
           {errors.date && <small id="milestone-date-error">{errors.date}</small>}
         </label>
 
-        <label>
-          <span>Completion</span>
-          <input
-            type="number"
-            min={0}
-            max={100}
-            disabled={isSubmitting}
-            value={percent}
-            onChange={(event) => setPercent(Number(event.target.value))}
-          />
-        </label>
+        {hasTasks ? (
+          <div className="ff-milestone-task-info">
+            <span>Progress from tasks</span>
+            <strong>
+              {milestone!.done_count} of {milestone!.task_count} tasks done
+              &nbsp;({Math.round((milestone!.done_count / milestone!.task_count) * 100)}%)
+            </strong>
+            <small>Completion is auto-calculated from linked tasks.</small>
+          </div>
+        ) : (
+          <>
+            <label>
+              <span>Completion</span>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                disabled={isSubmitting}
+                value={percent}
+                onChange={(event) => setPercent(Number(event.target.value))}
+              />
+            </label>
+
+            <label className="ff-milestonespage-checkbox-row">
+              <input
+                type="checkbox"
+                disabled={isSubmitting}
+                checked={completed}
+                onChange={(event) => setCompleted(event.target.checked)}
+              />
+              <span>Mark as completed</span>
+            </label>
+          </>
+        )}
 
         <label>
           <span>Color</span>
@@ -117,16 +142,6 @@ export function MilestoneFormModal({ milestone = null, isSubmitting, onClose, on
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
           </select>
-        </label>
-
-        <label className="ff-milestonespage-checkbox-row">
-          <input
-            type="checkbox"
-            disabled={isSubmitting}
-            checked={completed}
-            onChange={(event) => setCompleted(event.target.checked)}
-          />
-          <span>Mark as completed</span>
         </label>
 
         {errors.form && <div className="ff-model-form-error" role="alert">{errors.form}</div>}

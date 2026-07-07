@@ -711,6 +711,17 @@ class ProjectViewSet(viewsets.ModelViewSet):
             )
         return None
 
+    def _validate_task_milestone(self, milestone, project):
+        """Ensure the assigned milestone belongs to this project."""
+        if milestone is None:
+            return None
+        if milestone.project_id != project.id:
+            return Response(
+                {'detail': f'Milestone "{milestone.title}" does not belong to this project.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return None
+
     @action(detail=True, methods=['get', 'post'], url_path='tasks')
     def tasks(self, request, pk=None):
         """
@@ -719,7 +730,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         """
         project = self.get_object()
         if request.method == 'GET':
-            serializer = TaskSerializer(project.tasks.select_related('owner', 'sprint', 'timeline_event').all(), many=True)
+            serializer = TaskSerializer(project.tasks.select_related('owner', 'sprint', 'timeline_event', 'milestone').all(), many=True)
             return Response(serializer.data)
         assert_project_write_access(project, request.user)
         serializer = TaskSerializer(data=request.data)
@@ -739,6 +750,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
             )
             if timeline_error:
                 return timeline_error
+            milestone_error = self._validate_task_milestone(
+                serializer.validated_data.get('milestone'), project
+            )
+            if milestone_error:
+                return milestone_error
             target_status = serializer.validated_data.get('status', 'todo')
             next_position = Task.objects.filter(project=project, status=target_status).count()
             task = serializer.save(project=project, position=next_position)
@@ -792,6 +808,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
             )
             if timeline_error:
                 return timeline_error
+            milestone_error = self._validate_task_milestone(
+                serializer.validated_data.get('milestone'), project
+            )
+            if milestone_error:
+                return milestone_error
             updated_task = serializer.save()
             if partial and 'status' in request.data:
                 self._log_activity(
@@ -963,7 +984,8 @@ class ProjectViewSet(viewsets.ModelViewSet):
         """
         project = self.get_object()
         if request.method == 'GET':
-            return Response(MilestoneSerializer(project.milestones.all(), many=True).data)
+            qs = project.milestones.prefetch_related('tasks')
+            return Response(MilestoneSerializer(qs, many=True).data)
         assert_project_write_access(project, request.user)
         serializer = MilestoneSerializer(data=request.data)
         if serializer.is_valid():
@@ -1385,7 +1407,7 @@ class DashboardMetricsView(APIView):
 
         members = project.members.select_related('user')
         tasks = project.tasks.select_related('owner').all()
-        milestones = project.milestones.order_by('date')
+        milestones = project.milestones.prefetch_related('tasks').order_by('date')
         sprint = project.sprints.order_by('-start_date').first()
         graph_changes = project.graph_changes.order_by('-created_at')[:4]
         timeline_rows = project.timeline_rows.order_by('start_date')
@@ -1557,6 +1579,8 @@ class DashboardMetricsView(APIView):
                     'date': m.date.isoformat(),
                     'color': m.tone,
                     'completed': m.completed,
+                    'task_count': m.tasks.count(),
+                    'done_count': m.tasks.filter(status='done').count(),
                 }
                 for m in milestones
             ],

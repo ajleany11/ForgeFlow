@@ -14,6 +14,8 @@ export type Task = {
   sprint_name: string | null;
   timeline_event: number | null;
   timeline_event_label: string | null;
+  milestone: number | null;
+  milestone_title: string | null;
   title: string;
   description: string;
   status: TaskStatus;
@@ -71,6 +73,7 @@ export type CreateTaskPayload = {
   owner?: number | null;
   sprint?: number | null;
   timeline_event?: number | null;
+  milestone?: number | null;
   estimate?: number | null;
   labels?: string[];
   due_date?: string | null;

@@ -364,33 +364,23 @@ class TaskSerializer(serializers.ModelSerializer):
     owner_full_name = serializers.CharField(source='owner.get_full_name', read_only=True)
     sprint_name = serializers.CharField(source='sprint.name', read_only=True, default=None)
     timeline_event_label = serializers.CharField(source='timeline_event.label', read_only=True, default=None)
+    milestone_title = serializers.CharField(source='milestone.title', read_only=True, default=None)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     priority_display = serializers.CharField(source='get_priority_display', read_only=True)
 
     class Meta:
         model = Task
         fields = [
-            'id',
-            'project',
-            'owner',
-            'owner_name',
-            'owner_full_name',
-            'sprint',
-            'sprint_name',
-            'timeline_event',
-            'timeline_event_label',
-            'title',
-            'description',
-            'status',
-            'status_display',
-            'priority',
-            'priority_display',
-            'estimate',
-            'labels',
-            'due_date',
-            'position',
-            'created_at',
-            'updated_at',
+            'id', 'project',
+            'owner', 'owner_name', 'owner_full_name',
+            'sprint', 'sprint_name',
+            'timeline_event', 'timeline_event_label',
+            'milestone', 'milestone_title',
+            'title', 'description',
+            'status', 'status_display',
+            'priority', 'priority_display',
+            'estimate', 'labels', 'due_date',
+            'position', 'created_at', 'updated_at',
         ]
         read_only_fields = ['id', 'project', 'position', 'created_at', 'updated_at']
 
@@ -409,37 +399,27 @@ class TaskSerializer(serializers.ModelSerializer):
 
 
 class MilestoneSerializer(serializers.ModelSerializer):
-    """
-    Serializes a Milestone — a named checkpoint with a completion percentage.
-
-    Writable fields
-    ---------------
-    title     — milestone name.
-    date      — target completion date.
-    percent   — completion percentage (0–100); validated in validate_percent.
-    tone      — UI color tone string (e.g. 'green', 'red', 'yellow').
-    completed — boolean flag indicating whether the milestone has been reached.
-
-    Note: 'project' is read-only; the view injects it via serializer.save(project=project).
-    """
+    task_count = serializers.SerializerMethodField()
+    done_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Milestone
         fields = [
-            'id',
-            'project',
-            'title',
-            'date',
-            'percent',
-            'tone',
-            'completed',
+            'id', 'project', 'title', 'date',
+            'percent', 'tone', 'completed',
+            'task_count', 'done_count',
         ]
-        read_only_fields = ['id', 'project']
+        read_only_fields = ['id', 'project', 'task_count', 'done_count']
+
+    def get_task_count(self, obj):
+        return obj.tasks.count()
+
+    def get_done_count(self, obj):
+        return obj.tasks.filter(status='done').count()
 
     def validate_percent(self, value):
-        """Reject percent values outside the 0–100 range."""
         if not (0 <= value <= 100):
-            raise serializers.ValidationError("percent must be between 0 and 100.")
+            raise serializers.ValidationError('percent must be between 0 and 100.')
         return value
 
 
