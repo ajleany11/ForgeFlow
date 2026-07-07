@@ -1,19 +1,18 @@
-// api/timelineApi.ts
 import api from './api';
 
 export type TimelineEvent = {
   id: number;
   project: number;
   label: string;
-  start: number;
-  width: number;
+  start_date: string; // ISO date — YYYY-MM-DD
+  end_date: string;   // ISO date — YYYY-MM-DD
   color: string;
 };
 
 export type CreateTimelineEventPayload = {
   label: string;
-  start: number;
-  width: number;
+  start_date: string;
+  end_date: string;
   color?: string;
 };
 

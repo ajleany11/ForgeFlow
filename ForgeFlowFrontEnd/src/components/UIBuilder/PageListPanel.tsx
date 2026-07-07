@@ -46,7 +46,12 @@ export function PageListPanel({
       {!isLoading && !error && (
         <div className="ff-uibuilder-page-list">
           {pages.length === 0 ? (
-            <div className="ff-uibuilder-state">No pages yet.</div>
+            <div className="ff-uibuilder-state">
+              <strong>No pages yet</strong>
+              {isReviewer
+                ? <span>Pages will appear here once they are created.</span>
+                : <span>Click "+ New Page" to start building your project's UI.</span>}
+            </div>
           ) : (
             pages.map((page) => (
               <button

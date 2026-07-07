@@ -32,10 +32,15 @@ from django.contrib.auth import get_user_model
 from django.db import models, transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
 from comments.models import DiscussionThread
 from models_routing.models import ModelDefinition, RouteDefinition
@@ -51,7 +56,7 @@ from .models import (
     Task,
     TimelineEvent,
 )
-from .permissions import assert_project_write_access
+from .permissions import assert_project_owner_access, assert_project_write_access
 from .serializers import (
     ActivitySerializer,
     GraphChangeSerializer,
@@ -84,11 +89,23 @@ ACTIVITY_TAGS = {
     'created': ('Models', 'purple'),
     'updated': ('Tasks', 'blue'),
     'deleted': ('Build', 'red'),
+    'moved': ('Tasks', 'blue'),
     'commented': ('Comments', 'yellow'),
     'assigned': ('Tasks', 'blue'),
     'completed': ('Build', 'green'),
+    'generated': ('Generator', 'green'),
+    'exported': ('Generator', 'purple'),
+    'permission_changed': ('Team', 'yellow'),
+    'member_added': ('Team', 'green'),
+    'member_removed': ('Team', 'red'),
     'other': ('Activity', 'neutral'),
 }
+
+
+class ActivityPagination(PageNumberPagination):
+    page_size = 20
+    page_size_query_param = 'page_size'
+    max_page_size = 100
 
 # Maps Task.priority to the badge tone shown on kanban cards.
 PRIORITY_COLORS = {
@@ -146,6 +163,70 @@ def format_task_card(task: Task):
         'owner': owner_name,
         'tone': PRIORITY_COLORS.get(task.priority, 'neutral'),
     }
+
+
+def _relative_time(dt):
+    seconds = int((timezone.now() - dt).total_seconds())
+    if seconds < 60:
+        return 'Just now'
+    if seconds < 3600:
+        m = seconds // 60
+        return f'{m} minute{"s" if m != 1 else ""} ago'
+    if seconds < 86400:
+        h = seconds // 3600
+        return f'{h} hour{"s" if h != 1 else ""} ago'
+    return dt.strftime('%b %d, %Y')
+
+
+def _compute_build_info(tasks, status_counts, total_tasks, project):
+    """Return (status, detail) tuple based on codegen, validation, and task signals."""
+    # --- Code generation signals ---
+    model_defs = list(project.models.prefetch_related('fields').all())
+    model_count = len(model_defs)
+    last_gen = project.generated_files.order_by('-updated_at').first()
+    gen_count = project.generated_files.count()
+
+    empty_model_count = sum(1 for m in model_defs if not m.fields.exists())
+    last_model_change = max((m.updated_at for m in model_defs), default=None) if model_defs else None
+    code_is_stale = bool(last_gen and last_model_change and last_model_change > last_gen.updated_at)
+
+    # --- Workflow validation signals ---
+    invalid_workflow_count = 0
+    for wf in project.workflows.filter(status='active').prefetch_related('nodes'):
+        has_start = any(n.node_type == 'start' for n in wf.nodes.all())
+        has_end = any(n.node_type == 'end' for n in wf.nodes.all())
+        if not has_start or not has_end:
+            invalid_workflow_count += 1
+
+    # --- Task health signals ---
+    high_open = tasks.filter(priority='high').exclude(status='done').count()
+    done_ratio = status_counts['done'] / total_tasks if total_tasks > 0 else 0
+
+    # Determine status and reason
+    if model_count > 0 and empty_model_count > 0:
+        return 'Failed', f'{empty_model_count} model{"s" if empty_model_count != 1 else ""} missing fields'
+    if code_is_stale:
+        return 'Failed', 'Generated code is out of date with models'
+    if invalid_workflow_count > 0:
+        return 'Failed', f'{invalid_workflow_count} active workflow{"s" if invalid_workflow_count != 1 else ""} missing start/end node'
+    if high_open > 0 and done_ratio < 0.25:
+        return 'Failed', f'{high_open} high-priority task{"s" if high_open != 1 else ""} blocked'
+    if last_gen and not code_is_stale and invalid_workflow_count == 0 and (done_ratio >= 0.4 or total_tasks == 0):
+        return 'Passed', f'{gen_count} file{"s" if gen_count != 1 else ""} generated · workflows valid'
+    if gen_count == 0 and model_count > 0:
+        return 'Running', 'Models defined — code not yet generated'
+    return 'Running', 'Work in progress'
+
+
+def _compute_last_build_label(tasks, project):
+    # Prefer the timestamp of the most recent code generation over task completion
+    last_gen = project.generated_files.order_by('-updated_at').first()
+    if last_gen:
+        return _relative_time(last_gen.updated_at)
+    last_done = tasks.filter(status='done').order_by('-updated_at').first()
+    if last_done:
+        return _relative_time(last_done.updated_at)
+    return 'No builds yet'
 
 
 class ProjectViewSet(viewsets.ModelViewSet):
@@ -236,18 +317,36 @@ class ProjectViewSet(viewsets.ModelViewSet):
             user=self.request.user,
             defaults={'role': 'owner'},
         )
+        self._log_activity(
+            project,
+            'created',
+            f'Created project: {project.name}',
+            {'project_id': project.id},
+            object_type='project',
+            object_id=project.id,
+            target_name=project.name,
+        )
 
     def perform_update(self, serializer):
         """Reviewers may not edit project settings."""
         assert_project_write_access(serializer.instance, self.request.user)
-        serializer.save()
+        project = serializer.save()
+        self._log_activity(
+            project,
+            'updated',
+            f'Updated project: {project.name}',
+            {'project_id': project.id},
+            object_type='project',
+            object_id=project.id,
+            target_name=project.name,
+        )
 
     def perform_destroy(self, instance):
-        """Reviewers may not delete the project."""
-        assert_project_write_access(instance, self.request.user)
+        """Only owners may delete a project."""
+        assert_project_owner_access(instance, self.request.user)
         instance.delete()
 
-    def _log_activity(self, project, activity_type, description, metadata=None):
+    def _log_activity(self, project, activity_type, description, metadata=None, **target):
         """Record an Activity entry for the dashboard feed, attributed to the requesting user."""
         log_project_activity(
             project,
@@ -255,6 +354,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             activity_type,
             description,
             metadata,
+            **target,
         )
 
     @action(detail=True, methods=['get', 'patch', 'put'], url_path='settings')
@@ -271,7 +371,16 @@ class ProjectViewSet(viewsets.ModelViewSet):
             partial=request.method == 'PATCH',
         )
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        project = serializer.save()
+        self._log_activity(
+            project,
+            'updated',
+            'Updated project settings',
+            {'project_id': project.id},
+            object_type='settings',
+            object_id=project.id,
+            target_name=project.name,
+        )
         return Response(serializer.data)
 
     @action(detail=True, methods=['get'], url_path='search')
@@ -344,6 +453,26 @@ class ProjectViewSet(viewsets.ModelViewSet):
             'team_members': team_members,
         })
 
+    @action(detail=True, methods=['post'], url_path='notifications/seen')
+    def mark_notifications_seen(self, request, pk=None):
+        """
+        POST /api/projects/{id}/notifications/seen/
+
+        Records that the requesting user has viewed this project's
+        notification feed as of now, so already-seen activity doesn't
+        reappear as unread after a page refresh (see DashboardMetricsView's
+        notificationCount). Viewing notifications isn't a write action on
+        project data, so reviewers can call this too.
+        """
+        project = self.get_object()
+        member = project.members.filter(user=request.user).first()
+        if member is None:
+            raise PermissionDenied('You are not a member of this project.')
+
+        member.notifications_seen_at = timezone.now()
+        member.save(update_fields=['notifications_seen_at'])
+        return Response({'notifications_seen_at': member.notifications_seen_at})
+
     def _get_scoped_or_404(self, model, error_label, **lookup):
         """
         Try model.objects.get(**lookup); return (obj, None) on success or
@@ -354,7 +483,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return model.objects.get(**lookup), None
         except (model.DoesNotExist, ValueError, TypeError):
             return None, Response(
-                {'error': f'{error_label} not found in this project'},
+                {'detail': f'{error_label} not found in this project'},
                 status=status.HTTP_404_NOT_FOUND,
             )
 
@@ -376,18 +505,18 @@ class ProjectViewSet(viewsets.ModelViewSet):
             try:
                 return User.objects.get(id=user_id), None
             except User.DoesNotExist:
-                return None, Response({'error': f'User with id {user_id} does not exist'}, status=status.HTTP_404_NOT_FOUND)
+                return None, Response({'detail': f'User with id {user_id} does not exist'}, status=status.HTTP_404_NOT_FOUND)
         if identifier:
             user = User.objects.filter(
                 models.Q(username__iexact=identifier) | models.Q(email__iexact=identifier)
             ).first()
             if not user:
                 return None, Response(
-                    {'error': f'No ForgeFlow user found with username or email "{identifier}".'},
+                    {'detail': f'No ForgeFlow user found with username or email "{identifier}".'},
                     status=status.HTTP_404_NOT_FOUND,
                 )
             return user, None
-        return None, Response({'error': 'identifier (username or email) or user_id is required'}, status=status.HTTP_400_BAD_REQUEST)
+        return None, Response({'detail': 'identifier (username or email) or user_id is required'}, status=status.HTTP_400_BAD_REQUEST)
 
     @action(detail=True, methods=['get', 'post'], url_path='members')
     def members(self, request, pk=None):
@@ -409,13 +538,19 @@ class ProjectViewSet(viewsets.ModelViewSet):
             )
             return Response(serializer.data)
 
+        if not self._is_owner(project, request.user):
+            return Response(
+                {'detail': 'Only project owners can invite team members.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         role = request.data.get('role', 'developer')
         valid_roles = ['owner', 'developer', 'reviewer']
         if role not in valid_roles:
-            return Response({'error': f'role must be one of: {valid_roles}'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': f'role must be one of: {valid_roles}'}, status=status.HTTP_400_BAD_REQUEST)
         if role == 'owner' and not self._is_owner(project, request.user):
             return Response(
-                {'error': 'Only project owners can invite someone as an owner.'},
+                {'detail': 'Only project owners can invite someone as an owner.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -425,7 +560,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
         if project.members.filter(user=user).exists():
             return Response(
-                {'error': f'{user.username} is already a member of this project.'},
+                {'detail': f'{user.username} is already a member of this project.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -436,7 +571,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if not created:
             if invitation.status == 'pending':
                 return Response(
-                    {'error': f'{user.username} already has a pending invitation to this project.'},
+                    {'detail': f'{user.username} already has a pending invitation to this project.'},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             # A prior invitation was declined — re-send it with the current role/inviter.
@@ -481,7 +616,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
         if not self._is_owner(project, request.user):
             return Response(
-                {'error': 'Only project owners can manage team roles.'},
+                {'detail': 'Only project owners can manage team roles.'},
                 status=status.HTTP_403_FORBIDDEN,
             )
 
@@ -490,25 +625,47 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if request.method == 'DELETE':
             if is_last_owner:
                 return Response(
-                    {'error': 'Cannot remove the only owner of this project.'},
+                    {'detail': 'Cannot remove the only owner of this project.'},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
+            member_name = member.user.get_full_name() or member.user.username
+            member_user_id = member.user_id
             member.delete()
-            return Response({'message': 'Member removed successfully'}, status=status.HTTP_204_NO_CONTENT)
+            self._log_activity(
+                project,
+                'member_removed',
+                f'Removed team member: {member_name}',
+                {'user_id': member_user_id},
+                object_type='member',
+                object_id=member_user_id,
+                target_name=member_name,
+            )
+            return Response(status=status.HTTP_204_NO_CONTENT)
 
         new_role = request.data.get('role')
         if not new_role:
-            return Response({'error': 'role is required'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': 'role is required'}, status=status.HTTP_400_BAD_REQUEST)
         valid_roles = ['owner', 'developer', 'reviewer']
         if new_role not in valid_roles:
-            return Response({'error': f'role must be one of: {valid_roles}'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': f'role must be one of: {valid_roles}'}, status=status.HTTP_400_BAD_REQUEST)
         if is_last_owner and new_role != 'owner':
             return Response(
-                {'error': 'Cannot change the role of the only owner of this project.'},
+                {'detail': 'Cannot change the role of the only owner of this project.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        old_role = member.role
         member.role = new_role
         member.save()
+        member_name = member.user.get_full_name() or member.user.username
+        self._log_activity(
+            project,
+            'permission_changed',
+            f'Changed {member_name} role from {old_role} to {new_role}',
+            {'user_id': member.user_id, 'old_role': old_role, 'new_role': new_role},
+            object_type='permission',
+            object_id=member.user_id,
+            target_name=member_name,
+        )
         return Response({'message': 'Member role updated', 'member': ProjectMemberSerializer(member).data})
 
     # ==================== TASK ENDPOINTS ====================
@@ -527,23 +684,40 @@ class ProjectViewSet(viewsets.ModelViewSet):
         is_member = project.members.filter(user=owner).exists()
         if not is_creator and not is_member:
             return Response(
-                {'error': f'User "{owner.username}" is not a member of this project.'},
+                {'detail': f'User "{owner.username}" is not a member of this project.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return None
 
     def _validate_task_sprint(self, sprint, project):
-        """
-        Ensure the assigned sprint belongs to this project.
-
-        Returns None on success, or a Response with a 400 error if the sprint
-        is from a different project. Mirrors _validate_task_owner.
-        """
+        """Ensure the assigned sprint belongs to this project."""
         if sprint is None:
             return None
         if sprint.project_id != project.id:
             return Response(
-                {'error': f'Sprint "{sprint.name}" does not belong to this project.'},
+                {'detail': f'Sprint "{sprint.name}" does not belong to this project.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return None
+
+    def _validate_task_timeline_event(self, timeline_event, project):
+        """Ensure the assigned timeline phase belongs to this project."""
+        if timeline_event is None:
+            return None
+        if timeline_event.project_id != project.id:
+            return Response(
+                {'detail': f'Timeline phase "{timeline_event.label}" does not belong to this project.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return None
+
+    def _validate_task_milestone(self, milestone, project):
+        """Ensure the assigned milestone belongs to this project."""
+        if milestone is None:
+            return None
+        if milestone.project_id != project.id:
+            return Response(
+                {'detail': f'Milestone "{milestone.title}" does not belong to this project.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return None
@@ -556,7 +730,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         """
         project = self.get_object()
         if request.method == 'GET':
-            serializer = TaskSerializer(project.tasks.select_related('owner', 'sprint').all(), many=True)
+            serializer = TaskSerializer(project.tasks.select_related('owner', 'sprint', 'timeline_event', 'milestone').all(), many=True)
             return Response(serializer.data)
         assert_project_write_access(project, request.user)
         serializer = TaskSerializer(data=request.data)
@@ -571,12 +745,23 @@ class ProjectViewSet(viewsets.ModelViewSet):
             )
             if sprint_error:
                 return sprint_error
+            timeline_error = self._validate_task_timeline_event(
+                serializer.validated_data.get('timeline_event'), project
+            )
+            if timeline_error:
+                return timeline_error
+            milestone_error = self._validate_task_milestone(
+                serializer.validated_data.get('milestone'), project
+            )
+            if milestone_error:
+                return milestone_error
             target_status = serializer.validated_data.get('status', 'todo')
             next_position = Task.objects.filter(project=project, status=target_status).count()
             task = serializer.save(project=project, position=next_position)
             self._log_activity(
                 project, 'created', f'Created task: {task.title}',
                 {'task_id': task.id, 'task_title': task.title},
+                object_type='task', object_id=task.id, target_name=task.title,
             )
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -600,8 +785,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if request.method == 'DELETE':
             task_title = task.title
             task.delete()
-            self._log_activity(project, 'deleted', f'Deleted task: {task_title}', {'task_title': task_title})
-            return Response({'message': 'Task deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+            self._log_activity(
+                project, 'deleted', f'Deleted task: {task_title}',
+                {'task_title': task_title}, object_type='task', target_name=task_title,
+            )
+            return Response(status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = TaskSerializer(task, data=request.data, partial=partial)
         if serializer.is_valid():
@@ -615,17 +803,29 @@ class ProjectViewSet(viewsets.ModelViewSet):
             )
             if sprint_error:
                 return sprint_error
+            timeline_error = self._validate_task_timeline_event(
+                serializer.validated_data.get('timeline_event'), project
+            )
+            if timeline_error:
+                return timeline_error
+            milestone_error = self._validate_task_milestone(
+                serializer.validated_data.get('milestone'), project
+            )
+            if milestone_error:
+                return milestone_error
             updated_task = serializer.save()
             if partial and 'status' in request.data:
                 self._log_activity(
-                    project, 'updated',
+                    project, 'moved',
                     f'Task "{updated_task.title}" status changed to {updated_task.get_status_display()}',
                     {'task_id': updated_task.id, 'new_status': updated_task.status},
+                    object_type='task', object_id=updated_task.id, target_name=updated_task.title,
                 )
             else:
                 self._log_activity(
                     project, 'updated', f'Updated task: {updated_task.title}',
                     {'task_id': updated_task.id, 'task_title': updated_task.title},
+                    object_type='task', object_id=updated_task.id, target_name=updated_task.title,
                 )
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -680,10 +880,10 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
         valid_statuses = [s for s, _ in Task.STATUS_CHOICES]
         if not task_id:
-            return Response({'error': 'task_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': 'task_id is required.'}, status=status.HTTP_400_BAD_REQUEST)
         if new_status not in valid_statuses:
             return Response(
-                {'error': f'status must be one of: {valid_statuses}'},
+                {'detail': f'status must be one of: {valid_statuses}'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -697,7 +897,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             if new_status not in allowed:
                 return Response(
                     {
-                        'error': f'Cannot move task from "{old_status}" to "{new_status}".',
+                        'detail': f'Cannot move task from "{old_status}" to "{new_status}".',
                         'allowed_transitions': sorted(allowed),
                     },
                     status=status.HTTP_400_BAD_REQUEST,
@@ -722,8 +922,9 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
         if new_status != old_status:
             self._log_activity(
-                project, 'updated', f'Moved task "{task.title}" from {old_status} to {new_status}',
+                project, 'moved', f'Moved task "{task.title}" from {old_status} to {new_status}',
                 {'task_id': task.id, 'old_status': old_status, 'new_status': new_status},
+                object_type='task', object_id=task.id, target_name=task.title,
             )
 
         task.refresh_from_db()
@@ -750,16 +951,16 @@ class ProjectViewSet(viewsets.ModelViewSet):
         valid_statuses = [s for s, _ in Task.STATUS_CHOICES]
         if column_status not in valid_statuses:
             return Response(
-                {'error': f'status must be one of: {valid_statuses}'},
+                {'detail': f'status must be one of: {valid_statuses}'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if not isinstance(task_ids, list) or not task_ids:
-            return Response({'error': 'task_ids must be a non-empty list.'}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': 'task_ids must be a non-empty list.'}, status=status.HTTP_400_BAD_REQUEST)
 
         column_tasks = {t.id: t for t in Task.objects.filter(project=project, status=column_status)}
         if set(task_ids) != set(column_tasks.keys()):
             return Response(
-                {'error': 'task_ids must contain exactly the tasks currently in this column.'},
+                {'detail': 'task_ids must contain exactly the tasks currently in this column.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -783,7 +984,8 @@ class ProjectViewSet(viewsets.ModelViewSet):
         """
         project = self.get_object()
         if request.method == 'GET':
-            return Response(MilestoneSerializer(project.milestones.all(), many=True).data)
+            qs = project.milestones.prefetch_related('tasks')
+            return Response(MilestoneSerializer(qs, many=True).data)
         assert_project_write_access(project, request.user)
         serializer = MilestoneSerializer(data=request.data)
         if serializer.is_valid():
@@ -791,6 +993,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             self._log_activity(
                 project, 'created', f'Created milestone: {milestone.title}',
                 {'milestone_id': milestone.id, 'milestone_title': milestone.title},
+                object_type='milestone', object_id=milestone.id, target_name=milestone.title,
             )
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -813,8 +1016,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if request.method == 'DELETE':
             title = milestone.title
             milestone.delete()
-            self._log_activity(project, 'deleted', f'Deleted milestone: {title}', {'milestone_title': title})
-            return Response({'message': 'Milestone deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+            self._log_activity(
+                project, 'deleted', f'Deleted milestone: {title}',
+                {'milestone_title': title}, object_type='milestone', target_name=title,
+            )
+            return Response(status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = MilestoneSerializer(milestone, data=request.data, partial=partial)
         if serializer.is_valid():
@@ -824,11 +1030,13 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 self._log_activity(
                     project, 'updated', f'Milestone "{updated.title}" {status_text}',
                     {'milestone_id': updated.id, 'completed': updated.completed},
+                    object_type='milestone', object_id=updated.id, target_name=updated.title,
                 )
             else:
                 self._log_activity(
                     project, 'updated', f'Updated milestone: {updated.title}',
                     {'milestone_id': updated.id, 'milestone_title': updated.title},
+                    object_type='milestone', object_id=updated.id, target_name=updated.title,
                 )
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -851,6 +1059,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             self._log_activity(
                 project, 'created', f'Created sprint: {sprint.name}',
                 {'sprint_id': sprint.id, 'sprint_name': sprint.name},
+                object_type='sprint', object_id=sprint.id, target_name=sprint.name,
             )
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -873,8 +1082,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
         if request.method == 'DELETE':
             name = sprint.name
             sprint.delete()
-            self._log_activity(project, 'deleted', f'Deleted sprint: {name}', {'sprint_name': name})
-            return Response({'message': 'Sprint deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+            self._log_activity(
+                project, 'deleted', f'Deleted sprint: {name}',
+                {'sprint_name': name}, object_type='sprint', target_name=name,
+            )
+            return Response(status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = SprintSerializer(sprint, data=request.data, partial=partial)
         if serializer.is_valid():
@@ -882,6 +1094,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             self._log_activity(
                 project, 'updated', f'Updated sprint: {updated.name}',
                 {'sprint_id': updated.id, 'sprint_name': updated.name},
+                object_type='sprint', object_id=updated.id, target_name=updated.name,
             )
             return Response(serializer.data)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
@@ -891,7 +1104,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['get', 'post'], url_path='timeline')
     def timeline(self, request, pk=None):
         """
-        GET  — list all timeline rows for this project ordered by start.
+        GET  — list all timeline rows for this project ordered by start_date.
         POST — create a timeline row.
         """
         project = self.get_object()
@@ -916,7 +1129,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
         assert_project_write_access(project, request.user)
         if request.method == 'DELETE':
             event.delete()
-            return Response({'message': 'Timeline event deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = TimelineEventSerializer(event, data=request.data, partial=partial)
         if serializer.is_valid():
@@ -935,6 +1148,53 @@ class ProjectViewSet(viewsets.ModelViewSet):
         project = self.get_object()
         if request.method == 'GET':
             qs = project.activities.select_related('user').order_by('-created_at')
+            search = (request.query_params.get('search') or '').strip()
+            action_filter = (request.query_params.get('action') or '').strip()
+            object_type = (request.query_params.get('object_type') or '').strip()
+            actor = (request.query_params.get('actor') or '').strip()
+            date_from = (request.query_params.get('date_from') or '').strip()
+            date_to = (request.query_params.get('date_to') or '').strip()
+            ordering = (request.query_params.get('ordering') or '-created_at').strip()
+
+            if search:
+                qs = qs.filter(
+                    models.Q(description__icontains=search)
+                    | models.Q(target_name__icontains=search)
+                    | models.Q(object_type__icontains=search)
+                    | models.Q(user__username__icontains=search)
+                    | models.Q(user__first_name__icontains=search)
+                    | models.Q(user__last_name__icontains=search)
+                    | models.Q(user__email__icontains=search)
+                )
+            if action_filter:
+                qs = qs.filter(activity_type=action_filter)
+            if object_type:
+                qs = qs.filter(object_type=object_type)
+            if actor:
+                if not actor.isdigit():
+                    return Response({'actor': 'actor must be a user id.'}, status=status.HTTP_400_BAD_REQUEST)
+                qs = qs.filter(user_id=int(actor))
+            if date_from:
+                parsed_from = parse_date(date_from)
+                if parsed_from is None:
+                    return Response({'date_from': 'Use YYYY-MM-DD.'}, status=status.HTTP_400_BAD_REQUEST)
+                qs = qs.filter(created_at__date__gte=parsed_from)
+            if date_to:
+                parsed_to = parse_date(date_to)
+                if parsed_to is None:
+                    return Response({'date_to': 'Use YYYY-MM-DD.'}, status=status.HTTP_400_BAD_REQUEST)
+                qs = qs.filter(created_at__date__lte=parsed_to)
+            if ordering not in ('created_at', '-created_at'):
+                return Response(
+                    {'ordering': 'ordering must be created_at or -created_at.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            qs = qs.order_by(ordering)
+
+            if 'page' in request.query_params or 'page_size' in request.query_params:
+                paginator = ActivityPagination()
+                page = paginator.paginate_queryset(qs, request, view=self)
+                return paginator.get_paginated_response(ActivitySerializer(page, many=True).data)
             return Response(ActivitySerializer(qs, many=True).data)
         assert_project_write_access(project, request.user)
         serializer = ActivitySerializer(data=request.data)
@@ -957,7 +1217,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
             return Response(ActivitySerializer(activity).data)
         assert_project_write_access(project, request.user)
         activity.delete()
-        return Response({'message': 'Activity deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     # ==================== GRAPH CHANGE ENDPOINTS ====================
 
@@ -987,6 +1247,7 @@ class MyInvitationsView(APIView):
     """
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['projects'], responses=ProjectInvitationSerializer(many=True))
     def get(self, request):
         invitations = ProjectInvitation.objects.filter(
             invited_user=request.user, status='pending'
@@ -1006,17 +1267,18 @@ class InvitationRespondView(APIView):
     """
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['projects'], request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
     def post(self, request, invitation_id):
         response_action = request.data.get('action')
         if response_action not in ('accept', 'decline'):
-            return Response({'error': "action must be 'accept' or 'decline'"}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': "action must be 'accept' or 'decline'"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             invitation = ProjectInvitation.objects.get(
                 id=invitation_id, invited_user=request.user, status='pending'
             )
         except (ProjectInvitation.DoesNotExist, ValueError, TypeError):
-            return Response({'error': 'Invitation not found'}, status=status.HTTP_404_NOT_FOUND)
+            return Response({'detail': 'Invitation not found'}, status=status.HTTP_404_NOT_FOUND)
 
         if response_action == 'accept':
             ProjectMember.objects.update_or_create(
@@ -1028,6 +1290,19 @@ class InvitationRespondView(APIView):
             invitation.status = 'declined'
         invitation.responded_at = timezone.now()
         invitation.save()
+
+        if response_action == 'accept':
+            member_name = request.user.get_full_name() or request.user.username
+            log_project_activity(
+                invitation.project,
+                request.user,
+                'member_added',
+                f'Joined project as {invitation.role}: {member_name}',
+                {'user_id': request.user.id, 'role': invitation.role},
+                object_type='member',
+                object_id=request.user.id,
+                target_name=member_name,
+            )
 
         return Response({
             'message': f'Invitation {invitation.status}.',
@@ -1096,6 +1371,7 @@ class DashboardMetricsView(APIView):
         own = user_projects.filter(created_by=user).order_by('-created_at').first()
         return own or user_projects.first()
 
+    @extend_schema(tags=['projects'], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         project = self.get_dashboard_project(request)
         if project is None:
@@ -1131,10 +1407,10 @@ class DashboardMetricsView(APIView):
 
         members = project.members.select_related('user')
         tasks = project.tasks.select_related('owner').all()
-        milestones = project.milestones.order_by('date')
+        milestones = project.milestones.prefetch_related('tasks').order_by('date')
         sprint = project.sprints.order_by('-start_date').first()
         graph_changes = project.graph_changes.order_by('-created_at')[:4]
-        timeline_rows = project.timeline_rows.order_by('start')
+        timeline_rows = project.timeline_rows.order_by('start_date')
         project_activities = project.activities.select_related('user').order_by('-created_at')[:8]
 
         status_counts = {
@@ -1187,6 +1463,20 @@ class DashboardMetricsView(APIView):
             for activity in project_activities
         ]
 
+        # Notification badge counts only activity newer than this user's last
+        # "seen" timestamp for this project, so refreshing the page doesn't
+        # keep showing already-viewed activity as new. Members who have never
+        # opened the notifications panel (notifications_seen_at is None) see
+        # the full recent-activity window as unread, matching prior behavior.
+        requesting_member = project.members.filter(user=request.user).first()
+        notifications_seen_at = requesting_member.notifications_seen_at if requesting_member else None
+        if notifications_seen_at:
+            notification_count = sum(
+                1 for activity in project_activities if activity.created_at > notifications_seen_at
+            )
+        else:
+            notification_count = len(recent_activity_list)
+
         team_members = [
             {
                 'id': member.id,
@@ -1235,8 +1525,15 @@ class DashboardMetricsView(APIView):
                 'completedMilestones': milestones.filter(completed=True).count(),
                 'totalMilestones': milestones.count(),
                 'activeTeamMembers': members.count(),
-                'buildStatus': 'Passed' if status_counts['done'] >= status_counts['in_review'] else 'Running',
-                'lastBuildLabel': project.settings.get('lastBuildLabel', '2 hours ago'),
+                'totalModels': project.models.count(),
+                'totalPages': project.pages.count(),
+                'hasArchitecture': bool(
+                    (arch := project.canvases.filter(canvas_type='architecture').first())
+                    and arch.nodes
+                ),
+                'buildStatus': (_build_info := _compute_build_info(tasks, status_counts, total_tasks, project))[0],
+                'buildDetail': _build_info[1],
+                'lastBuildLabel': _compute_last_build_label(tasks, project),
             },
             'activities': recent_activity_list,
             'milestones': [
@@ -1261,11 +1558,31 @@ class DashboardMetricsView(APIView):
             'timelineRows': [
                 {
                     'label': row.label,
-                    'start': row.start,
-                    'width': row.width,
+                    'start_date': row.start_date.isoformat(),
+                    'end_date': row.end_date.isoformat(),
                     'color': row.color,
                 }
                 for row in timeline_rows
+            ],
+            'timelineSprints': [
+                {
+                    'label': s.name,
+                    'start_date': s.start_date.isoformat(),
+                    'end_date': s.end_date.isoformat(),
+                    'progress': s.progress,
+                }
+                for s in project.sprints.order_by('start_date')
+            ],
+            'timelineMilestones': [
+                {
+                    'label': m.title,
+                    'date': m.date.isoformat(),
+                    'color': m.tone,
+                    'completed': m.completed,
+                    'task_count': m.tasks.count(),
+                    'done_count': m.tasks.filter(status='done').count(),
+                }
+                for m in milestones
             ],
             'teamMembers': team_members,
             'sprint': {
@@ -1275,7 +1592,7 @@ class DashboardMetricsView(APIView):
             },
             'navigation': {
                 'activePage': 'Dashboard',
-                'notificationCount': len(recent_activity_list),
+                'notificationCount': notification_count,
             },
         }
 

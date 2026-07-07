@@ -55,3 +55,15 @@ def assert_project_write_access(project, user):
     """
     if is_reviewer(project, user):
         raise PermissionDenied('Reviewers have read-only access to this project.')
+
+
+def assert_project_owner_access(project, user):
+    """
+    Raise PermissionDenied unless `user` holds the 'owner' role on `project`.
+    Used for destructive actions (project deletion) that only owners may perform.
+    """
+    if project is None:
+        return
+    member = project.members.filter(user=user).first()
+    if not member or member.role != 'owner':
+        raise PermissionDenied('Only project owners can perform this action.')

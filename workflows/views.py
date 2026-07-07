@@ -47,7 +47,10 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
+from projects.activity import log_project_activity
 from projects.permissions import assert_project_write_access, has_project_access
 
 from .models import Workflow, WorkflowEdge, WorkflowNode
@@ -381,13 +384,35 @@ class WorkflowViewSet(viewsets.ModelViewSet):
         """Validate project access before creating the workflow."""
         project = serializer.validated_data.get('project')
         self._assert_project_access(project, self.request.user, require_write=True)
-        serializer.save()
+        workflow = serializer.save()
+        if workflow.project:
+            log_project_activity(
+                workflow.project,
+                self.request.user,
+                'created',
+                f'Created workflow: {workflow.name}',
+                {'workflow_id': workflow.id},
+                object_type='workflow',
+                object_id=workflow.id,
+                target_name=workflow.name,
+            )
 
     def perform_update(self, serializer):
         """Validate project access before updating (supports changing the project FK)."""
         project = serializer.validated_data.get('project', serializer.instance.project)
         self._assert_project_access(project, self.request.user, require_write=True)
-        serializer.save()
+        workflow = serializer.save()
+        if workflow.project:
+            log_project_activity(
+                workflow.project,
+                self.request.user,
+                'updated',
+                f'Updated workflow: {workflow.name}',
+                {'workflow_id': workflow.id},
+                object_type='workflow',
+                object_id=workflow.id,
+                target_name=workflow.name,
+            )
 
     def perform_destroy(self, instance):
         """Reviewers may not delete a workflow."""
@@ -596,6 +621,17 @@ class WorkflowViewSet(viewsets.ModelViewSet):
         )
         serializer.is_valid(raise_exception=True)
         updated = serializer.save()
+        if updated.project:
+            log_project_activity(
+                updated.project,
+                request.user,
+                'updated',
+                f'Updated workflow graph: {updated.name}',
+                {'workflow_id': updated.id},
+                object_type='workflow',
+                object_id=updated.id,
+                target_name=updated.name,
+            )
         return Response(
             WorkflowSerializer(updated, context={'request': request}).data
         )
@@ -711,7 +747,7 @@ class WorkflowViewSet(viewsets.ModelViewSet):
 
         if not nodes:
             return Response(
-                {'error': 'Workflow has no nodes to simulate.'},
+                {'detail': 'Workflow has no nodes to simulate.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -719,7 +755,7 @@ class WorkflowViewSet(viewsets.ModelViewSet):
         result, error = _simulate_graph(nodes, edges, start_node_id)
 
         if error:
-            return Response({'error': error}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({'detail': error}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response({
             'workflow_id': workflow.id,
@@ -904,6 +940,7 @@ class WorkflowsOverviewView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['workflows'], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         return Response({
             'page': 'Workflows',
@@ -962,6 +999,7 @@ class WorkflowValidateView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['workflows'], request=WorkflowGraphValidationSerializer, responses=OpenApiTypes.OBJECT)
     def post(self, request):
         serializer = WorkflowGraphValidationSerializer(
             data=request.data,

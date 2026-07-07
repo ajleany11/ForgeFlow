@@ -46,6 +46,16 @@ from models_routing.models import ModelDefinition, RelationshipDefinition, Route
 from projects.models import Project
 from ui_builder.models import Page, PageComponent
 from workflows.models import Workflow
+from designer.models import CanvasState
+
+
+PROJECT_SETTINGS_DEFAULTS = {
+    'backend_target': 'Django',
+    'django_version': '6.0.6',
+    'frontend_framework': 'React TypeScript',
+    'api_style': 'Django REST Framework',
+    'database_target': 'SQLite/PostgreSQL-compatible',
+}
 
 
 # ---------------------------------------------------------------------------
@@ -61,11 +71,13 @@ def build_ir_for_project(project_id: int) -> Dict[str, Any]:
 
     return {
         "project":   _build_project(project),
+        "settings":  _build_settings(project),
         "models":    _build_models(project),
         "routes":    _build_routes(project),
         "endpoints": _build_endpoints(project),
         "pages":     _build_pages(project),
         "workflows": _build_workflows(project),
+        "architecture": _build_architecture(project),
     }
 
 
@@ -80,6 +92,11 @@ def _build_project(project: Project) -> Dict[str, Any]:
         "slug":        project.slug,
         "description": project.description,
     }
+
+
+def _build_settings(project: Project) -> Dict[str, Any]:
+    saved = project.settings or {}
+    return {key: saved.get(key, default) for key, default in PROJECT_SETTINGS_DEFAULTS.items()}
 
 
 def _build_models(project: Project):
@@ -183,6 +200,7 @@ def _build_pages(project: Project):
     pages = (
         Page.objects
         .filter(project=project)
+        .exclude(status='archived')
         .prefetch_related("components__bindings", "components__children")
         .order_by("name")
     )
@@ -243,6 +261,7 @@ def _build_workflows(project: Project):
     workflows = (
         Workflow.objects
         .filter(project=project)
+        .exclude(status='archived')
         .prefetch_related("nodes__outgoing_edges", "edges")
         .order_by("name")
     )
@@ -284,3 +303,17 @@ def _build_workflows(project: Project):
         })
 
     return result
+
+
+def _build_architecture(project: Project):
+    return [
+        {
+            'id': canvas.id,
+            'name': canvas.name,
+            'canvas_type': canvas.canvas_type,
+            'nodes': canvas.nodes,
+            'edges': canvas.edges,
+            'viewport': canvas.viewport,
+        }
+        for canvas in CanvasState.objects.filter(project=project, canvas_type='architecture').order_by('name')
+    ]

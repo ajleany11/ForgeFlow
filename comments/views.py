@@ -32,6 +32,8 @@ from rest_framework import permissions, status, viewsets
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
 from projects.activity import log_project_activity
 from projects.models import Project
@@ -110,6 +112,7 @@ class CommentEntityTypesView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['comments'], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         return Response({
             'entity_types': [
@@ -144,6 +147,7 @@ def get_discussion_queryset(project):
 class DiscussionThreadListCreateView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['comments'], responses=DiscussionThreadSerializer(many=True))
     def get(self, request, project_id):
         project = get_accessible_project(request, project_id)
         serializer = DiscussionThreadSerializer(
@@ -153,6 +157,7 @@ class DiscussionThreadListCreateView(APIView):
         )
         return Response(serializer.data)
 
+    @extend_schema(tags=['comments'], request=DiscussionThreadSerializer, responses={201: DiscussionThreadSerializer})
     def post(self, request, project_id):
         project = get_accessible_project(request, project_id)
         serializer = DiscussionThreadSerializer(
@@ -167,6 +172,9 @@ class DiscussionThreadListCreateView(APIView):
             'created',
             f'Created discussion: {thread.title}',
             {'discussion_thread_id': thread.id, 'target_type': thread.target_type},
+            object_type='discussion',
+            object_id=thread.id,
+            target_name=thread.title,
         )
         created_thread = get_discussion_queryset(project).get(pk=thread.pk)
         return Response(
@@ -183,17 +191,19 @@ class DiscussionThreadDetailView(APIView):
         thread = get_object_or_404(get_discussion_queryset(project), pk=thread_id)
         return project, thread
 
+    @extend_schema(tags=['comments'], responses=DiscussionThreadSerializer)
     def get(self, request, project_id, thread_id):
         _, thread = self._get_thread(request, project_id, thread_id)
         return Response(DiscussionThreadSerializer(thread, context={'request': request}).data)
 
+    @extend_schema(tags=['comments'], request=DiscussionStatusSerializer, responses=DiscussionThreadSerializer)
     def patch(self, request, project_id, thread_id):
         project, thread = self._get_thread(request, project_id, thread_id)
         assert_project_write_access(project, request.user)
         unexpected_fields = set(request.data.keys()) - {'status'}
         if unexpected_fields:
             return Response(
-                {'error': 'Only discussion status can be updated.'},
+                {'detail': 'Only discussion status can be updated.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -213,6 +223,9 @@ class DiscussionThreadDetailView(APIView):
             'updated',
             f'{action} discussion: {thread.title}',
             {'discussion_thread_id': thread.id, 'status': next_status},
+            object_type='discussion',
+            object_id=thread.id,
+            target_name=thread.title,
         )
         refreshed_thread = get_discussion_queryset(project).get(pk=thread.pk)
         return Response(
@@ -228,11 +241,13 @@ class DiscussionCommentListCreateView(APIView):
         thread = get_object_or_404(DiscussionThread.objects.filter(project=project), pk=thread_id)
         return project, thread
 
+    @extend_schema(tags=['comments'], responses=DiscussionCommentSerializer(many=True))
     def get(self, request, project_id, thread_id):
         _, thread = self._get_thread(request, project_id, thread_id)
         comments = thread.discussion_comments.select_related('author').order_by('created_at')
         return Response(DiscussionCommentSerializer(comments, many=True).data)
 
+    @extend_schema(tags=['comments'], request=DiscussionCommentSerializer, responses={201: DiscussionCommentSerializer})
     def post(self, request, project_id, thread_id):
         project, thread = self._get_thread(request, project_id, thread_id)
         serializer = DiscussionCommentSerializer(data=request.data)
@@ -249,6 +264,9 @@ class DiscussionCommentListCreateView(APIView):
             'commented',
             f'Commented on discussion: {thread.title}',
             {'discussion_thread_id': thread.id, 'comment_id': comment.id},
+            object_type='comment',
+            object_id=comment.id,
+            target_name=thread.title,
         )
         return Response(
             DiscussionCommentSerializer(comment).data,

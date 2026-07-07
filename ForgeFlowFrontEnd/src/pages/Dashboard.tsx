@@ -1,5 +1,40 @@
 import React from 'react';
-import type { DashboardData } from '../api/dashboardApi';
+import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
+import type { DashboardData, TimelineRow, TimelineSprint } from '../api/dashboardApi';
+
+// ─── Timeline date helpers (dashboard preview) ────────────────────────────────
+function parseIso(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function timelinePct(iso: string, minMs: number, spanMs: number): number {
+  if (spanMs === 0) return 0;
+  return Math.max(0, Math.min(100, ((parseIso(iso).getTime() - minMs) / spanMs) * 100));
+}
+
+function buildDashboardTicks(
+  rows: TimelineRow[],
+  sprints: TimelineSprint[],
+  count = 6,
+): Array<{ pct: number; label: string }> {
+  const all: Date[] = [
+    ...rows.flatMap((r) => [parseIso(r.start_date), parseIso(r.end_date)]),
+    ...sprints.flatMap((s) => [parseIso(s.start_date), parseIso(s.end_date)]),
+  ];
+  if (all.length === 0) return [];
+  const minMs = Math.min(...all.map((d) => d.getTime()));
+  const maxMs = Math.max(...all.map((d) => d.getTime()));
+  const span = maxMs - minMs;
+  return Array.from({ length: count }, (_, i) => {
+    const frac = i / (count - 1);
+    const d = new Date(minMs + span * frac);
+    return {
+      pct: frac * 100,
+      label: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    };
+  });
+}
 
 type DashboardProps = {
   data: DashboardData;
@@ -40,6 +75,125 @@ const StatCard: React.FC<{
 const EmptyState: React.FC<{ message: string }> = ({ message }) => (
   <div className="ff-empty-state">{message}</div>
 );
+
+type QuickActionItem = {
+  id: string;
+  kicker: string;
+  title: string;
+  description: string;
+  page: string;
+  ctaLabel: string;
+};
+
+const ALL_QUICK_STEPS: QuickActionItem[] = [
+  {
+    id: 'models',
+    kicker: 'Step 1 · Data layer',
+    title: 'Design your data models',
+    description: 'Define models, fields, and relationships — everything else generates from here.',
+    page: 'Models & Routing',
+    ctaLabel: 'Open Models →',
+  },
+  {
+    id: 'architecture',
+    kicker: 'Step 2 · System design',
+    title: 'Map your architecture',
+    description: 'Drag components onto the canvas to visualise how your system fits together.',
+    page: 'Architecture',
+    ctaLabel: 'Open Canvas →',
+  },
+  {
+    id: 'ui',
+    kicker: 'Step 3 · Interface',
+    title: 'Build your UI pages',
+    description: 'Create pages and arrange components for each screen in your app.',
+    page: 'UI Builder',
+    ctaLabel: 'Open UI Builder →',
+  },
+  {
+    id: 'tasks',
+    kicker: 'Step 4 · Planning',
+    title: 'Create your first task',
+    description: 'Break work into tasks and track them on the Kanban board.',
+    page: 'Tasks',
+    ctaLabel: 'Open Board →',
+  },
+  {
+    id: 'milestones',
+    kicker: 'Step 5 · Planning',
+    title: 'Set a project milestone',
+    description: 'Mark key delivery checkpoints so the whole team knows what to aim for.',
+    page: 'Milestones',
+    ctaLabel: 'Add Milestone →',
+  },
+  {
+    id: 'timeline',
+    kicker: 'Step 6 · Planning',
+    title: 'Map out your timeline',
+    description: 'Add project phases and see how your work is spread across time.',
+    page: 'Timeline',
+    ctaLabel: 'Open Timeline →',
+  },
+  {
+    id: 'team',
+    kicker: 'Step 7 · Collaboration',
+    title: 'Invite your team',
+    description: 'Add developers and reviewers so they can collaborate on this project.',
+    page: 'Team',
+    ctaLabel: 'Invite Team →',
+  },
+];
+
+function getPendingSteps(data: DashboardData): QuickActionItem[] {
+  const { stats } = data;
+
+  const doneIds = new Set<string>();
+  if (stats.totalModels > 0) doneIds.add('models');
+  if (stats.hasArchitecture) doneIds.add('architecture');
+  if (stats.totalPages > 0) doneIds.add('ui');
+  if (stats.totalTasks > 0) doneIds.add('tasks');
+  if (stats.totalMilestones > 0) doneIds.add('milestones');
+  if (data.timelineRows.length > 0) doneIds.add('timeline');
+  if (stats.activeTeamMembers > 1) doneIds.add('team');
+
+  return ALL_QUICK_STEPS.filter((step) => !doneIds.has(step.id));
+}
+
+const QuickActions: React.FC<{ data: DashboardData; onNavigate: (page: string) => void }> = ({ data, onNavigate }) => {
+  const pending = getPendingSteps(data);
+  if (pending.length === 0) return null;
+
+  return (
+    <section className="ff-card ff-quick-actions" aria-labelledby="quick-actions-title">
+      <div className="ff-section-header">
+        <div>
+          <span className="ff-feature-kicker">Get started</span>
+          <h2 id="quick-actions-title">Your next steps</h2>
+        </div>
+        <span className="ff-quick-actions-tally">{pending.length} remaining</span>
+      </div>
+      <div className="ff-quick-actions-grid">
+        {pending.slice(0, 4).map((step) => (
+          <div className="ff-quick-action-card" key={step.id}>
+            <span className="ff-quick-action-step" aria-hidden="true">{ALL_QUICK_STEPS.findIndex((s) => s.id === step.id) + 1}</span>
+            <div className="ff-quick-action-body">
+              <span className="ff-feature-kicker">{step.kicker}</span>
+              <strong>{step.title}</strong>
+              <p>{step.description}</p>
+            </div>
+            <button
+              className="ff-button ff-button-primary ff-quick-action-btn"
+              type="button"
+              onClick={() => onNavigate(step.page)}
+            >
+              {step.ctaLabel}
+            </button>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+};
 
 export const Dashboard: React.FC<DashboardProps> = ({
   data,
@@ -127,17 +281,35 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <StatCard
           title="Build Status"
           value={stats.buildStatus}
-          detail=""
-          accent={<div className="ff-build-icon">{stats.buildStatus === 'Passed' ? 'OK' : stats.buildStatus === 'Running' ? '...' : '!'}</div>}
-          footer={<p className="ff-card-note">Last build: {stats.lastBuildLabel}</p>}
+          detail={stats.buildDetail || (stats.totalTasks > 0
+            ? `${Math.round(((stats.totalTasks - stats.openTasks) / stats.totalTasks) * 100)}% tasks complete`
+            : 'No tasks yet'
+          )}
+          accent={
+            <div className={`ff-build-icon ${stats.buildStatus === 'Passed' ? 'passed' : stats.buildStatus === 'Failed' ? 'failed' : 'running'}`}>
+              {stats.buildStatus === 'Passed'
+                ? <CheckCircle2 size={28} strokeWidth={1.8} />
+                : stats.buildStatus === 'Failed'
+                  ? <XCircle size={28} strokeWidth={1.8} />
+                  : <Loader2 size={28} strokeWidth={1.8} className="ff-spin" />}
+            </div>
+          }
+          footer={
+            <>
+              <p className="ff-card-note">Last build: {stats.lastBuildLabel}</p>
+              <a className="ff-link" href="#tasks" onClick={(e) => { e.preventDefault(); onNavigate('Tasks'); }}>View tasks {'->'}</a>
+            </>
+          }
         />
       </div>
+
+      <QuickActions data={data} onNavigate={onNavigate} />
 
       <div className="ff-dashboard-grid">
         <section className="ff-card ff-activity-card">
           <div className="ff-section-header">
             <h2>Recent Activity</h2>
-            <button type="button" className="ff-mini-button">All Activity</button>
+            <button type="button" className="ff-mini-button" onClick={() => onNavigate('Activity')}>All Activity</button>
           </div>
           <div className="ff-activity-list">
             {data.activities.length > 0 ? data.activities.map((activity) => (
@@ -151,25 +323,63 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
             )) : <EmptyState message="No activity yet." />}
           </div>
-          <a className="ff-link" href="#activity">View all activity {'->'}</a>
+          <a className="ff-link" href="#activity" onClick={() => onNavigate('Activity')}>View all activity {'->'}</a>
         </section>
 
         <section className="ff-card ff-timeline-card">
           <div className="ff-section-header">
             <h2>Project Timeline (Overview)</h2>
-            <div className="ff-toolbar"><button type="button">Weeks</button><button type="button">Filter</button><button type="button">Full</button></div>
           </div>
-          <div className="ff-timeline">
-            <div className="ff-timeline-head"><span /><span>Jun 24</span><span>Jul 1</span><span>Jul 8</span><span>Jul 15</span><span>Jul 22</span><span>Jul 29</span><span>Aug 5</span></div>
-            {data.timelineRows.length > 0 ? data.timelineRows.map((row) => (
-              <div className="ff-timeline-row" key={row.label}>
-                <span>{row.label}</span>
-                <div className="ff-timeline-track">
-                  <span className="ff-timeline-bar" style={{ left: `${row.start}%`, width: `${row.width}%`, background: row.color }} />
+          {(() => {
+            const allRows = data.timelineRows ?? [];
+            const allSprints = data.timelineSprints ?? [];
+            const hasData = allRows.length > 0 || allSprints.length > 0;
+            if (!hasData) return <EmptyState message="No timeline items yet. Add phases or sprints to see them here." />;
+
+            const allDates = [
+              ...allRows.flatMap((r) => [parseIso(r.start_date), parseIso(r.end_date)]),
+              ...allSprints.flatMap((s) => [parseIso(s.start_date), parseIso(s.end_date)]),
+            ];
+            const minMs = Math.min(...allDates.map((d) => d.getTime()));
+            const spanMs = Math.max(...allDates.map((d) => d.getTime())) - minMs;
+            const toPct = (iso: string) => timelinePct(iso, minMs, spanMs);
+            const ticks = buildDashboardTicks(allRows, allSprints);
+
+            return (
+              <div className="ff-timeline">
+                <div className="ff-timeline-head">
+                  <span />
+                  <div className="ff-timeline-axis">
+                    {ticks.map((t) => <span key={t.pct} style={{ left: `${t.pct}%` }}>{t.label}</span>)}
+                  </div>
                 </div>
+                {allSprints.map((s) => (
+                  <div className="ff-timeline-row ff-timeline-row--sprint" key={s.label}>
+                    <span>{s.label}</span>
+                    <div className="ff-timeline-track">
+                      <span
+                        className="ff-timeline-bar ff-timeline-bar--sprint"
+                        style={{ left: `${toPct(s.start_date)}%`, width: `${Math.max(1, toPct(s.end_date) - toPct(s.start_date))}%` }}
+                        title={`${s.label}: ${s.start_date} → ${s.end_date}`}
+                      />
+                    </div>
+                  </div>
+                ))}
+                {allRows.map((row) => (
+                  <div className="ff-timeline-row" key={row.label}>
+                    <span>{row.label}</span>
+                    <div className="ff-timeline-track">
+                      <span
+                        className="ff-timeline-bar"
+                        style={{ left: `${toPct(row.start_date)}%`, width: `${Math.max(1, toPct(row.end_date) - toPct(row.start_date))}%`, background: row.color }}
+                        title={`${row.label}: ${row.start_date} → ${row.end_date}`}
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
-            )) : <EmptyState message="No timeline items yet." />}
-          </div>
+            );
+          })()}
           <a className="ff-link" href="#timeline" onClick={(e) => { e.preventDefault(); onNavigate('Timeline'); }}>View full timeline {'->'}</a>
         </section>
 
@@ -226,18 +436,36 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <section className="ff-card ff-graph-card">
           <h2>Recent Graph Changes</h2>
           <div className="ff-graph-list">
-            {data.graphChanges.length > 0 ? data.graphChanges.map((change) => (
-              <div className="ff-graph-item" key={`${change.title}-${change.time}`}>
-                <span className="ff-graph-icon" style={{ color: change.tone }}>G</span>
-                <div>
-                  <strong>{change.title}</strong>
-                  <p>{change.time}</p>
+            {data.graphChanges.length > 0 ? data.graphChanges.map((change, index) => {
+              const isLatest = index === 0;
+              const itemContent = (
+                <>
+                  <span className="ff-graph-icon" style={{ color: change.tone }}>G</span>
+                  <div>
+                    <strong>{change.title}</strong>
+                    <p>{change.time}</p>
+                  </div>
+                  {isLatest ? <span className="ff-tag purple">Latest</span> : <span>by {change.author}</span>}
+                </>
+              );
+
+              return isLatest ? (
+                <a
+                  className="ff-graph-item ff-graph-item-active"
+                  href="#designer"
+                  key={`${change.title}-${change.time}`}
+                  onClick={(e) => { e.preventDefault(); onNavigate('Architecture'); }}
+                >
+                  {itemContent}
+                </a>
+              ) : (
+                <div className="ff-graph-item" key={`${change.title}-${change.time}`}>
+                  {itemContent}
                 </div>
-                <span>by {change.author}</span>
-              </div>
-            )) : <EmptyState message="No graph changes yet." />}
+              );
+            }) : <EmptyState message="No graph changes yet." />}
           </div>
-          <a className="ff-link" href="#designer">View Designer {'->'}</a>
+          <a className="ff-link" href="#designer" onClick={(e) => { e.preventDefault(); onNavigate('Architecture'); }}>View Designer {'->'}</a>
         </section>
       </div>
     </div>

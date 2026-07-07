@@ -44,6 +44,7 @@ INSTALLED_APPS = [
 
     #added apps 
     'rest_framework',
+    'drf_spectacular',
     'accounts',
     'projects',
     'models_routing',
@@ -54,6 +55,7 @@ INSTALLED_APPS = [
     'generator',
     'comments',
     'git_integration',
+    'docs',
     "corsheaders",
 ]
 
@@ -151,6 +153,35 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
     ),
+    "DEFAULT_SCHEMA_CLASS": "ForgeFlow.schema.ForgeFlowAutoSchema",
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "ForgeFlow API",
+    "DESCRIPTION": "Authenticated API for projects, visual design tools, collaboration, generation, and integrations.",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "SCHEMA_PATH_PREFIX": r"/api",
+    "ENUM_NAME_OVERRIDES": {
+        "ProjectInvitationStatusEnum": "projects.models.ProjectInvitation.STATUS_CHOICES",
+        "TaskStatusEnum": "projects.models.Task.STATUS_CHOICES",
+        "PageStatusEnum": "ui_builder.models.Page.STATUS_CHOICES",
+        "WorkflowStatusEnum": "workflows.models.Workflow.STATUS_CHOICES",
+        "DiscussionStatusEnum": "comments.models.DiscussionThread.STATUS_CHOICES",
+    },
+    "TAGS": [
+        {"name": "auth", "description": "Registration, JWT authentication, and current-user data."},
+        {"name": "projects", "description": "Projects, membership, planning, settings, search, and activity."},
+        {"name": "models-routing", "description": "Models, fields, relationships, routes, and validation."},
+        {"name": "ui-builder", "description": "Pages, visual components, and endpoint bindings."},
+        {"name": "architecture", "description": "Architecture canvas persistence and database ERD data."},
+        {"name": "api-designer", "description": "Generated-application API schemas, endpoints, and previews."},
+        {"name": "workflows", "description": "Workflow graphs, simulation, and validation."},
+        {"name": "generator", "description": "Intermediate representation, generated files, previews, and exports."},
+        {"name": "comments", "description": "Entity comments and project discussion threads."},
+        {"name": "git-integration", "description": "Project repository connection metadata."},
+    ],
 }
 
 SIMPLE_JWT = {

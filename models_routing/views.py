@@ -41,7 +41,10 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
+from projects.activity import log_project_activity
 from projects.permissions import assert_project_write_access, has_project_access
 
 from .models import (
@@ -139,12 +142,32 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
             if not has_project_access(project, user):
                 raise PermissionDenied('You do not have access to this project.')
             assert_project_write_access(project, user)
-        serializer.save()
+        model = serializer.save()
+        log_project_activity(
+            model.project,
+            self.request.user,
+            'created',
+            f'Created model: {model.name}',
+            {'model_id': model.id, 'app_label': model.app_label},
+            object_type='model',
+            object_id=model.id,
+            target_name=model.name,
+        )
 
     def perform_update(self, serializer):
         """Reviewers may not edit model definitions."""
         assert_project_write_access(serializer.instance.project, self.request.user)
-        serializer.save()
+        model = serializer.save()
+        log_project_activity(
+            model.project,
+            self.request.user,
+            'updated',
+            f'Updated model: {model.name}',
+            {'model_id': model.id, 'app_label': model.app_label},
+            object_type='model',
+            object_id=model.id,
+            target_name=model.name,
+        )
 
     def perform_destroy(self, instance):
         """Reviewers may not delete model definitions."""
@@ -185,7 +208,7 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
         assert_project_write_access(model.project, request.user)
         if request.method == 'DELETE':
             field.delete()
-            return Response({'message': 'Field deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = FieldDefinitionSerializer(field, data=request.data, partial=partial)
         if serializer.is_valid():
@@ -212,7 +235,7 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
 
         if not isinstance(field_ids, list) or not field_ids:
             return Response(
-                {'error': '"order" must be a non-empty list of field IDs.'},
+                {'detail': '"order" must be a non-empty list of field IDs.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -220,7 +243,7 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
         invalid = [fid for fid in field_ids if fid not in model_field_ids]
         if invalid:
             return Response(
-                {'error': f'Field IDs not found on this model: {invalid}'},
+                {'detail': f'Field IDs not found on this model: {invalid}'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -266,7 +289,7 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
         assert_project_write_access(model.project, request.user)
         if request.method == 'DELETE':
             rel.delete()
-            return Response({'message': 'Relationship deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         data = request.data.copy()
         data['from_model'] = model.id
         partial = request.method == 'PATCH'
@@ -310,7 +333,7 @@ class ModelDefinitionViewSet(viewsets.ModelViewSet):
         assert_project_write_access(model.project, request.user)
         if request.method == 'DELETE':
             route.delete()
-            return Response({'message': 'Route deleted successfully'}, status=status.HTTP_204_NO_CONTENT)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         data = request.data.copy()
         data['model'] = model.id
         partial = request.method == 'PATCH'
@@ -715,6 +738,7 @@ class ModelsRoutingOverviewView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['models-routing'], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         return Response({
             'page': 'Models & Routing',
@@ -743,6 +767,7 @@ class FieldTypesView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['models-routing'], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         field_types = [
             {
@@ -804,6 +829,7 @@ class ValidationView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['models-routing'], request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
     def post(self, request):
         errors = []
         user = request.user

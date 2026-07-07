@@ -4,7 +4,6 @@ import axios from 'axios';
 import type { CreateMilestonePayload, Milestone } from '../../api/milestonesApi';
 
 type MilestoneFormModalProps = {
-  /** When provided, the form edits this milestone instead of creating a new one. */
   milestone?: Milestone | null;
   isSubmitting: boolean;
   onClose: () => void;
@@ -21,37 +20,40 @@ const toneOptions = [
 
 export function MilestoneFormModal({ milestone = null, isSubmitting, onClose, onSubmit }: MilestoneFormModalProps) {
   const isEditing = milestone !== null;
+  const hasTasks = (milestone?.task_count ?? 0) > 0;
   const [title, setTitle] = useState(milestone?.title || '');
   const [date, setDate] = useState(milestone?.date || '');
   const [percent, setPercent] = useState(milestone?.percent ?? 0);
   const [tone, setTone] = useState(milestone?.tone || '#6a45d8');
   const [completed, setCompleted] = useState(milestone?.completed ?? false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ title?: string; date?: string; form?: string }>({});
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const trimmedTitle = title.trim();
-    if (!trimmedTitle || !date) {
-      setError('Enter a title and a date.');
-      return;
-    }
+    const nextErrors: typeof errors = {};
+    if (!trimmedTitle) nextErrors.title = 'Enter a milestone title.';
+    if (!date) nextErrors.date = 'Select a target date.';
+    if (Object.keys(nextErrors).length) { setErrors(nextErrors); return; }
 
-    setError(null);
+    setErrors({});
 
     try {
       await onSubmit({
         title: trimmedTitle,
         date,
-        percent: Math.min(100, Math.max(0, Number(percent) || 0)),
+        ...(hasTasks ? {} : {
+          percent: Math.min(100, Math.max(0, Number(percent) || 0)),
+          completed,
+        }),
         tone,
-        completed,
       });
     } catch (submitError) {
       const serverMessage = axios.isAxiosError(submitError)
         ? (submitError.response?.data as Record<string, unknown> | undefined)
         : undefined;
       const flatMessage = serverMessage ? Object.values(serverMessage).flat().join(' ') : undefined;
-      setError(flatMessage || `Unable to ${isEditing ? 'update' : 'create'} this milestone. Please try again.`);
+      setErrors({ form: flatMessage || `Unable to ${isEditing ? 'update' : 'create'} this milestone. Please try again.` });
     }
   };
 
@@ -75,34 +77,63 @@ export function MilestoneFormModal({ milestone = null, isSubmitting, onClose, on
           <span>Title</span>
           <input
             autoFocus
+            aria-invalid={!!errors.title}
+            aria-describedby={errors.title ? 'milestone-title-error' : undefined}
             disabled={isSubmitting}
             placeholder="Beta launch"
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
+          {errors.title && <small id="milestone-title-error">{errors.title}</small>}
         </label>
 
         <label>
           <span>Date</span>
           <input
             type="date"
+            aria-invalid={!!errors.date}
+            aria-describedby={errors.date ? 'milestone-date-error' : undefined}
             disabled={isSubmitting}
             value={date}
             onChange={(event) => setDate(event.target.value)}
           />
+          {errors.date && <small id="milestone-date-error">{errors.date}</small>}
         </label>
 
-        <label>
-          <span>Completion</span>
-          <input
-            type="number"
-            min={0}
-            max={100}
-            disabled={isSubmitting}
-            value={percent}
-            onChange={(event) => setPercent(Number(event.target.value))}
-          />
-        </label>
+        {hasTasks ? (
+          <div className="ff-milestone-task-info">
+            <span>Progress from tasks</span>
+            <strong>
+              {milestone!.done_count} of {milestone!.task_count} tasks done
+              &nbsp;({Math.round((milestone!.done_count / milestone!.task_count) * 100)}%)
+            </strong>
+            <small>Completion is auto-calculated from linked tasks.</small>
+          </div>
+        ) : (
+          <>
+            <label>
+              <span>Completion</span>
+              <input
+                type="number"
+                min={0}
+                max={100}
+                disabled={isSubmitting}
+                value={percent}
+                onChange={(event) => setPercent(Number(event.target.value))}
+              />
+            </label>
+
+            <label className="ff-milestonespage-checkbox-row">
+              <input
+                type="checkbox"
+                disabled={isSubmitting}
+                checked={completed}
+                onChange={(event) => setCompleted(event.target.checked)}
+              />
+              <span>Mark as completed</span>
+            </label>
+          </>
+        )}
 
         <label>
           <span>Color</span>
@@ -113,17 +144,7 @@ export function MilestoneFormModal({ milestone = null, isSubmitting, onClose, on
           </select>
         </label>
 
-        <label className="ff-milestonespage-checkbox-row">
-          <input
-            type="checkbox"
-            disabled={isSubmitting}
-            checked={completed}
-            onChange={(event) => setCompleted(event.target.checked)}
-          />
-          <span>Mark as completed</span>
-        </label>
-
-        {error && <div className="ff-model-form-error" role="alert">{error}</div>}
+        {errors.form && <div className="ff-model-form-error" role="alert">{errors.form}</div>}
 
         <div className="ff-model-dialog-actions">
           <button className="ff-button ff-button-secondary" disabled={isSubmitting} type="button" onClick={onClose}>

@@ -66,7 +66,7 @@ class GitIntegrationSerializer(serializers.ModelSerializer):
                 db_models.Q(created_by=user) | db_models.Q(members__user=user)
             ).distinct()
 
-    def get_has_access_token(self, obj):
+    def get_has_access_token(self, obj) -> bool:
         return bool(obj.access_token)
 
     def validate_repository_url(self, value):

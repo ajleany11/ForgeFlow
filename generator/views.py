@@ -1,15 +1,20 @@
 import io
+from pathlib import PurePosixPath
 import zipfile
 
+from django.db import transaction
 from django.http import HttpResponse
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
 from projects.models import Project
+from projects.activity import log_project_activity
 from projects.permissions import assert_project_write_access, has_project_access
 
-from .codegen import build_docs_readme, generate_files_for_project
+from .codegen import generate_files_for_project, generate_named_preview
 from .ir import build_ir_for_project
 from .models import GeneratedFile
 from .serializers import (
@@ -37,7 +42,9 @@ def _get_project_for_user(project_id, user):
 
 class GeneratorViewSet(viewsets.ViewSet):
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = GenerateRequestSerializer
 
+    @extend_schema(tags=['generator'], parameters=[IRRequestSerializer], responses=OpenApiTypes.OBJECT)
     @action(detail=False, methods=['get'], url_path='ir')
     def ir(self, request):
         """
@@ -55,6 +62,7 @@ class GeneratorViewSet(viewsets.ViewSet):
         ir = build_ir_for_project(project.id)
         return Response(ir, status=status.HTTP_200_OK)
 
+    @extend_schema(tags=['generator'], request=OpenApiTypes.OBJECT, responses=OpenApiTypes.OBJECT)
     @action(detail=False, methods=['post'], url_path='ir/validate')
     def ir_validate(self, request):
         """
@@ -70,17 +78,19 @@ class GeneratorViewSet(viewsets.ViewSet):
             )
 
         errors = validate_ir(request.data)
+        blocking_errors = [issue for issue in errors if issue.get('level') == 'error']
         return Response({
-            'valid':  len(errors) == 0,
+            'valid': len(blocking_errors) == 0,
             'errors': errors,
         }, status=status.HTTP_200_OK)
 
+    @extend_schema(tags=['generator'], request=CodeGenerationSerializer, responses=OpenApiTypes.OBJECT)
     @action(detail=False, methods=['post'], url_path='preview')
     def preview(self, request):
         """
         POST /api/generator/preview/
 
-        Minimal preview: returns a stub code snippet for the requested component.
+        Returns a syntactically valid extension-point preview for the requested component.
         """
         serializer = CodeGenerationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -88,10 +98,11 @@ class GeneratorViewSet(viewsets.ViewSet):
 
         name = data['name']
         language = data.get('language', 'python')
-        content = f'# {name} — generated {language} stub\n\n"""Placeholder for {name}."""\n'
+        content = generate_named_preview(name, language)
 
         return Response({'name': name, 'language': language, 'content': content})
 
+    @extend_schema(tags=['generator'], request=GenerateRequestSerializer, responses={201: GeneratedFileSummarySerializer(many=True)})
     @action(detail=False, methods=['post'], url_path='generate')
     def generate(self, request):
         """
@@ -123,29 +134,44 @@ class GeneratorViewSet(viewsets.ViewSet):
             )
 
         errors = validate_ir(ir)
-        if errors:
+        blocking_errors = [issue for issue in errors if issue.get('level') == 'error']
+        if blocking_errors:
             return Response({'detail': 'The project IR failed validation.', 'errors': errors},
                              status=status.HTTP_400_BAD_REQUEST)
 
         generated = generate_files_for_project(ir)
 
-        GeneratedFile.objects.filter(project=project).delete()
-        files = GeneratedFile.objects.bulk_create([
-            GeneratedFile(
-                project=project,
-                app_label=item['app_label'],
-                category=item['category'],
-                path=item['path'],
-                content=item['content'],
-            )
-            for item in generated
-        ])
+        with transaction.atomic():
+            GeneratedFile.objects.filter(project=project).delete()
+            files = GeneratedFile.objects.bulk_create([
+                GeneratedFile(
+                    project=project,
+                    root=item['root'],
+                    app_label=item['app_label'],
+                    category=item['category'],
+                    path=item['path'],
+                    content=item['content'],
+                )
+                for item in generated
+            ])
+
+        log_project_activity(
+            project,
+            request.user,
+            'generated',
+            f'Generated {len(files)} project files',
+            {'file_count': len(files)},
+            object_type='generator',
+            object_id=project.id,
+            target_name=project.name,
+        )
 
         return Response(
             GeneratedFileSummarySerializer(files, many=True).data,
             status=status.HTTP_201_CREATED,
         )
 
+    @extend_schema(tags=['generator'], parameters=[IRRequestSerializer], responses=GeneratedFileSummarySerializer(many=True))
     @action(detail=False, methods=['get'], url_path='files')
     def files(self, request):
         """
@@ -160,9 +186,10 @@ class GeneratorViewSet(viewsets.ViewSet):
         if error:
             return error
 
-        queryset = GeneratedFile.objects.filter(project=project)
+        queryset = GeneratedFile.objects.filter(project=project).order_by('root', 'path')
         return Response(GeneratedFileSummarySerializer(queryset, many=True).data)
 
+    @extend_schema(tags=['generator'], responses=GeneratedFileSerializer)
     @action(detail=False, methods=['get'], url_path=r'files/(?P<file_id>\d+)')
     def file_detail(self, request, file_id=None):
         """GET /api/generator/files/<file_id>/ — full content of one generated file."""
@@ -177,6 +204,7 @@ class GeneratorViewSet(viewsets.ViewSet):
 
         return Response(GeneratedFileSerializer(generated_file).data)
 
+    @extend_schema(tags=['generator'], parameters=[IRRequestSerializer], responses={(200, 'application/zip'): OpenApiTypes.BINARY})
     @action(detail=False, methods=['get'], url_path='export')
     def export(self, request):
         """
@@ -197,7 +225,7 @@ class GeneratorViewSet(viewsets.ViewSet):
         if error:
             return error
 
-        queryset = GeneratedFile.objects.filter(project=project)
+        queryset = GeneratedFile.objects.filter(project=project).order_by('root', 'path')
         if not queryset.exists():
             return Response(
                 {'detail': 'No generated files for this project yet. Run /generate/ first.'},
@@ -210,11 +238,24 @@ class GeneratorViewSet(viewsets.ViewSet):
                 archive.writestr(folder, '')
 
             for generated_file in queryset:
-                top_folder = 'frontend/' if generated_file.category in GeneratedFile.FRONTEND_CATEGORIES else 'backend/'
-                archive.writestr(f'{top_folder}{generated_file.path}', generated_file.content)
-
-            archive.writestr('docs/README.md', build_docs_readme(project.name, project.slug, queryset))
+                relative_path = PurePosixPath(generated_file.path)
+                if relative_path.is_absolute() or '..' in relative_path.parts:
+                    return Response(
+                        {'detail': f'Unsafe generated path: {generated_file.path}'},
+                        status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    )
+                archive.writestr(f'{generated_file.root}/{relative_path.as_posix()}', generated_file.content)
 
         response = HttpResponse(buffer.getvalue(), content_type='application/zip')
         response['Content-Disposition'] = f'attachment; filename="{project.slug}-generated.zip"'
+        log_project_activity(
+            project,
+            request.user,
+            'exported',
+            f'Exported {queryset.count()} generated files',
+            {'file_count': queryset.count(), 'filename': f'{project.slug}-generated.zip'},
+            object_type='generator',
+            object_id=project.id,
+            target_name=project.name,
+        )
         return response

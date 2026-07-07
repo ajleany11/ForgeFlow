@@ -3,9 +3,9 @@ import { useMemo, useState } from 'react';
 import {
   NODE_TYPE_LABELS,
   NODE_TYPE_COLORS,
-  NODE_TYPE_ICONS,
   type WorkflowNodeType,
 } from '../../api/workflowApi';
+import { WORKFLOW_NODE_ICONS } from '../Graph/graphTheme';
 
 type WorkflowNodePaletteProps = {
   onDragStart: (nodeType: WorkflowNodeType, event: React.DragEvent) => void;
@@ -59,7 +59,9 @@ export function WorkflowNodePalette({ onDragStart, onAddNode }: WorkflowNodePale
       />
 
       <div className="ff-workflow-palette-list">
-        {visibleTypes.map((nodeType) => (
+        {visibleTypes.map((nodeType) => {
+          const Icon = WORKFLOW_NODE_ICONS[nodeType];
+          return (
           <button
             key={nodeType}
             type="button"
@@ -70,14 +72,15 @@ export function WorkflowNodePalette({ onDragStart, onAddNode }: WorkflowNodePale
             title={`Add ${NODE_TYPE_LABELS[nodeType]} node`}
           >
             <span className="ff-palette-icon" style={{ background: NODE_TYPE_COLORS[nodeType] }}>
-              {NODE_TYPE_ICONS[nodeType]}
+              <Icon size={16} aria-hidden="true" />
             </span>
             <span className="ff-palette-info">
               <strong>{NODE_TYPE_LABELS[nodeType]}</strong>
               <span>{NODE_TYPE_DESCRIPTIONS[nodeType]}</span>
             </span>
           </button>
-        ))}
+          );
+        })}
 
         {visibleTypes.length === 0 && (
           <div className="ff-palette-empty">No nodes match "{search}"</div>

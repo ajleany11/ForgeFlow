@@ -23,7 +23,10 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
+from projects.activity import log_project_activity
 from projects.permissions import assert_project_write_access, has_project_access
 
 from .models import ApiEndpoint, ApiSchema
@@ -80,12 +83,26 @@ class ApiSchemaViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        """Prefetch related endpoints for the endpoint_count computed field."""
+        """Schemas are globally readable; prefetch endpoints for the count field."""
         qs = ApiSchema.objects.prefetch_related('request_endpoints', 'response_endpoints').all()
         name = self.request.query_params.get('name')
         if name:
             qs = qs.filter(name__icontains=name)
         return qs
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+    def perform_update(self, serializer):
+        schema = serializer.instance
+        if schema.created_by_id and schema.created_by_id != self.request.user.id:
+            raise PermissionDenied('Only the creator of this schema can modify it.')
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        if instance.created_by_id and instance.created_by_id != self.request.user.id:
+            raise PermissionDenied('Only the creator of this schema can delete it.')
+        instance.delete()
 
 
 # ==================== API ENDPOINT ====================
@@ -183,7 +200,18 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
         _check_project_access(project, user)
         self._check_route_definition_access(route_definition, user)
         assert_project_write_access(project, user)
-        serializer.save()
+        endpoint = serializer.save()
+        if endpoint.project:
+            log_project_activity(
+                endpoint.project,
+                user,
+                'created',
+                f'Created API endpoint: {endpoint.method} {endpoint.path}',
+                {'endpoint_id': endpoint.id, 'method': endpoint.method, 'path': endpoint.path},
+                object_type='endpoint',
+                object_id=endpoint.id,
+                target_name=f'{endpoint.method} {endpoint.path}',
+            )
 
     def perform_update(self, serializer):
         """Re-validate project and route_definition access on every update."""
@@ -195,7 +223,18 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
         _check_project_access(project, user)
         self._check_route_definition_access(route_definition, user)
         assert_project_write_access(project, user)
-        serializer.save()
+        endpoint = serializer.save()
+        if endpoint.project:
+            log_project_activity(
+                endpoint.project,
+                user,
+                'updated',
+                f'Updated API endpoint: {endpoint.method} {endpoint.path}',
+                {'endpoint_id': endpoint.id, 'method': endpoint.method, 'path': endpoint.path},
+                object_type='endpoint',
+                object_id=endpoint.id,
+                target_name=f'{endpoint.method} {endpoint.path}',
+            )
 
     def perform_destroy(self, instance):
         """Reviewers may not delete endpoints."""
@@ -237,7 +276,7 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
 
         if route_ids is not None and not isinstance(route_ids, list):
             return Response(
-                {'error': '"route_ids" must be a list of route IDs.'},
+                {'detail': '"route_ids" must be a list of route IDs.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if project_id is not None:
@@ -245,7 +284,7 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
                 project_id = int(project_id)
             except (TypeError, ValueError):
                 return Response(
-                    {'error': '"project" must be an integer project ID.'},
+                    {'detail': '"project" must be an integer project ID.'},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
@@ -309,7 +348,9 @@ class APIDesignerViewSet(viewsets.ViewSet):
     """
 
     permission_classes = [permissions.IsAuthenticated]
+    serializer_class = DRFPreviewSerializer
 
+    @extend_schema(tags=['api-designer'], request=DRFPreviewSerializer, responses=OpenApiTypes.OBJECT)
     @action(detail=False, methods=['post'], url_path='preview')
     def preview(self, request):
         """
@@ -418,6 +459,7 @@ class APIDesignerOverviewView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['api-designer'], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         user = request.user
         endpoint_count = ApiEndpoint.objects.filter(

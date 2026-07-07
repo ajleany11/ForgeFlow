@@ -32,6 +32,7 @@ class ProjectMember(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='project_memberships')
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='members')
     role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='developer')
+    notifications_seen_at = models.DateTimeField(null=True, blank=True)
     joined_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -79,9 +80,15 @@ class Activity(models.Model):
         ('created', 'Created'),
         ('updated', 'Updated'),
         ('deleted', 'Deleted'),
+        ('moved', 'Moved'),
         ('commented', 'Commented'),
         ('assigned', 'Assigned'),
         ('completed', 'Completed'),
+        ('generated', 'Generated'),
+        ('exported', 'Exported'),
+        ('permission_changed', 'Permission Changed'),
+        ('member_added', 'Member Added'),
+        ('member_removed', 'Member Removed'),
         ('other', 'Other'),
     ]
 
@@ -89,6 +96,9 @@ class Activity(models.Model):
     user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='activities')
     activity_type = models.CharField(max_length=20, choices=ACTIVITY_TYPES, default='other')
     description = models.TextField()
+    object_type = models.CharField(max_length=32, blank=True, default='')
+    object_id = models.CharField(max_length=64, blank=True, default='')
+    target_name = models.CharField(max_length=255, blank=True, default='')
     metadata = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -118,6 +128,8 @@ class Task(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='tasks')
     owner = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
     sprint = models.ForeignKey('Sprint', on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
+    timeline_event = models.ForeignKey('TimelineEvent', on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
+    milestone = models.ForeignKey('Milestone', on_delete=models.SET_NULL, null=True, blank=True, related_name='tasks')
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='todo')
@@ -174,12 +186,12 @@ class Sprint(models.Model):
 class TimelineEvent(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='timeline_rows')
     label = models.CharField(max_length=200)
-    start = models.PositiveIntegerField(default=0)
-    width = models.PositiveIntegerField(default=0)
+    start_date = models.DateField()
+    end_date = models.DateField()
     color = models.CharField(max_length=20, default='#55b95e')
 
     class Meta:
-        ordering = ['start']
+        ordering = ['start_date']
         verbose_name = 'timeline event'
         verbose_name_plural = 'timeline events'
 

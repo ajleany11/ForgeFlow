@@ -11,6 +11,11 @@ export type ModelDefinitionPayload = {
 const modelsPath = '/models-routing/models/';
 const modelPath = (modelId: number) => `${modelsPath}${modelId}/`;
 
+export async function getModelDefinitions(projectId: number): Promise<ModelDefinition[]> {
+  const response = await api.get<ModelDefinition[]>(modelsPath, { params: { project: projectId } });
+  return response.data;
+}
+
 export async function createModelDefinition(payload: ModelDefinitionPayload): Promise<ModelDefinition> {
   const response = await api.post<ModelDefinition>(modelsPath, payload);
   return response.data;

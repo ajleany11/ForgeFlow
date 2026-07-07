@@ -26,7 +26,10 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
+from projects.activity import log_project_activity
 from projects.permissions import assert_project_write_access, has_project_access
 
 from .models import ComponentBinding, Page, PageComponent
@@ -156,7 +159,18 @@ class PageViewSet(viewsets.ModelViewSet):
             if not has_project_access(project, user):
                 raise PermissionDenied('You do not have access to this project.')
             assert_project_write_access(project, user)
-        serializer.save()
+        page = serializer.save()
+        if page.project:
+            log_project_activity(
+                page.project,
+                self.request.user,
+                'created',
+                f'Created UI page: {page.name}',
+                {'page_id': page.id, 'slug': page.slug},
+                object_type='page',
+                object_id=page.id,
+                target_name=page.name,
+            )
 
     def perform_update(self, serializer):
         """Re-validate project access on every update."""
@@ -166,7 +180,18 @@ class PageViewSet(viewsets.ModelViewSet):
             if not has_project_access(project, user):
                 raise PermissionDenied('You do not have access to this project.')
             assert_project_write_access(project, user)
-        serializer.save()
+        page = serializer.save()
+        if page.project:
+            log_project_activity(
+                page.project,
+                self.request.user,
+                'updated',
+                f'Updated UI page: {page.name}',
+                {'page_id': page.id, 'slug': page.slug},
+                object_type='page',
+                object_id=page.id,
+                target_name=page.name,
+            )
 
     def perform_destroy(self, instance):
         """Reviewers may not delete pages."""
@@ -224,7 +249,7 @@ class PageViewSet(viewsets.ModelViewSet):
         assert_project_write_access(page.project, request.user)
         if request.method == 'DELETE':
             component.delete()
-            return Response({'message': 'Component deleted.'}, status=status.HTTP_204_NO_CONTENT)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = PageComponentSerializer(component, data=request.data, partial=partial)
         if serializer.is_valid():
@@ -252,14 +277,14 @@ class PageViewSet(viewsets.ModelViewSet):
         component_ids = request.data.get('order', [])
         if not isinstance(component_ids, list) or not component_ids:
             return Response(
-                {'error': '"order" must be a non-empty list of component PKs.'},
+                {'detail': '"order" must be a non-empty list of component PKs.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         page_component_ids = set(page.components.values_list('id', flat=True))
         invalid = [cid for cid in component_ids if cid not in page_component_ids]
         if invalid:
             return Response(
-                {'error': f'Component PKs not found on this page: {invalid}'},
+                {'detail': f'Component PKs not found on this page: {invalid}'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         with transaction.atomic():
@@ -402,7 +427,7 @@ class PageComponentViewSet(viewsets.ModelViewSet):
         assert_project_write_access(component.page.project, request.user)
         if request.method == 'DELETE':
             binding.delete()
-            return Response({'message': 'Binding deleted.'}, status=status.HTTP_204_NO_CONTENT)
+            return Response(status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
         serializer = ComponentBindingSerializer(binding, data=request.data, partial=partial)
         if serializer.is_valid():
@@ -502,6 +527,7 @@ class UIBuilderOverviewView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['ui-builder'], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         user = request.user
         page_count = Page.objects.filter(_user_page_filter(user)).distinct().count()

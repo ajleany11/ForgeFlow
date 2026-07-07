@@ -128,6 +128,28 @@ PROJECT_SETTINGS_DEFAULTS = {
     'database_target': 'SQLite/PostgreSQL-compatible',
 }
 
+ENVIRONMENT_KEYS = ('development', 'staging', 'production')
+
+
+class ProjectEnvironmentSerializer(serializers.Serializer):
+    """Editable metadata for one fixed project environment."""
+
+    url = serializers.URLField(required=False, allow_blank=True)
+    description = serializers.CharField(required=False, allow_blank=True, max_length=500)
+
+    def validate_url(self, value):
+        if value and not value.lower().startswith(('http://', 'https://')):
+            raise serializers.ValidationError('Enter a valid HTTP or HTTPS URL.')
+        return value
+
+
+class ProjectEnvironmentsSerializer(serializers.Serializer):
+    """The fixed MVP environment slots exposed by Project Settings."""
+
+    development = ProjectEnvironmentSerializer(required=False)
+    staging = ProjectEnvironmentSerializer(required=False)
+    production = ProjectEnvironmentSerializer(required=False)
+
 
 class ProjectSettingsSerializer(serializers.Serializer):
     """Typed view over Project fields and the project.settings JSON object."""
@@ -142,6 +164,7 @@ class ProjectSettingsSerializer(serializers.Serializer):
     database_target = serializers.CharField(max_length=100)
     start_date = serializers.DateField(required=False, allow_null=True)
     target_end_date = serializers.DateField(required=False, allow_null=True)
+    environments = ProjectEnvironmentsSerializer(required=False)
     updated_at = serializers.DateTimeField(read_only=True)
 
     settings_fields = [
@@ -152,10 +175,19 @@ class ProjectSettingsSerializer(serializers.Serializer):
         'database_target',
         'start_date',
         'target_end_date',
+        'environments',
     ]
 
     def to_representation(self, instance):
         settings = instance.settings or {}
+        saved_environments = settings.get('environments') or {}
+        environments = {
+            key: {
+                'url': (saved_environments.get(key) or {}).get('url', ''),
+                'description': (saved_environments.get(key) or {}).get('description', ''),
+            }
+            for key in ENVIRONMENT_KEYS
+        }
         return {
             'project': instance.id,
             'name': instance.name,
@@ -166,6 +198,7 @@ class ProjectSettingsSerializer(serializers.Serializer):
             },
             'start_date': settings.get('start_date') or None,
             'target_end_date': settings.get('target_end_date') or None,
+            'environments': environments,
             'updated_at': self.fields['updated_at'].to_representation(instance.updated_at),
         }
 
@@ -224,12 +257,14 @@ class ProjectMemberSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(source='user.get_full_name', read_only=True)
     initials = serializers.SerializerMethodField()
     color = serializers.SerializerMethodField()
+    user_id = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = ProjectMember
         fields = [
             'id',
             'user',
+            'user_id',
             'username',
             'email',
             'full_name',
@@ -328,36 +363,25 @@ class TaskSerializer(serializers.ModelSerializer):
     owner_name = serializers.CharField(source='owner.username', read_only=True)
     owner_full_name = serializers.CharField(source='owner.get_full_name', read_only=True)
     sprint_name = serializers.CharField(source='sprint.name', read_only=True, default=None)
+    timeline_event_label = serializers.CharField(source='timeline_event.label', read_only=True, default=None)
+    milestone_title = serializers.CharField(source='milestone.title', read_only=True, default=None)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     priority_display = serializers.CharField(source='get_priority_display', read_only=True)
 
     class Meta:
         model = Task
         fields = [
-            'id',
-            'project',
-            'owner',
-            'owner_name',
-            'owner_full_name',
-            'sprint',
-            'sprint_name',
-            'title',
-            'description',
-            'status',
-            'status_display',
-            'priority',
-            'priority_display',
-            'estimate',
-            'labels',
-            'due_date',
-            'position',
-            'created_at',
-            'updated_at',
+            'id', 'project',
+            'owner', 'owner_name', 'owner_full_name',
+            'sprint', 'sprint_name',
+            'timeline_event', 'timeline_event_label',
+            'milestone', 'milestone_title',
+            'title', 'description',
+            'status', 'status_display',
+            'priority', 'priority_display',
+            'estimate', 'labels', 'due_date',
+            'position', 'created_at', 'updated_at',
         ]
-        # 'position' is read-only here: it's only ever changed via the dedicated
-        # kanban_move/kanban_reorder actions, which renumber a whole column
-        # atomically. Allowing arbitrary PATCH writes would let a client set a
-        # duplicate/out-of-range position and desync the column ordering.
         read_only_fields = ['id', 'project', 'position', 'created_at', 'updated_at']
 
     def validate_labels(self, value):
@@ -375,37 +399,27 @@ class TaskSerializer(serializers.ModelSerializer):
 
 
 class MilestoneSerializer(serializers.ModelSerializer):
-    """
-    Serializes a Milestone — a named checkpoint with a completion percentage.
-
-    Writable fields
-    ---------------
-    title     — milestone name.
-    date      — target completion date.
-    percent   — completion percentage (0–100); validated in validate_percent.
-    tone      — UI color tone string (e.g. 'green', 'red', 'yellow').
-    completed — boolean flag indicating whether the milestone has been reached.
-
-    Note: 'project' is read-only; the view injects it via serializer.save(project=project).
-    """
+    task_count = serializers.SerializerMethodField()
+    done_count = serializers.SerializerMethodField()
 
     class Meta:
         model = Milestone
         fields = [
-            'id',
-            'project',
-            'title',
-            'date',
-            'percent',
-            'tone',
-            'completed',
+            'id', 'project', 'title', 'date',
+            'percent', 'tone', 'completed',
+            'task_count', 'done_count',
         ]
-        read_only_fields = ['id', 'project']
+        read_only_fields = ['id', 'project', 'task_count', 'done_count']
+
+    def get_task_count(self, obj):
+        return obj.tasks.count()
+
+    def get_done_count(self, obj):
+        return obj.tasks.filter(status='done').count()
 
     def validate_percent(self, value):
-        """Reject percent values outside the 0–100 range."""
         if not (0 <= value <= 100):
-            raise serializers.ValidationError("percent must be between 0 and 100.")
+            raise serializers.ValidationError('percent must be between 0 and 100.')
         return value
 
 
@@ -437,30 +451,17 @@ class SprintSerializer(serializers.ModelSerializer):
 
 
 class TimelineEventSerializer(serializers.ModelSerializer):
-    """
-    Serializes a TimelineEvent — a horizontal bar entry in the project timeline.
-
-    Writable fields
-    ---------------
-    label — display label for this event/phase.
-    start — left offset of the bar as a percentage or pixel value.
-    width — width of the bar as a percentage or pixel value.
-    color — CSS color string for the bar background.
-
-    Note: 'project' is read-only; the view injects it via serializer.save(project=project).
-    """
-
     class Meta:
         model = TimelineEvent
-        fields = [
-            'id',
-            'project',
-            'label',
-            'start',
-            'width',
-            'color',
-        ]
+        fields = ['id', 'project', 'label', 'start_date', 'end_date', 'color']
         read_only_fields = ['id', 'project']
+
+    def validate(self, data):
+        start = data.get('start_date') or getattr(self.instance, 'start_date', None)
+        end = data.get('end_date') or getattr(self.instance, 'end_date', None)
+        if start and end and end <= start:
+            raise serializers.ValidationError({'end_date': 'End date must be after start date.'})
+        return data
 
 
 class GraphChangeSerializer(serializers.ModelSerializer):
@@ -519,6 +520,18 @@ class ActivitySerializer(serializers.ModelSerializer):
 
     user_name = serializers.CharField(source='user.username', read_only=True)
     user_full_name = serializers.CharField(source='user.get_full_name', read_only=True)
+    actor = serializers.SerializerMethodField()
+    action = serializers.CharField(source='activity_type', read_only=True)
+    summary = serializers.CharField(source='description', read_only=True)
+
+    def get_actor(self, obj):
+        if obj.user is None:
+            return {'id': None, 'display_name': 'Unknown', 'email': ''}
+        return {
+            'id': obj.user_id,
+            'display_name': obj.user.get_full_name() or obj.user.username,
+            'email': obj.user.email,
+        }
 
     class Meta:
         model = Activity
@@ -528,8 +541,14 @@ class ActivitySerializer(serializers.ModelSerializer):
             'user',
             'user_name',
             'user_full_name',
+            'actor',
             'activity_type',
+            'action',
             'description',
+            'summary',
+            'object_type',
+            'object_id',
+            'target_name',
             'metadata',
             'created_at',
         ]

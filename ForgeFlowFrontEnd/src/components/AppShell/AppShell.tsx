@@ -26,10 +26,12 @@ interface AppShellProps {
     notifications: Activity[];
     pendingInvitations: ProjectInvitation[];
     onRespondInvitation: (invitationId: number, action: 'accept' | 'decline') => void;
+    onMarkNotificationsSeen: () => void;
     searchValue: string;
     sprint: SprintSummary;
     onSearchChange: (value: string) => void;
     onNavigate: (page: string) => void;
+    onAddSprint: () => void;
 }
 
 export const AppShell: React.FC<AppShellProps> = ({
@@ -54,15 +56,23 @@ export const AppShell: React.FC<AppShellProps> = ({
     notifications,
     pendingInvitations,
     onRespondInvitation,
+    onMarkNotificationsSeen,
     searchValue,
     sprint,
     onSearchChange,
     onNavigate,
+    onAddSprint,
 }) => {
     return (
         <div className="ff-app-shell">
             <div className="ff-shell-body">
-                <Sidebar activePage={activePage} sprint={sprint} onNavigate={onNavigate} />
+                <Sidebar
+                    activePage={activePage}
+                    sprint={sprint}
+                    currentProjectId={currentProjectId}
+                    onNavigate={onNavigate}
+                    onAddSprint={onAddSprint}
+                />
                 <div className="ff-content-shell">
                     <Header
                         projectName={projectName}
@@ -84,6 +94,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                         notifications={notifications}
                         pendingInvitations={pendingInvitations}
                         onRespondInvitation={onRespondInvitation}
+                        onMarkNotificationsSeen={onMarkNotificationsSeen}
                         searchValue={searchValue}
                         onSearchChange={onSearchChange}
                         onNavigate={onNavigate}

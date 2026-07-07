@@ -25,6 +25,8 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.types import OpenApiTypes
+from drf_spectacular.utils import extend_schema
 
 from models_routing.models import FIELD_TYPE_REGISTRY, ModelDefinition, RelationshipDefinition
 from projects.models import Project
@@ -45,6 +47,7 @@ class ArchitectureView(APIView):
 
     permission_classes = [permissions.IsAuthenticated]
 
+    @extend_schema(tags=['architecture'], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         return Response({
             'page': 'Architecture',
@@ -141,6 +144,7 @@ class ERDDataView(APIView):
         """Compute a default grid position for a model node that has no saved position."""
         return {'x': (idx % cols) * col_width, 'y': (idx // cols) * row_height}
 
+    @extend_schema(tags=['architecture'], responses=OpenApiTypes.OBJECT)
     def get(self, request):
         project = self._resolve_project(request)
         if project is None:

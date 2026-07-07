@@ -66,7 +66,7 @@ export function EndpointList({
 
             return (
               <button
-                className={`ff-api-endpoint-item${isSelected ? ' selected' : ''}`}
+                className={`ff-api-endpoint-item method-${endpoint.method.toLowerCase()}${isSelected ? ' selected' : ''}`}
                 key={endpoint.id}
                 type="button"
                 onClick={() => onSelect(endpoint.id)}

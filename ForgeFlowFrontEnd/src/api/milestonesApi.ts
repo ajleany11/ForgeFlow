@@ -9,6 +9,8 @@ export type Milestone = {
   percent: number;
   tone: string;
   completed: boolean;
+  task_count: number;
+  done_count: number;
 };
 
 export type CreateMilestonePayload = {

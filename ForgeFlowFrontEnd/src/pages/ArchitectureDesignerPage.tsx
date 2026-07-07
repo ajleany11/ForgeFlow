@@ -1,57 +1,50 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { FormEvent, PointerEvent } from 'react';
+import type { FormEvent } from 'react';
+import { LayoutPanelTop, Plus, RefreshCw, X } from 'lucide-react';
+import {
+  applyNodeChanges,
+  type Edge,
+  type NodeMouseHandler,
+  type OnConnect,
+  type OnNodesChange,
+  type ReactFlowInstance,
+  type Viewport,
+} from '@xyflow/react';
 import {
   createArchitectureCanvas,
   getArchitectureCanvas,
   getArchitectureCanvases,
   updateArchitectureCanvas,
   type ArchitectureEdge,
-  type ArchitectureNode,
+  type ArchitectureNode as ArchitectureApiNode,
   type ArchitectureNodeData,
   type ArchitectureNodeType,
   type CanvasState,
   type CanvasViewport,
 } from '../api/architectureApi';
 import type { ProjectSummary } from '../api/dashboardApi';
+import { ArchitectureNode, type ArchitectureFlowNode } from '../components/Graph/ArchitectureNode';
+import { ForgeFlowGraphCanvas } from '../components/Graph/ForgeFlowGraphCanvas';
+import { GraphEmptyState } from '../components/Graph/GraphEmptyState';
+import { GraphLegend } from '../components/Graph/GraphLegend';
+import { layoutLayeredGraph } from '../components/Graph/graphLayout';
+import { ARCHITECTURE_NODE_META, GRAPH_EMPTY_ICONS } from '../components/Graph/graphTheme';
 
-type ArchitectureDesignerPageProps = {
-  project: ProjectSummary | null;
-  isReviewer?: boolean;
-};
+type ArchitectureDesignerPageProps = { project: ProjectSummary | null; isReviewer?: boolean };
+type NodeFormState = ArchitectureNodeData & { id?: string };
+type ArchitectureFlowEdge = Edge<Record<string, unknown>>;
 
-type NodeFormState = ArchitectureNodeData & {
-  id?: string;
-};
-
-const nodeTypeOptions: Array<{ value: ArchitectureNodeType; label: string; icon: string }> = [
-  { value: 'frontend', label: 'Frontend', icon: 'UI' },
-  { value: 'api', label: 'API', icon: 'API' },
-  { value: 'service', label: 'Service', icon: 'SVC' },
-  { value: 'database', label: 'Database', icon: 'DB' },
-  { value: 'external', label: 'External', icon: 'EXT' },
-  { value: 'worker', label: 'Worker', icon: 'JOB' },
-];
-
+const architectureNodeTypes = { architectureNode: ArchitectureNode };
 const defaultViewport: CanvasViewport = { x: 0, y: 0, zoom: 1 };
-const emptyArchitectureNodes: ArchitectureNode[] = [];
-const emptyArchitectureEdges: ArchitectureEdge[] = [];
-const defaultForm: NodeFormState = {
-  title: '',
-  nodeType: 'service',
-  description: '',
-};
-
-const nodeTypeMeta = (type: ArchitectureNodeType) => (
-  nodeTypeOptions.find((option) => option.value === type) || nodeTypeOptions[2]
-);
-
+const defaultForm: NodeFormState = { title: '', nodeType: 'service', description: '' };
+const nodeTypeOptions = (Object.keys(ARCHITECTURE_NODE_META) as ArchitectureNodeType[]).map((value) => ({
+  value,
+  label: ARCHITECTURE_NODE_META[value].label,
+}));
+const architectureLegend = nodeTypeOptions.map(({ value, label }) => ({ label, color: ARCHITECTURE_NODE_META[value].color }));
 const makeNodeId = () => `arch-node-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 const makeEdgeId = (source: string, target: string) => `edge-${source}-${target}-${Date.now()}`;
-
-const defaultNodePosition = (count: number) => ({
-  x: 80 + (count % 4) * 230,
-  y: 90 + Math.floor(count / 4) * 170,
-});
+const defaultNodePosition = (count: number) => ({ x: 80 + (count % 4) * 250, y: 90 + Math.floor(count / 4) * 180 });
 
 function normalizeCanvas(canvas: CanvasState): CanvasState {
   return {
@@ -62,61 +55,100 @@ function normalizeCanvas(canvas: CanvasState): CanvasState {
   };
 }
 
+const toFlowNode = (node: ArchitectureApiNode): ArchitectureFlowNode => ({ ...node, data: { ...node.data } });
+const fromFlowNode = (node: ArchitectureFlowNode): ArchitectureApiNode => ({
+  id: node.id,
+  type: 'architectureNode',
+  position: { x: node.position.x, y: node.position.y },
+  data: {
+    title: node.data.title,
+    nodeType: node.data.nodeType,
+    description: node.data.description,
+  },
+});
+const toFlowEdge = (edge: ArchitectureEdge): ArchitectureFlowEdge => ({ ...edge, type: 'smoothstep' });
+
 export function ArchitectureDesignerPage({ project, isReviewer = false }: ArchitectureDesignerPageProps) {
   const projectId = project?.id;
   const [canvas, setCanvas] = useState<CanvasState | null>(null);
-  const [viewport, setViewport] = useState<CanvasViewport>(defaultViewport);
+  const [flowNodes, setFlowNodes] = useState<ArchitectureFlowNode[]>([]);
+  const [architectureEdges, setArchitectureEdges] = useState<ArchitectureEdge[]>([]);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [connectSourceId, setConnectSourceId] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingNode, setEditingNode] = useState<ArchitectureNode | null>(null);
+  const [editingNode, setEditingNode] = useState<ArchitectureFlowNode | null>(null);
   const [form, setForm] = useState<NodeFormState>(defaultForm);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [draggingNodeId, setDraggingNodeId] = useState<string | null>(null);
-  const dragOffsetRef = useRef({ x: 0, y: 0 });
-  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const flowRef = useRef<ReactFlowInstance<ArchitectureFlowNode, ArchitectureFlowEdge> | null>(null);
+  const canvasRef = useRef<CanvasState | null>(null);
+  const nodesRef = useRef<ArchitectureFlowNode[]>([]);
+  const edgesRef = useRef<ArchitectureEdge[]>([]);
+  const viewportRef = useRef<CanvasViewport>(defaultViewport);
+  const saveVersionRef = useRef(0);
+  const suppressViewportSaveRef = useRef(false);
 
-  const nodes = canvas?.nodes || emptyArchitectureNodes;
-  const edges = canvas?.edges || emptyArchitectureEdges;
-  const selectedNode = nodes.find((node) => node.id === selectedNodeId) || null;
+  const flowEdges = useMemo(() => architectureEdges.map(toFlowEdge), [architectureEdges]);
+  const selectedNode = flowNodes.find((node) => node.id === selectedNodeId) || null;
+  const nodeMap = useMemo(() => new Map(flowNodes.map((node) => [node.id, node])), [flowNodes]);
 
-  const nodeMap = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+  useEffect(() => { canvasRef.current = canvas; }, [canvas]);
+  useEffect(() => { nodesRef.current = flowNodes; }, [flowNodes]);
+  useEffect(() => { edgesRef.current = architectureEdges; }, [architectureEdges]);
 
-  const saveCanvas = useCallback(async (nextCanvas: CanvasState, successMessage?: string) => {
-    setCanvas(nextCanvas);
+  const commitNodes = useCallback((nextNodes: ArchitectureFlowNode[]) => {
+    nodesRef.current = nextNodes;
+    setFlowNodes(nextNodes);
+  }, []);
+
+  const commitEdges = useCallback((nextEdges: ArchitectureEdge[]) => {
+    edgesRef.current = nextEdges;
+    setArchitectureEdges(nextEdges);
+  }, []);
+
+  const persistCanvas = useCallback(async (
+    nextNodes = nodesRef.current,
+    nextEdges = edgesRef.current,
+    nextViewport = viewportRef.current,
+    successMessage?: string,
+  ) => {
+    const currentCanvas = canvasRef.current;
+    if (!currentCanvas) return;
+    const requestVersion = ++saveVersionRef.current;
+    const apiNodes = nextNodes.map(fromFlowNode);
     setIsSaving(true);
     setError(null);
-
     try {
-      const saved = await updateArchitectureCanvas(nextCanvas.id, {
-        nodes: nextCanvas.nodes,
-        edges: nextCanvas.edges,
-        viewport: nextCanvas.viewport,
+      const saved = await updateArchitectureCanvas(currentCanvas.id, {
+        nodes: apiNodes,
+        edges: nextEdges,
+        viewport: nextViewport,
       });
+      if (requestVersion !== saveVersionRef.current) return;
       const normalized = normalizeCanvas(saved);
-      setCanvas(normalized);
-      setViewport(normalized.viewport);
+      const metadataOnly = { ...normalized, nodes: apiNodes, edges: nextEdges, viewport: nextViewport };
+      canvasRef.current = metadataOnly;
+      setCanvas(metadataOnly);
       if (successMessage) setNotice(successMessage);
     } catch {
-      setError('Unable to save the architecture canvas. Your latest local change was not persisted.');
+      if (requestVersion === saveVersionRef.current) {
+        setError('Unable to save the architecture canvas. Your latest local change was not persisted.');
+      }
     } finally {
-      setIsSaving(false);
+      if (requestVersion === saveVersionRef.current) setIsSaving(false);
     }
   }, []);
 
   const loadCanvas = useCallback(async () => {
     if (!projectId) return;
-
+    saveVersionRef.current += 1;
     setIsLoading(true);
     setError(null);
-
     try {
       const summaries = await getArchitectureCanvases(projectId);
       const summary = summaries[0];
-      const nextCanvas = summary
+      const loaded = summary
         ? await getArchitectureCanvas(summary.id)
         : await createArchitectureCanvas({
             project: projectId,
@@ -126,23 +158,24 @@ export function ArchitectureDesignerPage({ project, isReviewer = false }: Archit
             edges: [],
             viewport: defaultViewport,
           });
-      const normalized = normalizeCanvas(nextCanvas);
+      const normalized = normalizeCanvas(loaded);
+      const nextNodes = normalized.nodes.map(toFlowNode);
+      canvasRef.current = normalized;
+      viewportRef.current = normalized.viewport;
       setCanvas(normalized);
-      setViewport(normalized.viewport);
+      commitNodes(nextNodes);
+      commitEdges(normalized.edges);
       setSelectedNodeId(null);
-      setConnectSourceId(null);
     } catch {
       setError('Unable to load the architecture canvas from the backend.');
     } finally {
       setIsLoading(false);
+      setIsSaving(false);
     }
-  }, [projectId]);
+  }, [commitEdges, commitNodes, projectId]);
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      void loadCanvas();
-    }, 0);
-
+    const timeoutId = window.setTimeout(() => void loadCanvas(), 0);
     return () => window.clearTimeout(timeoutId);
   }, [loadCanvas]);
 
@@ -153,15 +186,10 @@ export function ArchitectureDesignerPage({ project, isReviewer = false }: Archit
     setIsDialogOpen(true);
   };
 
-  const openEditDialog = (node: ArchitectureNode) => {
+  const openEditDialog = (node: ArchitectureFlowNode) => {
     if (isReviewer) return;
     setEditingNode(node);
-    setForm({
-      id: node.id,
-      title: node.data.title,
-      nodeType: node.data.nodeType,
-      description: node.data.description || '',
-    });
+    setForm({ id: node.id, title: node.data.title, nodeType: node.data.nodeType, description: node.data.description || '' });
     setIsDialogOpen(true);
   };
 
@@ -173,155 +201,122 @@ export function ArchitectureDesignerPage({ project, isReviewer = false }: Archit
 
   const handleSubmitNode = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!canvas || !form.title.trim() || isReviewer) return;
-
-    const nodeData: ArchitectureNodeData = {
+    if (!canvasRef.current || !form.title.trim() || isReviewer) return;
+    const nodeData: ArchitectureNodeData & Record<string, unknown> = {
       title: form.title.trim(),
       nodeType: form.nodeType,
       description: form.description?.trim() || '',
     };
-
     const nextNodes = editingNode
-      ? canvas.nodes.map((node) => node.id === editingNode.id ? { ...node, data: nodeData } : node)
-      : [
-          ...canvas.nodes,
-          {
-            id: makeNodeId(),
-            type: 'architectureNode' as const,
-            position: defaultNodePosition(canvas.nodes.length),
-            data: nodeData,
-          },
-        ];
-
-    const nextCanvas = { ...canvas, nodes: nextNodes };
+      ? nodesRef.current.map((node) => node.id === editingNode.id ? { ...node, data: nodeData } : node)
+      : [...nodesRef.current, {
+          id: makeNodeId(),
+          type: 'architectureNode' as const,
+          position: defaultNodePosition(nodesRef.current.length),
+          data: nodeData,
+        }];
+    commitNodes(nextNodes);
     closeDialog();
-    await saveCanvas(nextCanvas, editingNode ? 'Node updated.' : 'Node added.');
+    await persistCanvas(nextNodes, edgesRef.current, viewportRef.current, editingNode ? 'Node updated.' : 'Node added.');
   };
 
   const handleDeleteNode = async (nodeId: string) => {
-    if (!canvas || isReviewer) return;
-    const nextCanvas = {
-      ...canvas,
-      nodes: canvas.nodes.filter((node) => node.id !== nodeId),
-      edges: canvas.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId),
-    };
+    if (!canvasRef.current || isReviewer) return;
+    const nextNodes = nodesRef.current.filter((node) => node.id !== nodeId);
+    const nextEdges = edgesRef.current.filter((edge) => edge.source !== nodeId && edge.target !== nodeId);
+    commitNodes(nextNodes);
+    commitEdges(nextEdges);
     setSelectedNodeId(null);
-    setConnectSourceId(null);
-    await saveCanvas(nextCanvas, 'Node deleted.');
+    await persistCanvas(nextNodes, nextEdges, viewportRef.current, 'Node deleted.');
   };
 
-  const handleNodePointerDown = (event: PointerEvent<HTMLButtonElement>, node: ArchitectureNode) => {
-    if (isReviewer) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return;
-
-    dragOffsetRef.current = {
-      x: (event.clientX - rect.left - viewport.x) / viewport.zoom - node.position.x,
-      y: (event.clientY - rect.top - viewport.y) / viewport.zoom - node.position.y,
-    };
-    setDraggingNodeId(node.id);
-  };
-
-  const handleNodePointerMove = (event: PointerEvent<HTMLButtonElement>) => {
-    if (!canvas || !draggingNodeId) return;
-    const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return;
-
-    const nextPosition = {
-      x: (event.clientX - rect.left - viewport.x) / viewport.zoom - dragOffsetRef.current.x,
-      y: (event.clientY - rect.top - viewport.y) / viewport.zoom - dragOffsetRef.current.y,
-    };
-
-    setCanvas({
-      ...canvas,
-      nodes: canvas.nodes.map((node) => (
-        node.id === draggingNodeId ? { ...node, position: nextPosition } : node
-      )),
+  const handleNodesChange: OnNodesChange<ArchitectureFlowNode> = useCallback((changes) => {
+    const allowed = isReviewer ? changes.filter((change) => change.type === 'select') : changes.filter((change) => change.type === 'position' || change.type === 'select');
+    if (allowed.length === 0) return;
+    setFlowNodes((current) => {
+      const next = applyNodeChanges(allowed, current);
+      nodesRef.current = next;
+      return next;
     });
-  };
+  }, [isReviewer]);
 
-  const persistDrag = async () => {
-    if (!canvas || !draggingNodeId) return;
-    setDraggingNodeId(null);
-    await saveCanvas(canvas);
-  };
+  const handleNodeDragStop = useCallback((_event: MouseEvent | TouchEvent, node: ArchitectureFlowNode) => {
+    if (isReviewer) return;
+    const nextNodes = nodesRef.current.map((item) => item.id === node.id ? { ...item, position: { ...node.position } } : item);
+    commitNodes(nextNodes);
+    void persistCanvas(nextNodes);
+  }, [commitNodes, isReviewer, persistCanvas]);
 
-  const handleNodeClick = async (node: ArchitectureNode) => {
-    setSelectedNodeId(node.id);
-    setNotice(null);
-
-    if (!canvas || !connectSourceId || isReviewer) return;
-    if (connectSourceId === node.id) {
-      setConnectSourceId(null);
-      return;
-    }
-
-    const edgeExists = canvas.edges.some((edge) => edge.source === connectSourceId && edge.target === node.id);
-    if (edgeExists) {
+  const handleConnect: OnConnect = useCallback((connection) => {
+    if (isReviewer || !connection.source || !connection.target || connection.source === connection.target) return;
+    if (edgesRef.current.some((edge) => edge.source === connection.source && edge.target === connection.target)) {
       setNotice('Those nodes are already connected.');
-      setConnectSourceId(null);
       return;
     }
-
-    const source = nodeMap.get(connectSourceId);
-    const label = source ? `${source.data.title} -> ${node.data.title}` : 'Dependency';
+    const source = nodesRef.current.find((node) => node.id === connection.source);
+    const target = nodesRef.current.find((node) => node.id === connection.target);
     const nextEdge: ArchitectureEdge = {
-      id: makeEdgeId(connectSourceId, node.id),
-      source: connectSourceId,
-      target: node.id,
+      id: makeEdgeId(connection.source, connection.target),
+      source: connection.source,
+      target: connection.target,
       type: 'architecture',
-      label,
+      label: source && target ? `${source.data.title} -> ${target.data.title}` : 'Dependency',
     };
-    setConnectSourceId(null);
-    await saveCanvas({ ...canvas, edges: [...canvas.edges, nextEdge] }, 'Connection saved.');
-  };
+    const nextEdges = [...edgesRef.current, nextEdge];
+    commitEdges(nextEdges);
+    void persistCanvas(nodesRef.current, nextEdges, viewportRef.current, 'Connection saved.');
+  }, [commitEdges, isReviewer, persistCanvas]);
 
   const handleDeleteEdge = async (edgeId: string) => {
-    if (!canvas || isReviewer) return;
-    await saveCanvas({
-      ...canvas,
-      edges: canvas.edges.filter((edge) => edge.id !== edgeId),
-    }, 'Connection deleted.');
+    if (isReviewer) return;
+    const nextEdges = edgesRef.current.filter((edge) => edge.id !== edgeId);
+    commitEdges(nextEdges);
+    await persistCanvas(nodesRef.current, nextEdges, viewportRef.current, 'Connection deleted.');
   };
 
-  const zoom = (delta: number) => {
-    if (!canvas) return;
-    const nextViewport = {
-      ...viewport,
-      zoom: Math.min(1.7, Math.max(0.55, Number((viewport.zoom + delta).toFixed(2)))),
-    };
-    setViewport(nextViewport);
-    // Reviewers can still pan/zoom to browse — just don't try to persist it (would 403).
-    if (isReviewer) return;
-    void saveCanvas({ ...canvas, viewport: nextViewport });
-  };
+  const handleNodeClick: NodeMouseHandler<ArchitectureFlowNode> = useCallback((_event, node) => {
+    setSelectedNodeId(node.id);
+    setNotice(null);
+  }, []);
 
-  const resetViewport = () => {
-    if (!canvas) return;
-    setViewport(defaultViewport);
+  const handleMoveEnd = useCallback((_event: MouseEvent | TouchEvent | null, viewport: Viewport) => {
     if (isReviewer) return;
-    void saveCanvas({ ...canvas, viewport: defaultViewport });
-  };
+    if (suppressViewportSaveRef.current) {
+      suppressViewportSaveRef.current = false;
+      return;
+    }
+    const current = viewportRef.current;
+    if (current.x === viewport.x && current.y === viewport.y && current.zoom === viewport.zoom) return;
+    viewportRef.current = viewport;
+    setCanvas((currentCanvas) => currentCanvas ? { ...currentCanvas, viewport } : currentCanvas);
+    void persistCanvas(nodesRef.current, edgesRef.current, viewport);
+  }, [isReviewer, persistCanvas]);
 
-  const pan = (deltaX: number, deltaY: number) => {
-    if (!canvas) return;
-    const nextViewport = {
-      ...viewport,
-      x: viewport.x + deltaX,
-      y: viewport.y + deltaY,
-    };
-    setViewport(nextViewport);
-    if (isReviewer) return;
-    void saveCanvas({ ...canvas, viewport: nextViewport });
-  };
+  const autoArrange = useCallback(() => {
+    if (isReviewer || nodesRef.current.length === 0) return;
+    const arrangedNodes = layoutLayeredGraph(nodesRef.current, edgesRef.current, {
+      nodeWidth: 220,
+      nodeHeight: 124,
+      columnGap: 100,
+      rowGap: 52,
+    });
+    commitNodes(arrangedNodes);
+    suppressViewportSaveRef.current = true;
+    window.requestAnimationFrame(() => {
+      void (async () => {
+        const instance = flowRef.current;
+        if (instance) {
+          await instance.fitView({ padding: 0.2, duration: 260 });
+          viewportRef.current = instance.getViewport();
+        }
+        suppressViewportSaveRef.current = false;
+        await persistCanvas(arrangedNodes, edgesRef.current, viewportRef.current, 'Layout auto-arranged.');
+      })();
+    });
+  }, [commitNodes, isReviewer, persistCanvas]);
 
   if (!projectId) {
-    return (
-      <section className="ff-architecture-page">
-        <div className="ff-state-banner error">Select a project before opening the Architecture Designer.</div>
-      </section>
-    );
+    return <section className="ff-architecture-page"><div className="ff-state-banner error">Select a project before opening the Architecture Designer.</div></section>;
   }
 
   return (
@@ -333,169 +328,82 @@ export function ArchitectureDesignerPage({ project, isReviewer = false }: Archit
           <p>Place application components, connect dependencies, and save the visual architecture for {project?.name || 'this project'}.</p>
         </div>
         <div className="ff-architecture-actions">
-          {!isReviewer && (
+          {!isReviewer ? (
             <>
-              <button className="ff-button ff-button-primary" type="button" onClick={openCreateDialog}>Add Node</button>
-              <button
-                className={connectSourceId ? 'ff-button ff-button-primary' : 'ff-button'}
-                type="button"
-                disabled={!selectedNode}
-                onClick={() => setConnectSourceId(selectedNode?.id || null)}
-              >
-                Connect
-              </button>
+              <button className="ff-button ff-button-primary" type="button" onClick={openCreateDialog}><Plus size={15} /> Add Node</button>
+              <button className="ff-button" type="button" onClick={autoArrange} disabled={flowNodes.length === 0}><LayoutPanelTop size={15} /> Auto Arrange</button>
             </>
-          )}
-          <button className="ff-button" type="button" onClick={loadCanvas}>Refresh</button>
+          ) : null}
+          <button className="ff-button" type="button" onClick={loadCanvas}><RefreshCw size={15} /> Refresh</button>
         </div>
       </div>
 
-      {isReviewer && (
-        <div className="ff-state-banner">
-          <span>You have read-only access to this architecture diagram.</span>
-        </div>
-      )}
-
-      {(isLoading || isSaving || error || notice) && (
+      {isReviewer ? <div className="ff-state-banner"><span>You have read-only access to this architecture diagram.</span></div> : null}
+      {(isLoading || isSaving || error || notice) ? (
         <div className={`ff-state-banner ${error ? 'error' : ''}`}>
           <span>{error || notice || (isLoading ? 'Loading architecture canvas...' : 'Saving canvas...')}</span>
-          {error && <button type="button" onClick={loadCanvas}>Retry</button>}
+          {error ? <button type="button" onClick={loadCanvas}>Retry</button> : null}
         </div>
-      )}
+      ) : null}
 
       <div className="ff-architecture-workspace">
-        <div className="ff-architecture-toolbar" aria-label="Canvas toolbar">
-          <button type="button" onClick={() => zoom(0.1)}>Zoom in</button>
-          <button type="button" onClick={() => zoom(-0.1)}>Zoom out</button>
-          <button type="button" onClick={() => pan(80, 0)}>Pan left</button>
-          <button type="button" onClick={() => pan(-80, 0)}>Pan right</button>
-          <button type="button" onClick={() => pan(0, 80)}>Pan up</button>
-          <button type="button" onClick={() => pan(0, -80)}>Pan down</button>
-          <button type="button" onClick={resetViewport}>Reset view</button>
-          <span>{Math.round(viewport.zoom * 100)}%</span>
-        </div>
-
         <div className="ff-architecture-layout">
-          <div className="ff-architecture-canvas" ref={canvasRef}>
-            <div
-              className="ff-architecture-stage"
-              style={{
-                transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
-              }}
-            >
-              <svg className="ff-architecture-edges" aria-hidden="true">
-                {edges.map((edge) => {
-                  const source = nodeMap.get(edge.source);
-                  const target = nodeMap.get(edge.target);
-                  if (!source || !target) return null;
-                  const sourceX = source.position.x + 190;
-                  const sourceY = source.position.y + 54;
-                  const targetX = target.position.x;
-                  const targetY = target.position.y + 54;
-                  const midX = sourceX + (targetX - sourceX) / 2;
-
-                  return (
-                    <g key={edge.id}>
-                      <path
-                        d={`M ${sourceX} ${sourceY} C ${midX} ${sourceY}, ${midX} ${targetY}, ${targetX} ${targetY}`}
-                        markerEnd="url(#architecture-arrow)"
-                      />
-                    </g>
-                  );
-                })}
-                <defs>
-                  <marker id="architecture-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-                    <path d="M 0 0 L 8 4 L 0 8 z" />
-                  </marker>
-                </defs>
-              </svg>
-
-              {nodes.length === 0 && !isLoading && (
-                <div className="ff-architecture-empty">
-                  <strong>No architecture nodes yet</strong>
-                  {isReviewer ? (
-                    <p>This project doesn't have an architecture diagram yet.</p>
-                  ) : (
-                    <>
-                      <p>Add a frontend, API, service, database, or external system node to start mapping the app.</p>
-                      <button className="ff-button ff-button-primary" type="button" onClick={openCreateDialog}>Add Node</button>
-                    </>
-                  )}
-                </div>
-              )}
-
-              {nodes.map((node) => {
-                const meta = nodeTypeMeta(node.data.nodeType);
-                const isSelected = selectedNodeId === node.id;
-                const isConnectSource = connectSourceId === node.id;
-
-                return (
-                  <button
-                    className={`ff-architecture-node ${node.data.nodeType} ${isSelected ? 'selected' : ''} ${isConnectSource ? 'connect-source' : ''} ${isReviewer ? 'read-only' : ''}`}
-                    key={node.id}
-                    type="button"
-                    style={{ left: node.position.x, top: node.position.y }}
-                    onClick={() => void handleNodeClick(node)}
-                    onDoubleClick={() => openEditDialog(node)}
-                    onPointerDown={(event) => handleNodePointerDown(event, node)}
-                    onPointerMove={handleNodePointerMove}
-                    onPointerUp={() => void persistDrag()}
-                  >
-                    <span className="ff-architecture-node-icon">{meta.icon}</span>
-                    <span className="ff-architecture-node-copy">
-                      <strong>{node.data.title}</strong>
-                      <small>{meta.label}</small>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <ForgeFlowGraphCanvas<ArchitectureFlowNode, ArchitectureFlowEdge>
+            key={canvas?.id || projectId}
+            containerClassName="ff-architecture-canvas"
+            nodes={flowNodes}
+            edges={flowEdges}
+            nodeTypes={architectureNodeTypes}
+            defaultViewport={canvas?.viewport || defaultViewport}
+            deleteKeyCode={null}
+            onNodesChange={handleNodesChange}
+            onNodeDragStop={handleNodeDragStop}
+            onNodeClick={handleNodeClick}
+            onNodeDoubleClick={(_event, node) => openEditDialog(node)}
+            onPaneClick={() => setSelectedNodeId(null)}
+            onConnect={handleConnect}
+            onMoveEnd={handleMoveEnd}
+            onInit={(instance) => { flowRef.current = instance; }}
+            readOnly={isReviewer}
+            miniMapNodeColor={(node) => ARCHITECTURE_NODE_META[node.data.nodeType].color}
+          >
+            {flowNodes.length === 0 && !isLoading ? (
+              <GraphEmptyState
+                icon={GRAPH_EMPTY_ICONS.architecture}
+                title="No architecture nodes yet"
+                description={isReviewer
+                  ? "This project doesn't have an architecture diagram yet."
+                  : 'Add a frontend, API, service, database, or external system node to start mapping the app.'}
+              >
+                {!isReviewer ? <button className="ff-button ff-button-primary" type="button" onClick={openCreateDialog}>Add Node</button> : null}
+              </GraphEmptyState>
+            ) : null}
+            <GraphLegend label="Architecture node types" items={architectureLegend} />
+          </ForgeFlowGraphCanvas>
 
           <aside className="ff-architecture-details">
-            <div className="ff-section-header">
-              <h2>Details</h2>
-              <span>{nodes.length} nodes</span>
-            </div>
-
-            {connectSourceId && (
-              <div className="ff-architecture-connect-state">
-                Select a target node to create a dependency from {nodeMap.get(connectSourceId)?.data.title}.
-              </div>
-            )}
-
+            <div className="ff-section-header"><h2>Details</h2><span>{flowNodes.length} nodes</span></div>
             {selectedNode ? (
               <div className="ff-architecture-detail-card">
-                <span className={`ff-architecture-type ${selectedNode.data.nodeType}`}>
-                  {nodeTypeMeta(selectedNode.data.nodeType).label}
-                </span>
+                <span className={`ff-architecture-type ${selectedNode.data.nodeType}`}>{ARCHITECTURE_NODE_META[selectedNode.data.nodeType].label}</span>
                 <h3>{selectedNode.data.title}</h3>
                 <p>{selectedNode.data.description || 'No description yet.'}</p>
-                {!isReviewer && (
+                {!isReviewer ? (
                   <div className="ff-architecture-detail-actions">
                     <button type="button" onClick={() => openEditDialog(selectedNode)}>Edit</button>
                     <button type="button" onClick={() => void handleDeleteNode(selectedNode.id)}>Delete</button>
                   </div>
-                )}
+                ) : null}
               </div>
-            ) : (
-              <div className="ff-empty-state">Select a node to inspect, edit, delete, or connect it.</div>
-            )}
+            ) : <div className="ff-empty-state">Select a node to inspect, edit, or delete it. Drag between node handles to connect dependencies.</div>}
 
             <div className="ff-architecture-edge-list">
-              <div className="ff-section-header">
-                <h2>Connections</h2>
-                <span>{edges.length}</span>
-              </div>
-              {edges.length === 0 ? (
-                <div className="ff-empty-state">No connections yet.</div>
-              ) : edges.map((edge) => (
+              <div className="ff-section-header"><h2>Connections</h2><span>{architectureEdges.length}</span></div>
+              {architectureEdges.length === 0 ? <div className="ff-empty-state">No connections yet.</div> : architectureEdges.map((edge) => (
                 <article key={edge.id}>
                   <strong>{edge.label || 'Dependency'}</strong>
                   <p>{nodeMap.get(edge.source)?.data.title || edge.source} to {nodeMap.get(edge.target)?.data.title || edge.target}</p>
-                  {!isReviewer && (
-                    <button type="button" onClick={() => void handleDeleteEdge(edge.id)}>Remove</button>
-                  )}
+                  {!isReviewer ? <button type="button" onClick={() => void handleDeleteEdge(edge.id)}>Remove</button> : null}
                 </article>
               ))}
             </div>
@@ -503,49 +411,29 @@ export function ArchitectureDesignerPage({ project, isReviewer = false }: Archit
         </div>
       </div>
 
-      {isDialogOpen && (
+      {isDialogOpen ? (
         <div className="ff-architecture-dialog-layer" role="presentation">
           <button className="ff-architecture-dialog-backdrop" type="button" aria-label="Close dialog" onClick={closeDialog} />
           <form className="ff-architecture-dialog" onSubmit={handleSubmitNode}>
             <div className="ff-section-header">
               <h2>{editingNode ? 'Edit Node' : 'Add Node'}</h2>
-              <button className="ff-icon-close" type="button" onClick={closeDialog}>x</button>
+              <button className="ff-icon-close" type="button" aria-label="Close dialog" onClick={closeDialog}><X size={16} /></button>
             </div>
-            <label>
-              <span>Title</span>
-              <input
-                value={form.title}
-                onChange={(event) => setForm({ ...form, title: event.target.value })}
-                placeholder="Customer API"
-                required
-              />
-            </label>
+            <label><span>Title</span><input value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} placeholder="Customer API" required /></label>
             <label>
               <span>Type</span>
-              <select
-                value={form.nodeType}
-                onChange={(event) => setForm({ ...form, nodeType: event.target.value as ArchitectureNodeType })}
-              >
-                {nodeTypeOptions.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
-                ))}
+              <select value={form.nodeType} onChange={(event) => setForm({ ...form, nodeType: event.target.value as ArchitectureNodeType })}>
+                {nodeTypeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
               </select>
             </label>
-            <label>
-              <span>Description</span>
-              <textarea
-                value={form.description}
-                onChange={(event) => setForm({ ...form, description: event.target.value })}
-                placeholder="What this component owns or depends on"
-              />
-            </label>
+            <label><span>Description</span><textarea value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="What this component owns or depends on" /></label>
             <div className="ff-architecture-dialog-actions">
               <button className="ff-button" type="button" onClick={closeDialog}>Cancel</button>
               <button className="ff-button ff-button-primary" type="submit">{editingNode ? 'Save Node' : 'Create Node'}</button>
             </div>
           </form>
         </div>
-      )}
+      ) : null}
     </section>
   );
 }

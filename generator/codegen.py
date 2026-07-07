@@ -63,8 +63,18 @@ SAMPLE_VALUE_LITERALS = {
 }
 
 
+def generate_named_preview(name: str, language: str = 'python') -> str:
+    """Return a small syntactically valid preview for the legacy preview surface."""
+    safe_name = re.sub(r'[^A-Za-z0-9_]', '_', name).strip('_') or 'GeneratedComponent'
+    if safe_name[0].isdigit():
+        safe_name = f'Generated{safe_name}'
+    if language.lower() in {'typescript', 'tsx', 'react'}:
+        return f"export function {safe_name}() {{\n  return <section>{safe_name}</section>;\n}}\n"
+    return f"class {safe_name}:\n    \"\"\"Generated extension point.\"\"\"\n\n    def run(self):\n        raise NotImplementedError\n"
+
+
 def generate_files_for_project(ir: Dict[str, Any]) -> List[Dict[str, str]]:
-    """Return a flat list of {app_label, category, path, content} dicts."""
+    """Return a deterministic list of generated backend, frontend, and docs files."""
     models_by_app: Dict[str, List[Dict[str, Any]]] = {}
     for model in ir.get('models', []):
         models_by_app.setdefault(model['app_label'], []).append(model)
@@ -85,9 +95,9 @@ def generate_files_for_project(ir: Dict[str, Any]) -> List[Dict[str, str]]:
         files.append(_file(app_label, 'serializers', f'{app_label}/serializers.py',
                             _generate_serializers_file(app_models)))
         files.append(_file(app_label, 'views', f'{app_label}/views.py',
-                            _generate_views_file(app_models)))
+                            _generate_views_file(app_models, routes_by_model, ir.get('routes', []))))
         files.append(_file(app_label, 'urls', f'{app_label}/urls.py',
-                            _generate_urls_file(app_models)))
+                            _generate_urls_file(app_models, routes_by_model)))
         files.append(_file(app_label, 'admin', f'{app_label}/admin.py',
                             _generate_admin_file(app_models)))
         files.append(_file(app_label, 'tests', f'{app_label}/tests.py',
@@ -96,15 +106,24 @@ def generate_files_for_project(ir: Dict[str, Any]) -> List[Dict[str, str]]:
         for model in sorted(app_models, key=lambda m: m['name']):
             api_module = model['name'].lower()
             files.append(_file(app_label, 'frontend_api', f'src/services/{api_module}.api.ts',
-                                _generate_frontend_api_file(model, routes_by_model, app_label)))
+                                _generate_frontend_api_file(model, routes_by_model, app_label), root='frontend'))
             files.append(_file(app_label, 'frontend_component', f"src/components/{model['name']}Table.tsx",
-                                _generate_frontend_table_file(model)))
+                                _generate_frontend_table_file(model), root='frontend'))
 
-    return files
+    from .scaffold import generate_scaffold_files
+    files.extend(generate_scaffold_files(ir))
+
+    manifest_file = next((item for item in files if item['root'] == 'docs' and item['path'] == 'generation-manifest.json'), None)
+    if manifest_file:
+        manifest = json.loads(manifest_file['content'])
+        manifest['files'] = sorted(f"{item['root']}/{item['path']}" for item in files)
+        manifest_file['content'] = json.dumps(manifest, indent=2, sort_keys=True) + '\n'
+
+    return sorted(files, key=lambda item: (item['root'], item['path']))
 
 
-def _file(app_label: str, category: str, path: str, content: str) -> Dict[str, str]:
-    return {'app_label': app_label, 'category': category, 'path': path, 'content': content}
+def _file(app_label: str, category: str, path: str, content: str, root: str = 'backend') -> Dict[str, str]:
+    return {'root': root, 'app_label': app_label, 'category': category, 'path': path, 'content': content}
 
 
 # ---------------------------------------------------------------------------
@@ -272,7 +291,8 @@ def _generate_serializers_file(app_models: List[Dict[str, Any]]) -> str:
         '',
     ]
 
-    for name in names:
+    for model in sorted(app_models, key=lambda item: item['name']):
+        name = model['name']
         lines.append(f"class {name}Serializer(serializers.ModelSerializer):")
         lines.append('    class Meta:')
         lines.append(f'        model = {name}')
@@ -283,7 +303,9 @@ def _generate_serializers_file(app_models: List[Dict[str, Any]]) -> str:
     return '\n'.join(lines).rstrip() + '\n'
 
 
-def _generate_views_file(app_models: List[Dict[str, Any]]) -> str:
+def _generate_views_file(
+    app_models: List[Dict[str, Any]], routes_by_model: Dict[int, str], routes: List[Dict[str, Any]]
+) -> str:
     names = sorted(m['name'] for m in app_models)
     lines = [
         GENERATED_HEADER,
@@ -296,18 +318,25 @@ def _generate_views_file(app_models: List[Dict[str, Any]]) -> str:
         '',
     ]
 
-    for name in names:
+    for model in sorted(app_models, key=lambda item: item['name']):
+        name = model['name']
+        model_methods = sorted({
+            method.lower()
+            for route in routes if route.get('model_id') == model['id']
+            for method in route.get('methods', [])
+        }) or ['delete', 'get', 'patch', 'post', 'put']
         lines.append(f"class {name}ViewSet(viewsets.ModelViewSet):")
         lines.append(f'    queryset = {name}.objects.all()')
         lines.append(f'    serializer_class = {name}Serializer')
         lines.append('    permission_classes = [permissions.IsAuthenticated]')
+        lines.append(f'    http_method_names = {model_methods!r} + [\'head\', \'options\']')
         lines.append('')
         lines.append('')
 
     return '\n'.join(lines).rstrip() + '\n'
 
 
-def _generate_urls_file(app_models: List[Dict[str, Any]]) -> str:
+def _generate_urls_file(app_models: List[Dict[str, Any]], routes_by_model: Dict[int, str]) -> str:
     names = sorted(m['name'] for m in app_models)
     lines = [
         GENERATED_HEADER,
@@ -320,9 +349,14 @@ def _generate_urls_file(app_models: List[Dict[str, Any]]) -> str:
         'router = DefaultRouter()',
     ]
 
-    for name in names:
+    for model in sorted(app_models, key=lambda item: item['name']):
+        name = model['name']
         snake = _to_snake_case(name)
-        lines.append(f"router.register(r'{_pluralize(snake)}', {name}ViewSet, basename={snake!r})")
+        configured = routes_by_model.get(model['id']) or f"/{model['app_label']}/{_pluralize(snake)}/"
+        prefix = configured.strip('/')
+        if prefix.startswith('api/'):
+            prefix = prefix[4:]
+        lines.append(f"router.register(r'{prefix}', {name}ViewSet, basename={snake!r})")
 
     lines += ['', 'urlpatterns = [', "    path('', include(router.urls)),", ']', '']
     return '\n'.join(lines)
@@ -463,7 +497,10 @@ def _rest_path_for_model(model: Dict[str, Any], routes_by_model: Dict[int, str],
     """
     path = routes_by_model.get(model['id'])
     if not path:
-        path = f"/api/{app_label}/{_pluralize(_to_snake_case(model['name']))}/"
+        path = f"/{app_label}/{_pluralize(_to_snake_case(model['name']))}/"
+    path = path.strip('/')
+    if path.startswith('api/'):
+        path = path[4:]
     if not path.endswith('/'):
         path += '/'
     return path
@@ -484,7 +521,7 @@ def _generate_frontend_api_file(model: Dict[str, Any], routes_by_model: Dict[int
     lines = [
         GENERATED_HEADER_TS,
         '',
-        "import axios from 'axios';",
+        "import api from '../api/client';",
         '',
         'export type ' + name + ' = {',
         *type_lines,
@@ -493,27 +530,27 @@ def _generate_frontend_api_file(model: Dict[str, Any], routes_by_model: Dict[int
         "const basePath = '" + rest_path + "';",
         '',
         'export async function list' + plural + '(): Promise<' + name + '[]> {',
-        '  const response = await axios.get<' + name + '[]>(basePath);',
+        '  const response = await api.get<' + name + '[]>(basePath);',
         '  return response.data;',
         '}',
         '',
         'export async function get' + name + '(id: number): Promise<' + name + '> {',
-        '  const response = await axios.get<' + name + '>(`${basePath}${id}/`);',
+        '  const response = await api.get<' + name + '>(`${basePath}${id}/`);',
         '  return response.data;',
         '}',
         '',
         'export async function create' + name + '(payload: Partial<' + name + '>): Promise<' + name + '> {',
-        '  const response = await axios.post<' + name + '>(basePath, payload);',
+        '  const response = await api.post<' + name + '>(basePath, payload);',
         '  return response.data;',
         '}',
         '',
         'export async function update' + name + '(id: number, payload: Partial<' + name + '>): Promise<' + name + '> {',
-        '  const response = await axios.patch<' + name + '>(`${basePath}${id}/`, payload);',
+        '  const response = await api.patch<' + name + '>(`${basePath}${id}/`, payload);',
         '  return response.data;',
         '}',
         '',
         'export async function delete' + name + '(id: number): Promise<void> {',
-        '  await axios.delete(`${basePath}${id}/`);',
+        '  await api.delete(`${basePath}${id}/`);',
         '}',
         '',
     ]
@@ -531,34 +568,38 @@ def _generate_frontend_table_file(model: Dict[str, Any]) -> str:
 
     header_cells = ['          <th>Id</th>'] + [
         f'          <th>{field_name.replace("_", " ").title()}</th>' for field_name in field_names
-    ]
+    ] + ['          <th>Actions</th>']
     body_cells = ['            <td>{item.id}</td>'] + [
-        '            <td>{item.' + field_name + '}</td>' for field_name in field_names
+        "            <td>{String(item." + field_name + " ?? '')}</td>" for field_name in field_names
+    ] + [
+        "            <td><Link to={`${item.id}/edit`}>Edit</Link> <button type=\"button\" onClick={() => remove(item.id)}>Delete</button></td>"
     ]
 
     lines = [
         GENERATED_HEADER_TS,
         '',
         "import { useEffect, useState } from 'react';",
-        "import { list" + plural + ", type " + name + " } from '../services/" + api_module + ".api';",
+        "import { Link } from 'react-router-dom';",
+        "import { delete" + name + ", list" + plural + ", type " + name + " } from '../services/" + api_module + ".api';",
         '',
         'export function ' + name + 'Table() {',
         '  const [items, setItems] = useState<' + name + '[]>([]);',
         '  const [isLoading, setIsLoading] = useState(false);',
+        "  const [error, setError] = useState('');",
+        '  const load = () => { setIsLoading(true); setError(\'\'); list' + plural + '().then(setItems).catch(() => setError(\'Unable to load records.\')).finally(() => setIsLoading(false)); };',
         '',
         '  useEffect(() => {',
-        '    setIsLoading(true);',
-        '    list' + plural + '()',
-        '      .then(setItems)',
-        '      .finally(() => setIsLoading(false));',
+        '    load();',
         '  }, []);',
+        '  const remove = async (id: number) => { if (!window.confirm(\'Delete this record?\')) return; await delete' + name + '(id); load(); };',
         '',
         '  if (isLoading) {',
         '    return <p>Loading...</p>;',
         '  }',
+        '  if (error) { return <p role="alert">{error}</p>; }',
         '',
         '  return (',
-        '    <table>',
+        '    <section><Link to="new">Create ' + name + '</Link><table>',
         '      <thead>',
         '        <tr>',
         *header_cells,
@@ -571,7 +612,7 @@ def _generate_frontend_table_file(model: Dict[str, Any]) -> str:
         '          </tr>',
         '        ))}',
         '      </tbody>',
-        '    </table>',
+        '    </table></section>',
         '  );',
         '}',
         '',

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">ForgeFlow</title>
+  <defs>
+    <linearGradient id="flow" x1="42" y1="18" x2="82" y2="105" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#38bdf8"/>
+      <stop offset="0.55" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#flow)" d="M22 30 61 8l45 25-17 10-28-16-21 12v50l21 12 14-8V72L59 81V62l34-19 13 8v52l-45 25-39-22V30Z"/>
+  <path fill="#e8f4ff" d="m59 43 22 12-22 12-18-10V45l18-10v8Z" opacity=".9"/>
+</svg>

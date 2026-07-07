@@ -1,4 +1,3 @@
-// pages/KanbanBoardPage.tsx
 import { useCallback, useEffect, useState } from 'react';
 import {
   createTask,
@@ -11,6 +10,8 @@ import {
   type TaskStatus,
 } from '../api/tasksApi';
 import { getSprints, type Sprint } from '../api/sprintsApi';
+import { getTimelineEvents, type TimelineEvent } from '../api/timelineApi';
+import { getMilestones, type Milestone } from '../api/milestonesApi';
 import { getProjectMembers, type ProjectSummary, type TeamMember } from '../api/dashboardApi';
 import { TaskCard } from '../components/Tasks/TaskCard';
 import { TaskFormModal } from '../components/Tasks/TaskFormModal';
@@ -25,6 +26,8 @@ export function KanbanBoardPage({ project, isReviewer = false }: KanbanBoardPage
   const [board, setBoard] = useState<KanbanBoard | null>(null);
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [sprints, setSprints] = useState<Sprint[]>([]);
+  const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
+  const [milestones, setMilestones] = useState<Milestone[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -37,21 +40,25 @@ export function KanbanBoardPage({ project, isReviewer = false }: KanbanBoardPage
       setBoard(null);
       setMembers([]);
       setSprints([]);
+      setTimelineEvents([]);
+      setMilestones([]);
       return;
     }
-
     setIsLoading(true);
     setError(null);
-
     try {
-      const [nextBoard, nextMembers, nextSprints] = await Promise.all([
+      const [nextBoard, nextMembers, nextSprints, nextPhases, nextMilestones] = await Promise.all([
         getKanbanBoard(projectId),
         getProjectMembers(projectId),
         getSprints(projectId),
+        getTimelineEvents(projectId),
+        getMilestones(projectId),
       ]);
       setBoard(nextBoard);
       setMembers(nextMembers);
       setSprints(nextSprints);
+      setTimelineEvents(nextPhases);
+      setMilestones(nextMilestones);
     } catch {
       setError('Unable to load the task board from the backend.');
     } finally {
@@ -60,9 +67,7 @@ export function KanbanBoardPage({ project, isReviewer = false }: KanbanBoardPage
   }, [projectId]);
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      void loadBoard();
-    }, 0);
+    const timeoutId = window.setTimeout(() => { void loadBoard(); }, 0);
     return () => window.clearTimeout(timeoutId);
   }, [loadBoard]);
 
@@ -94,10 +99,10 @@ export function KanbanBoardPage({ project, isReviewer = false }: KanbanBoardPage
     }
   };
 
-  const handleMoveTask = async (taskId: number, status: TaskStatus) => {
+  const handleMoveTask = async (taskId: number, newStatus: TaskStatus) => {
     if (!projectId) return;
     try {
-      await moveTask(projectId, { task_id: taskId, status });
+      await moveTask(projectId, { task_id: taskId, status: newStatus });
       await loadBoard();
     } catch {
       setNotice('Unable to move this task.');
@@ -119,9 +124,7 @@ export function KanbanBoardPage({ project, isReviewer = false }: KanbanBoardPage
         <div>
           <span className="ff-feature-kicker">Delivery board</span>
           <h1 id="kanban-title">Tasks</h1>
-          <p>
-            Create tasks and track them across statuses for {project?.name || 'this project'}.
-          </p>
+          <p>Create tasks and track them across statuses for {project?.name || 'this project'}.</p>
         </div>
         <div className="ff-taskboard-actions">
           <button className="ff-button" type="button" onClick={loadBoard} disabled={isLoading}>
@@ -161,7 +164,7 @@ export function KanbanBoardPage({ project, isReviewer = false }: KanbanBoardPage
                       key={task.id}
                       task={task}
                       isReviewer={isReviewer}
-                      onMove={(status) => void handleMoveTask(task.id, status)}
+                      onMove={(s) => void handleMoveTask(task.id, s)}
                       onEdit={() => setEditingTask(task)}
                     />
                   ))
@@ -177,11 +180,10 @@ export function KanbanBoardPage({ project, isReviewer = false }: KanbanBoardPage
           task={editingTask}
           members={members}
           sprints={sprints}
+          timelineEvents={timelineEvents}
+          milestones={milestones}
           isSubmitting={isSubmitting}
-          onClose={() => {
-            setIsFormOpen(false);
-            setEditingTask(null);
-          }}
+          onClose={() => { setIsFormOpen(false); setEditingTask(null); }}
           onSubmit={editingTask ? handleUpdateTask : handleCreateTask}
         />
       )}

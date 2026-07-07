@@ -1,0 +1,602 @@
+/* ─── Page shell ─────────────────────────────────────────────────────────────── */
+.page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: 5rem;
+}
+
+/* ─── Hero ───────────────────────────────────────────────────────────────────── */
+.hero {
+  width: 100%;
+  max-width: 720px;
+  text-align: center;
+  padding: 4rem 1.5rem 2rem;
+}
+
+.hero h1 {
+  font-size: 2.4rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+
+.hero p {
+  font-size: 1.1rem;
+  color: var(--ifm-color-content-secondary);
+  margin: 0;
+}
+
+.hint {
+  margin-top: 0.5rem !important;
+  font-size: 0.85rem !important;
+  opacity: 0.6;
+}
+
+/* ─── Carousel wrapper ───────────────────────────────────────────────────────── */
+.carouselWrap {
+  width: 100%;
+  max-width: 1100px;
+  padding: 0 3rem;
+  box-sizing: border-box;
+}
+
+.carouselLoading {
+  min-height: 480px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ifm-color-content-secondary);
+}
+
+/* ─── Swiper overrides ───────────────────────────────────────────────────────── */
+.swiper {
+  width: 100%;
+  border-radius: 16px;
+  overflow: visible !important;
+  --swiper-navigation-color: var(--ifm-color-primary);
+  --swiper-pagination-color: var(--ifm-color-primary);
+  --swiper-navigation-size: 28px;
+}
+
+/* push nav buttons outside the card */
+.swiper :global(.swiper-button-prev) {
+  left: -2.5rem;
+}
+.swiper :global(.swiper-button-next) {
+  right: -2.5rem;
+}
+
+.swiper :global(.swiper-pagination) {
+  bottom: -2rem;
+}
+
+/* ─── Slide ──────────────────────────────────────────────────────────────────── */
+.slide {
+  height: auto;
+}
+
+.slideInner {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2rem;
+  align-items: center;
+  background: var(--ifm-card-background-color);
+  border-radius: 16px;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-left: 4px solid var(--slide-accent, #6546d8);
+  padding: 2.5rem 2rem;
+  min-height: 420px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  .slideInner {
+    grid-template-columns: 1fr;
+    padding: 2rem 1.25rem;
+  }
+  .carouselWrap {
+    padding: 0 2.5rem;
+  }
+}
+
+/* ─── Slide text ─────────────────────────────────────────────────────────────── */
+.slideText {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.slideNumber {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--slide-accent, #6546d8);
+  text-transform: uppercase;
+}
+
+.slideTitle {
+  font-size: 1.75rem !important;
+  font-weight: 700;
+  margin: 0 !important;
+}
+
+.slideSubtitle {
+  font-size: 0.95rem;
+  color: var(--ifm-color-content-secondary);
+  margin: 0;
+}
+
+.bullets {
+  list-style: none;
+  padding: 0;
+  margin: 0.75rem 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.bullets li {
+  font-size: 0.88rem;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  line-height: 1.5;
+  color: var(--ifm-color-content-secondary);
+}
+
+.bullets li::before {
+  content: '✓';
+  color: var(--slide-accent, #6546d8);
+  font-weight: 700;
+  flex-shrink: 0;
+  margin-top: 0.05em;
+}
+
+/* ─── Mock pane ──────────────────────────────────────────────────────────────── */
+.slideMock {
+  display: flex;
+  align-items: stretch;
+}
+
+.mock {
+  width: 100%;
+  border-radius: 10px;
+  background: var(--ifm-background-surface-color);
+  border: 1px solid var(--ifm-color-emphasis-200);
+  padding: 1rem;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 300px;
+  font-size: 0.78rem;
+}
+
+/* ─── Dashboard mock ─────────────────────────────────────────────────────────── */
+.mockStats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+.mockStat {
+  background: var(--ifm-color-emphasis-100);
+  border-radius: 8px;
+  padding: 0.5rem 0.35rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.mockStat span {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ifm-color-content);
+}
+
+.mockStat small {
+  font-size: 0.62rem;
+  color: var(--ifm-color-content-secondary);
+}
+
+.mockQuickActions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.mockQaLabel {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ifm-color-content-secondary);
+  padding-bottom: 0.25rem;
+}
+
+.mockQaCard {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--ifm-color-emphasis-100);
+  border-radius: 8px;
+  padding: 0.4rem 0.6rem;
+}
+
+.mockStep {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #6546d8;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mockQaCard strong {
+  display: block;
+  font-size: 0.75rem;
+}
+
+.mockQaCard small {
+  font-size: 0.62rem;
+  color: var(--ifm-color-content-secondary);
+}
+
+.mockActivity {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.mockActivityItem {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+  color: var(--ifm-color-content-secondary);
+}
+
+.mockAvatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 0.58rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* ─── Models mock ────────────────────────────────────────────────────────────── */
+.mockModelCard {
+  background: var(--ifm-color-emphasis-100);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.mockModelHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+}
+
+.mockModelHeader strong {
+  font-size: 0.8rem;
+}
+
+.mockModelHeader small {
+  font-size: 0.6rem;
+  color: var(--ifm-color-content-secondary);
+}
+
+.mockField {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0.6rem;
+  border-bottom: 1px solid var(--ifm-color-emphasis-100);
+}
+
+.mockField:last-child {
+  border-bottom: none;
+}
+
+.mockField span {
+  font-size: 0.7rem;
+}
+
+.mockFieldType {
+  background: #6546d820;
+  color: #6546d8;
+  border-radius: 4px;
+  padding: 0.05rem 0.3rem;
+  font-size: 0.6rem !important;
+  font-weight: 600;
+  font-family: monospace;
+  min-width: 32px;
+  text-align: center;
+}
+
+.mockRequired {
+  margin-left: auto;
+  color: #ef4444 !important;
+  font-size: 0.6rem !important;
+}
+
+/* ─── Architecture mock ──────────────────────────────────────────────────────── */
+.mockCanvas {
+  position: relative;
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: auto auto auto;
+  gap: 0.5rem;
+  align-items: center;
+  justify-items: center;
+}
+
+.mockNode {
+  background: var(--ifm-color-emphasis-100);
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 8px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  z-index: 1;
+}
+
+.mockNodeClient { grid-column: 2; grid-row: 1; border-color: #6546d8; color: #6546d8; }
+.mockNodeService { grid-column: 2; grid-row: 2; border-color: #22d3ee; color: #22d3ee; }
+.mockNodeDb      { grid-column: 1; grid-row: 3; border-color: #34d399; color: #34d399; }
+.mockNodeQueue   { grid-column: 3; grid-row: 3; border-color: #f59e0b; color: #f59e0b; }
+.mockNodeCache   { grid-column: 2; grid-row: 3; border-color: #8b5cf6; color: #8b5cf6; }
+
+.mockEdges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.mockEdges path {
+  stroke: var(--ifm-color-emphasis-300);
+  stroke-width: 1.5;
+  fill: none;
+  stroke-dasharray: 4 2;
+}
+
+/* ─── UI Builder mock ────────────────────────────────────────────────────────── */
+.mockUiLayout {
+  display: flex;
+  gap: 0.75rem;
+  flex: 1;
+}
+
+.mockPageList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 90px;
+}
+
+.mockPageItem {
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  font-size: 0.7rem;
+  color: var(--ifm-color-content-secondary);
+  cursor: default;
+}
+
+.mockPageActive {
+  background: #6546d820;
+  color: #6546d8;
+  font-weight: 600;
+}
+
+.mockPageCanvas {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.mockComponent {
+  background: var(--ifm-color-emphasis-100);
+  border: 1px dashed var(--ifm-color-emphasis-300);
+  border-radius: 6px;
+  padding: 0.5rem 0.6rem;
+  font-size: 0.7rem;
+  color: var(--ifm-color-content-secondary);
+}
+
+/* ─── Kanban mock ────────────────────────────────────────────────────────────── */
+.mockKanban {
+  display: flex;
+  gap: 0.5rem;
+  flex: 1;
+  align-items: flex-start;
+}
+
+.mockKanbanCol {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.mockKanbanHead {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ifm-color-content-secondary);
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 0.3rem;
+  border-bottom: 2px solid var(--ifm-color-emphasis-200);
+}
+
+.mockKanbanCard {
+  background: var(--ifm-color-emphasis-100);
+  border-radius: 6px;
+  padding: 0.4rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.mockKanbanCard strong {
+  font-size: 0.7rem;
+  display: block;
+}
+
+.mockPriority {
+  font-size: 0.6rem;
+  border-radius: 4px;
+  padding: 0.05rem 0.3rem;
+  font-weight: 600;
+  align-self: flex-start;
+}
+
+.high   { background: #ef444420; color: #ef4444; }
+.medium { background: #f59e0b20; color: #f59e0b; }
+.low    { background: #22c55e20; color: #22c55e; }
+
+/* ─── Generator mock ─────────────────────────────────────────────────────────── */
+.mockGenOutput {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.mockGenHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+}
+
+.mockGenBadge {
+  background: #22c55e20;
+  color: #22c55e;
+  font-size: 0.65rem;
+  font-weight: 700;
+  border-radius: 4px;
+  padding: 0.1rem 0.4rem;
+}
+
+.mockGenFile {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+}
+
+.mockFileIcon {
+  width: 28px;
+  height: 22px;
+  border-radius: 4px;
+  background: var(--ifm-color-emphasis-200);
+  font-size: 0.58rem;
+  font-weight: 700;
+  font-family: monospace;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--ifm-color-content-secondary);
+}
+
+.mockGenFile span:not(.mockFileIcon) {
+  font-size: 0.75rem;
+  font-family: monospace;
+  flex: 1;
+}
+
+.mockGenFile small {
+  font-size: 0.62rem;
+  color: var(--ifm-color-content-secondary);
+}
+
+/* ─── Team mock ──────────────────────────────────────────────────────────────── */
+.mockTeam {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.mockMember {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.5rem;
+  background: var(--ifm-color-emphasis-100);
+  border-radius: 8px;
+}
+
+.mockMember div {
+  flex: 1;
+}
+
+.mockMember strong {
+  display: block;
+  font-size: 0.75rem;
+}
+
+.mockMember small {
+  font-size: 0.62rem;
+  color: var(--ifm-color-content-secondary);
+}
+
+.mockRole {
+  font-size: 0.62rem;
+  border-radius: 4px;
+  padding: 0.1rem 0.4rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.owner     { background: #6546d820; color: #6546d8; }
+.developer { background: #22d3ee20; color: #0891b2; }
+.reviewer  { background: #f59e0b20; color: #d97706; }
+
+/* ─── CTA ────────────────────────────────────────────────────────────────────── */
+.cta {
+  margin-top: 5rem;
+  text-align: center;
+  max-width: 560px;
+  padding: 0 1.5rem;
+}
+
+.cta h2 {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.cta p {
+  color: var(--ifm-color-content-secondary);
+  margin-bottom: 1.5rem;
+}
+
+.ctaActions {
+  display: flex;
+  gap: 1rem;
+  justify-content: center;
+  flex-wrap: wrap;
+}

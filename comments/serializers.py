@@ -110,7 +110,7 @@ class CommentSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'project', 'author', 'edited', 'created_at', 'updated_at']
 
-    def get_reply_count(self, obj):
+    def get_reply_count(self, obj) -> int:
         return obj.replies.count()
 
     def to_representation(self, instance):
@@ -229,13 +229,13 @@ class DiscussionThreadSerializer(serializers.ModelSerializer):
             'resolved_at',
         ]
 
-    def get_comment_count(self, obj):
+    def get_comment_count(self, obj) -> int:
         annotated_count = getattr(obj, 'comment_count', None)
         if annotated_count is not None:
             return annotated_count
         return obj.discussion_comments.count()
 
-    def get_latest_comment_body(self, obj):
+    def get_latest_comment_body(self, obj) -> str | None:
         if hasattr(obj, 'latest_comment_body'):
             return obj.latest_comment_body
         latest = obj.discussion_comments.order_by('-created_at').first()

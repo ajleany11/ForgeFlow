@@ -28,17 +28,17 @@ export function ConnectRepositoryModal({ integration = null, isSubmitting, onClo
   const [repositoryUrl, setRepositoryUrl] = useState(integration?.repository_url ?? '');
   const [defaultBranch, setDefaultBranch] = useState(integration?.default_branch ?? 'main');
   const [accessToken, setAccessToken] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<{ repositoryUrl?: string; form?: string }>({});
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const trimmedUrl = repositoryUrl.trim();
     if (!trimmedUrl) {
-      setError('Enter a repository URL.');
+      setErrors({ repositoryUrl: 'Enter a repository URL.' });
       return;
     }
 
-    setError(null);
+    setErrors({});
 
     try {
       const payload: UpdateRepositoryPayload = {
@@ -53,7 +53,7 @@ export function ConnectRepositoryModal({ integration = null, isSubmitting, onClo
         ? (submitError.response?.data as Record<string, unknown> | undefined)
         : undefined;
       const flatMessage = serverMessage ? Object.values(serverMessage).flat().join(' ') : undefined;
-      setError(flatMessage || `Unable to ${isEditing ? 'update' : 'connect'} this repository. Please try again.`);
+      setErrors({ form: flatMessage || `Unable to ${isEditing ? 'update' : 'connect'} this repository. Please try again.` });
     }
   };
 
@@ -90,11 +90,14 @@ export function ConnectRepositoryModal({ integration = null, isSubmitting, onClo
           <span>Repository URL</span>
           <input
             autoFocus
+            aria-invalid={!!errors.repositoryUrl}
+            aria-describedby={errors.repositoryUrl ? 'repo-url-error' : undefined}
             disabled={isSubmitting}
             placeholder="https://github.com/owner/repo"
             value={repositoryUrl}
             onChange={(event) => setRepositoryUrl(event.target.value)}
           />
+          {errors.repositoryUrl && <small id="repo-url-error">{errors.repositoryUrl}</small>}
         </label>
 
         <label>
@@ -124,7 +127,7 @@ export function ConnectRepositoryModal({ integration = null, isSubmitting, onClo
           </p>
         )}
 
-        {error && <div className="ff-model-form-error" role="alert">{error}</div>}
+        {errors.form && <div className="ff-model-form-error" role="alert">{errors.form}</div>}
 
         <div className="ff-model-dialog-actions">
           <button className="ff-button ff-button-secondary" disabled={isSubmitting} type="button" onClick={onClose}>

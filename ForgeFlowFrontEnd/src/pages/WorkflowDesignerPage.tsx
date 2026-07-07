@@ -1,5 +1,6 @@
 // pages/WorkflowDesignerPage.tsx
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Zap } from 'lucide-react';
 import {
   applyNodeChanges,
   applyEdgeChanges,
@@ -8,6 +9,7 @@ import {
   type OnConnect,
   type NodeMouseHandler,
   type EdgeMouseHandler,
+  type OnNodeDrag,
 } from '@xyflow/react';
 import {
   bulkUpdateWorkflow,
@@ -35,6 +37,7 @@ import { WorkflowPropertiesPanel } from '../components/Workflow/WorkflowProperti
 import { WorkflowValidationPanel } from '../components/Workflow/WorkflowValidationPanel';
 import { WorkflowCanvas } from '../components/Workflow/WorkflowCanvas';
 import type { CanvasNode, CanvasEdge } from '../components/Workflow/workflowTypes';
+import { layoutLayeredGraph } from '../components/Graph/graphLayout';
 
 type WorkflowDesignerPageProps = {
   project: ProjectSummary | null;
@@ -99,12 +102,19 @@ export function WorkflowDesignerPage({ project, isReviewer = false }: WorkflowDe
   const [validationError, setValidationError] = useState<string | null>(null);
   const [simulationResult, setSimulationResult] = useState<WorkflowSimulationResult | null>(null);
   const [isSimulating, setIsSimulating] = useState(false);
+  const nodesRef = useRef<CanvasNode[]>([]);
+  const edgesRef = useRef<CanvasEdge[]>([]);
+  const saveVersionRef = useRef(0);
+
+  useEffect(() => { nodesRef.current = nodes; }, [nodes]);
+  useEffect(() => { edgesRef.current = edges; }, [edges]);
 
   const selectedNode = nodes.find((n) => n.selected) || null;
   const selectedEdge = edges.find((e) => e.selected) || null;
 
   // Load workflow
   const loadWorkflow = useCallback(async () => {
+    saveVersionRef.current += 1;
     if (!projectId) {
       setNodes([]);
       setEdges([]);
@@ -130,22 +140,26 @@ export function WorkflowDesignerPage({ project, isReviewer = false }: WorkflowDe
           edges: [],
         });
         setWorkflow(newWorkflow);
+        nodesRef.current = [];
+        edgesRef.current = [];
         setNodes([]);
         setEdges([]);
       } else {
         // Load the first workflow
         const fullWorkflow = await getWorkflow(workflows[0].id);
+        const nextNodes = fullWorkflow.nodes.map(toCanvasNode);
+        const nextEdges = fullWorkflow.edges.map((edge) => ({
+          id: `edge-${edge.id}`,
+          source: edge.source_node_id,
+          target: edge.target_node_id,
+          label: edge.label || undefined,
+          data: edge.config || {},
+        }));
         setWorkflow(fullWorkflow);
-        setNodes(fullWorkflow.nodes.map(toCanvasNode));
-        setEdges(
-          fullWorkflow.edges.map((edge) => ({
-            id: `edge-${edge.id}`,
-            source: edge.source_node_id,
-            target: edge.target_node_id,
-            label: edge.label || undefined,
-            data: edge.config || {},
-          }))
-        );
+        nodesRef.current = nextNodes;
+        edgesRef.current = nextEdges;
+        setNodes(nextNodes);
+        setEdges(nextEdges);
       }
       setValidationResult(null);
       setSimulationResult(null);
@@ -171,6 +185,7 @@ export function WorkflowDesignerPage({ project, isReviewer = false }: WorkflowDe
   ) => {
     if (!workflow || !projectId) return;
 
+    const requestVersion = ++saveVersionRef.current;
     setIsSaving(true);
     setError(null);
 
@@ -184,25 +199,18 @@ export function WorkflowDesignerPage({ project, isReviewer = false }: WorkflowDe
       };
 
       const updated = await bulkUpdateWorkflow(workflow.id, bulkPayload);
+      if (requestVersion !== saveVersionRef.current) return;
       setWorkflow(updated);
-      setNodes(updated.nodes.map(toCanvasNode));
-      setEdges(
-        updated.edges.map((edge) => ({
-          id: `edge-${edge.id}`,
-          source: edge.source_node_id,
-          target: edge.target_node_id,
-          label: edge.label || undefined,
-          data: edge.config || {},
-        }))
-      );
       if (successMessage) {
         setNotice(successMessage);
         setTimeout(() => setNotice(null), 3000);
       }
     } catch {
-      setError('Unable to save the workflow. Your latest changes were not persisted.');
+      if (requestVersion === saveVersionRef.current) {
+        setError('Unable to save the workflow. Your latest changes were not persisted.');
+      }
     } finally {
-      setIsSaving(false);
+      if (requestVersion === saveVersionRef.current) setIsSaving(false);
     }
   }, [workflow, projectId]);
 
@@ -335,37 +343,38 @@ export function WorkflowDesignerPage({ project, isReviewer = false }: WorkflowDe
     const allowedChanges = isReviewer ? changes.filter((c) => c.type === 'select') : changes;
     if (allowedChanges.length === 0) return;
 
-    setNodes((current) => {
-      const next = applyNodeChanges(allowedChanges, current);
-      const dragEnded = allowedChanges.some((c) => c.type === 'position' && c.dragging === false);
-      const removedIds = allowedChanges.filter((c) => c.type === 'remove').map((c) => c.id);
+    const next = applyNodeChanges(allowedChanges, nodesRef.current);
+    nodesRef.current = next;
+    setNodes(next);
+    const removedIds = allowedChanges.filter((change) => change.type === 'remove').map((change) => change.id);
+    if (removedIds.length > 0) {
+      const removedSet = new Set(removedIds);
+      const nextEdges = edgesRef.current.filter((edge) => !removedSet.has(edge.source) && !removedSet.has(edge.target));
+      edgesRef.current = nextEdges;
+      setEdges(nextEdges);
+      void saveWorkflow(next, nextEdges, 'Node deleted.');
+    }
+  }, [saveWorkflow, isReviewer]);
 
-      if (removedIds.length > 0) {
-        const removedSet = new Set(removedIds);
-        const nextEdges = edges.filter((e) => !removedSet.has(e.source) && !removedSet.has(e.target));
-        setEdges(nextEdges);
-        void saveWorkflow(next, nextEdges, 'Node deleted.');
-      } else if (dragEnded) {
-        void saveWorkflow(next, edges);
-      }
-
-      return next;
-    });
-  }, [edges, saveWorkflow, isReviewer]);
+  const onNodeDragStop: OnNodeDrag<CanvasNode> = useCallback((_event, node) => {
+    if (isReviewer) return;
+    const nextNodes = nodesRef.current.map((item) => item.id === node.id ? { ...item, position: { ...node.position } } : item);
+    nodesRef.current = nextNodes;
+    setNodes(nextNodes);
+    void saveWorkflow(nextNodes, edgesRef.current);
+  }, [isReviewer, saveWorkflow]);
 
   const onEdgesChange: OnEdgesChange<CanvasEdge> = useCallback((changes) => {
     const allowedChanges = isReviewer ? changes.filter((c) => c.type === 'select') : changes;
     if (allowedChanges.length === 0) return;
 
-    setEdges((current) => {
-      const next = applyEdgeChanges(allowedChanges, current);
-      const removed = allowedChanges.some((c) => c.type === 'remove');
-      if (removed) {
-        void saveWorkflow(nodes, next, 'Connection deleted.');
-      }
-      return next;
-    });
-  }, [nodes, saveWorkflow, isReviewer]);
+    const next = applyEdgeChanges(allowedChanges, edgesRef.current);
+    edgesRef.current = next;
+    setEdges(next);
+    if (allowedChanges.some((change) => change.type === 'remove')) {
+      void saveWorkflow(nodesRef.current, next, 'Connection deleted.');
+    }
+  }, [saveWorkflow, isReviewer]);
 
   const onConnect: OnConnect = useCallback((connection) => {
     if (isReviewer) return;
@@ -443,51 +452,15 @@ export function WorkflowDesignerPage({ project, isReviewer = false }: WorkflowDe
     }
   }, [workflow]);
 
-  // Auto-arrange nodes into columns by BFS distance from the start node(s)
+  // Use the shared deterministic layered layout used by ForgeFlow graph editors.
   const autoArrange = useCallback(() => {
     if (isReviewer || nodes.length === 0) return;
-
-    const outgoing = new Map<string, string[]>();
-    nodes.forEach((node) => outgoing.set(node.id, []));
-    edges.forEach((edge) => {
-      if (outgoing.has(edge.source)) outgoing.get(edge.source)!.push(edge.target);
-    });
-
-    const startIds = nodes.filter((n) => n.data.nodeType === 'start').map((n) => n.id);
-    const roots = startIds.length > 0 ? startIds : [nodes[0].id];
-    const depth = new Map<string, number>();
-    const queue: string[] = [...roots];
-    roots.forEach((id) => depth.set(id, 0));
-
-    while (queue.length > 0) {
-      const current = queue.shift()!;
-      const currentDepth = depth.get(current) || 0;
-      for (const next of outgoing.get(current) || []) {
-        if (!depth.has(next)) {
-          depth.set(next, currentDepth + 1);
-          queue.push(next);
-        }
-      }
-    }
-
-    let maxDepth = 0;
-    depth.forEach((value) => { if (value > maxDepth) maxDepth = value; });
-    nodes.forEach((node) => {
-      if (!depth.has(node.id)) {
-        maxDepth += 1;
-        depth.set(node.id, maxDepth);
-      }
-    });
-
-    const columnCounts = new Map<number, number>();
-    const nextNodes = nodes.map((node) => {
-      const column = depth.get(node.id) || 0;
-      const row = columnCounts.get(column) || 0;
-      columnCounts.set(column, row + 1);
-      return {
-        ...node,
-        position: { x: 80 + column * 220, y: 80 + row * 140 },
-      };
+    const nextNodes = layoutLayeredGraph(nodes, edges, {
+      nodeWidth: 184,
+      nodeHeight: 76,
+      columnGap: 74,
+      rowGap: 54,
+      origin: { x: 80, y: 80 },
     });
 
     setNodes(nextNodes);
@@ -610,6 +583,7 @@ export function WorkflowDesignerPage({ project, isReviewer = false }: WorkflowDe
             nodes={nodes}
             edges={edges}
             onNodesChange={onNodesChange}
+            onNodeDragStop={onNodeDragStop}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
             onNodeClick={onNodeClick}
@@ -620,7 +594,7 @@ export function WorkflowDesignerPage({ project, isReviewer = false }: WorkflowDe
           >
             {nodes.length === 0 && !isLoading && (
               <div className="ff-workflow-empty-state">
-                <div className="ff-empty-icon">⚡</div>
+                <div className="ff-empty-icon"><Zap size={22} aria-hidden="true" /></div>
                 <strong>No workflow nodes yet</strong>
                 {isReviewer ? (
                   <p>This workflow doesn't have any nodes yet.</p>

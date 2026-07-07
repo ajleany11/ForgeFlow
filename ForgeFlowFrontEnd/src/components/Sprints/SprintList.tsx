@@ -21,7 +21,10 @@ export function SprintList({ sprints, selectedSprintId, tasks, onSelect }: Sprin
       </div>
 
       {sprints.length === 0 ? (
-        <div className="ff-uibuilder-state">No sprints yet.</div>
+        <div className="ff-uibuilder-state">
+          <strong>No sprints yet</strong>
+          <span>Use "New Sprint" to plan your first time-boxed work period.</span>
+        </div>
       ) : (
         <div className="ff-sprintspage-list">
           {sprints.map((sprint) => {

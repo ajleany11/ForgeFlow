@@ -72,7 +72,7 @@ class ApiSchemaSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'endpoint_count', 'created_at', 'updated_at']
 
-    def get_endpoint_count(self, obj):
+    def get_endpoint_count(self, obj) -> int:
         """Sum of endpoints using this schema as either request or response body."""
         return obj.request_endpoints.count() + obj.response_endpoints.count()
 

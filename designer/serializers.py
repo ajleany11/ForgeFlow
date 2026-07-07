@@ -161,10 +161,10 @@ class CanvasStateSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['id', 'project', 'created_at', 'updated_at']
 
-    def get_node_count(self, obj):
+    def get_node_count(self, obj) -> int:
         return len(obj.nodes) if isinstance(obj.nodes, list) else 0
 
-    def get_edge_count(self, obj):
+    def get_edge_count(self, obj) -> int:
         return len(obj.edges) if isinstance(obj.edges, list) else 0
 
     def validate_name(self, value):

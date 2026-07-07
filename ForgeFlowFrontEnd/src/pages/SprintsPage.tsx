@@ -17,9 +17,16 @@ import { getSprintTasks } from '../components/Sprints/sprintMetrics';
 type SprintsPageProps = {
   project: ProjectSummary | null;
   isReviewer?: boolean;
+  autoOpenCreate?: boolean;
+  onAutoOpenCreateHandled?: () => void;
 };
 
-export function SprintsPage({ project, isReviewer = false }: SprintsPageProps) {
+export function SprintsPage({
+  project,
+  isReviewer = false,
+  autoOpenCreate = false,
+  onAutoOpenCreateHandled,
+}: SprintsPageProps) {
   const projectId = project?.id;
   const [sprints, setSprints] = useState<Sprint[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -67,6 +74,15 @@ export function SprintsPage({ project, isReviewer = false }: SprintsPageProps) {
     }, 0);
     return () => window.clearTimeout(timeoutId);
   }, [loadSprintData]);
+
+  useEffect(() => {
+    if (!autoOpenCreate || isReviewer) return;
+    const timeoutId = window.setTimeout(() => {
+      setIsFormOpen(true);
+      onAutoOpenCreateHandled?.();
+    }, 0);
+    return () => window.clearTimeout(timeoutId);
+  }, [autoOpenCreate, isReviewer, onAutoOpenCreateHandled]);
 
   const selectedSprint = useMemo(
     () => sprints.find((sprint) => sprint.id === selectedSprintId) || null,

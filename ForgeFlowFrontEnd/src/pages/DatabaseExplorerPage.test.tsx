@@ -3,21 +3,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getDatabaseErd, type DatabaseErdData } from '../api/databaseErdApi';
 import { DatabaseExplorerPage } from './DatabaseExplorerPage';
 
+const updateNodeInternalsMock = vi.hoisted(() => vi.fn());
+
 vi.mock('../api/databaseErdApi', () => ({
   getDatabaseErd: vi.fn(),
 }));
 
 vi.mock('@xyflow/react', () => ({
   Background: () => <div data-testid="react-flow-background" />,
+  BackgroundVariant: { Dots: 'dots' },
+  ConnectionLineType: { SmoothStep: 'smoothstep' },
   Controls: () => <div data-testid="react-flow-controls" />,
+  Handle: ({ id, type }: { id?: string; type: string }) => <span data-handle-id={id} data-handle-type={type} />,
   MarkerType: { ArrowClosed: 'arrowclosed' },
   MiniMap: () => <div data-testid="react-flow-minimap" />,
   Position: { Left: 'left', Right: 'right' },
   ReactFlow: ({ children, edges, nodes, nodeTypes, onNodeClick }: {
     children: React.ReactNode;
-    edges: Array<{ id: string; label?: string }>;
+    edges: Array<{ id: string; label?: string; animated?: boolean }>;
     nodes: Array<{ id: string; type?: string; data: unknown }>;
-    nodeTypes: Record<string, React.ComponentType<{ data: unknown }>>;
+    nodeTypes: Record<string, React.ComponentType<{ data: unknown; selected?: boolean; isConnectable?: boolean }>>;
     onNodeClick?: (event: React.MouseEvent, node: { id: string; type?: string; data: unknown }) => void;
   }) => (
     <div data-testid="mock-react-flow">
@@ -30,11 +35,11 @@ vi.mock('@xyflow/react', () => ({
             type="button"
             onClick={(event) => onNodeClick?.(event, node)}
           >
-            <NodeComponent data={node.data} />
+            <NodeComponent data={node.data} selected={false} isConnectable={false} />
           </button>
         ) : null;
       })}
-      {edges.map((edge) => <span key={edge.id}>{edge.label}</span>)}
+      {edges.map((edge) => <span data-animated={edge.animated ? 'true' : 'false'} key={edge.id}>{edge.label}</span>)}
       {children}
     </div>
   ),
@@ -55,6 +60,7 @@ vi.mock('@xyflow/react', () => ({
   useOnViewportChange: vi.fn(),
   ReactFlowProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   useStore: vi.fn(),
+  useUpdateNodeInternals: () => updateNodeInternalsMock,
 }));
 
 const currentProject = {
@@ -184,6 +190,14 @@ describe('DatabaseExplorerPage', () => {
     expect(screen.getByText('EmailField')).toBeInTheDocument();
     expect(screen.getByText('ForeignKey')).toBeInTheDocument();
     expect(screen.getByText('ManyToManyField')).toBeInTheDocument();
+    expect(screen.getByTestId('react-flow-background')).toBeInTheDocument();
+    expect(screen.getByTestId('react-flow-controls')).toBeInTheDocument();
+    expect(screen.getByTestId('react-flow-minimap')).toBeInTheDocument();
+    expect(screen.getByText('Primary key')).toBeInTheDocument();
+    expect(screen.getByText('Required')).toBeInTheDocument();
+    expect(screen.getByText('Unique')).toBeInTheDocument();
+    expect(document.querySelector('[data-handle-id="source:customer"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-handle-id="target:id"]')).toBeInTheDocument();
 
     const customerCard = screen.getByText('Customer').closest('article');
     expect(customerCard).not.toBeNull();
@@ -285,6 +299,40 @@ describe('DatabaseExplorerPage', () => {
     await waitFor(() => expect(getDatabaseErd).toHaveBeenCalledTimes(2));
     expect(screen.queryByLabelText('Customer details')).not.toBeInTheDocument();
     expect(screen.getByText('Select a table')).toBeInTheDocument();
+  });
+
+  it('remeasures dynamic field handles when ERD data refreshes', async () => {
+    const refreshedData = buildErdData();
+    refreshedData.nodes = refreshedData.nodes.map((node) => node.id === 'model-2' ? {
+      ...node,
+      data: {
+        ...node.data,
+        fields: [...node.data.fields, {
+          id: 4,
+          name: 'status',
+          field_type: 'char',
+          field_type_display: 'CharField',
+          required: false,
+          unique: false,
+          default: '',
+          help_text: '',
+          order: 1,
+        }],
+        field_count: node.data.field_count + 1,
+      },
+    } : node);
+    vi.mocked(getDatabaseErd)
+      .mockResolvedValueOnce(buildErdData())
+      .mockResolvedValueOnce(refreshedData);
+
+    render(<DatabaseExplorerPage project={currentProject} />);
+    await screen.findByText('Customer');
+    const initialCalls = updateNodeInternalsMock.mock.calls.length;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh ERD' }));
+
+    await waitFor(() => expect(getDatabaseErd).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(updateNodeInternalsMock.mock.calls.length).toBeGreaterThan(initialCalls));
   });
 
   it('shows backend errors and retries loading', async () => {
