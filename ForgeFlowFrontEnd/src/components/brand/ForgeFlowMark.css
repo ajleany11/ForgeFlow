@@ -9,14 +9,23 @@
   overflow: visible;
 }
 
-.ff-flow-line {
+.ff-water-body,
+.ff-water-ribbon,
+.ff-water-highlight {
   opacity: 0.88;
   transform-box: fill-box;
   transform-origin: center bottom;
 }
 
-.ff-flow-line-delay {
+.ff-water-ribbon-delay,
+.ff-water-highlight-delay {
   opacity: 0.72;
+}
+
+.ff-water-droplet {
+  opacity: 0.72;
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 .ff-spark {
@@ -25,12 +34,19 @@
   transform-origin: center;
 }
 
-.forgeflow-mark--animated .ff-flow-line {
-  animation: ffPulse 2.6s ease-in-out infinite;
+.forgeflow-mark--animated .ff-water-body,
+.forgeflow-mark--animated .ff-water-ribbon,
+.forgeflow-mark--animated .ff-water-highlight {
+  animation: ffWaterPulse 2.7s ease-in-out infinite;
 }
 
-.forgeflow-mark--animated .ff-flow-line-delay {
+.forgeflow-mark--animated .ff-water-ribbon-delay,
+.forgeflow-mark--animated .ff-water-highlight-delay {
   animation-delay: 1.1s;
+}
+
+.forgeflow-mark--animated .ff-water-droplet {
+  animation: ffDropletFloat 2.4s ease-in-out infinite;
 }
 
 .forgeflow-mark--animated .ff-spark {
@@ -45,16 +61,51 @@
   animation-delay: 1.2s;
 }
 
-@keyframes ffPulse {
+.forgeflow-mark--animated .ff-spark-3 {
+  animation-delay: 0.55s;
+}
+
+.forgeflow-mark--animated .ff-spark-4 {
+  animation-delay: 0.9s;
+}
+
+.forgeflow-mark--animated .ff-spark-5 {
+  animation-delay: 1.45s;
+}
+
+.forgeflow-mark--animated .ff-water-droplet-2,
+.forgeflow-mark--animated .ff-water-droplet-4 {
+  animation-delay: 0.8s;
+}
+
+.forgeflow-mark--animated .ff-water-droplet-3,
+.forgeflow-mark--animated .ff-water-droplet-5 {
+  animation-delay: 1.35s;
+}
+
+@keyframes ffWaterPulse {
   0%,
   100% {
-    opacity: 0.48;
+    opacity: 0.54;
     transform: translateY(1px) scaleY(0.97);
   }
 
   50% {
-    opacity: 1;
+    opacity: 0.96;
     transform: translateY(-1px) scaleY(1.03);
+  }
+}
+
+@keyframes ffDropletFloat {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: translateY(1px) scale(0.9);
+  }
+
+  50% {
+    opacity: 0.95;
+    transform: translateY(-2px) scale(1.08);
   }
 }
 
@@ -75,7 +126,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .forgeflow-mark--animated .ff-flow-line,
+  .forgeflow-mark--animated .ff-water-body,
+  .forgeflow-mark--animated .ff-water-ribbon,
+  .forgeflow-mark--animated .ff-water-highlight,
+  .forgeflow-mark--animated .ff-water-droplet,
   .forgeflow-mark--animated .ff-spark {
     animation: none;
   }
