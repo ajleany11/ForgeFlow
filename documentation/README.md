@@ -5,6 +5,7 @@ This directory contains the repository-hosted Docusaurus site. It is separate fr
 ## Commands
 
 ```powershell
+cd documentation
 npm.cmd install
 npm.cmd run start
 npm.cmd run check:content
