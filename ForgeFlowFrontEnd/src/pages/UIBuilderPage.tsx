@@ -4,6 +4,7 @@ import {
   createPage,
   createPageComponent,
   deletePage,
+  deletePageComponent,
   getPage,
   getPages,
   updatePage,
@@ -39,6 +40,7 @@ export function UIBuilderPage({ project, isReviewer = false }: UIBuilderPageProp
   const [isCreatePageOpen, setIsCreatePageOpen] = useState(false);
   const [isCreatingPage, setIsCreatingPage] = useState(false);
   const [deletingPageId, setDeletingPageId] = useState<number | null>(null);
+  const [deletingComponentId, setDeletingComponentId] = useState<number | null>(null);
 
   const loadPage = useCallback(async (pageId: number) => {
     setIsLoadingPage(true);
@@ -172,6 +174,25 @@ export function UIBuilderPage({ project, isReviewer = false }: UIBuilderPageProp
     }
   };
 
+  const handleDeleteComponent = async (componentId: number) => {
+    if (!page) return;
+    setDeletingComponentId(componentId);
+    setNotice(null);
+    try {
+      await deletePageComponent(page.id, componentId);
+      setSelectedComponentId(null);
+      await loadPages(page.id);
+      setNotice('Component deleted.');
+      setTimeout(() => setNotice(null), 3000);
+    } catch {
+      setNotice('Unable to delete this component.');
+      setTimeout(() => setNotice(null), 3000);
+      throw new Error('Unable to delete this component.');
+    } finally {
+      setDeletingComponentId(null);
+    }
+  };
+
   if (!projectId) {
     return (
       <section className="ff-uibuilder-page">
@@ -237,6 +258,8 @@ export function UIBuilderPage({ project, isReviewer = false }: UIBuilderPageProp
           onUpdatePage={handleUpdatePage}
           onDeletePage={handleDeletePage}
           isDeletingPage={deletingPageId === page?.id}
+          onDeleteComponent={handleDeleteComponent}
+          isDeletingComponent={deletingComponentId === selectedComponent?.id}
         />
       </div>
 

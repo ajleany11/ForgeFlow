@@ -19,6 +19,8 @@ type ComponentSettingsPanelProps = {
   onUpdatePage: (payload: UpdatePagePayload) => Promise<void>;
   onDeletePage: (pageId: number) => Promise<void>;
   isDeletingPage: boolean;
+  onDeleteComponent: (componentId: number) => Promise<void>;
+  isDeletingComponent: boolean;
 };
 
 const pageStatusOptions: { value: PageStatus; label: string }[] = [
@@ -36,6 +38,8 @@ export function ComponentSettingsPanel({
   onUpdatePage,
   onDeletePage,
   isDeletingPage,
+  onDeleteComponent,
+  isDeletingComponent,
 }: ComponentSettingsPanelProps) {
   const [label, setLabel] = useState(selectedComponent?.label || '');
   const [order, setOrder] = useState(selectedComponent?.order ?? 0);
@@ -45,6 +49,7 @@ export function ComponentSettingsPanel({
   );
   const [componentError, setComponentError] = useState<string | null>(null);
   const [isSavingComponent, setIsSavingComponent] = useState(false);
+  const [isComponentDeleteConfirmOpen, setIsComponentDeleteConfirmOpen] = useState(false);
 
   const [pageName, setPageName] = useState(page?.name || '');
   const [pageDescription, setPageDescription] = useState(page?.description || '');
@@ -105,6 +110,17 @@ export function ComponentSettingsPanel({
     }
   };
 
+  const handleDeleteComponent = async () => {
+    if (!selectedComponent) return;
+    setComponentError(null);
+    try {
+      await onDeleteComponent(selectedComponent.id);
+      setIsComponentDeleteConfirmOpen(false);
+    } catch {
+      setComponentError('Unable to delete this component. Please try again.');
+    }
+  };
+
   const handleDeletePage = async () => {
     if (!page) return;
     setPageError(null);
@@ -126,6 +142,7 @@ export function ComponentSettingsPanel({
 
   if (selectedComponent) {
     const parentOptions = allComponents.filter((component) => component.id !== selectedComponent.id);
+    const componentName = selectedComponent.label || selectedComponent.component_id;
 
     return (
       <aside className="ff-uibuilder-settings">
@@ -148,7 +165,7 @@ export function ComponentSettingsPanel({
           <label>
             <span>Label</span>
             <input
-              disabled={isReviewer || isSavingComponent}
+              disabled={isReviewer || isSavingComponent || isDeletingComponent}
               placeholder="Display label"
               value={label}
               onChange={(event) => setLabel(event.target.value)}
@@ -158,7 +175,7 @@ export function ComponentSettingsPanel({
           <label>
             <span>Parent</span>
             <select
-              disabled={isReviewer || isSavingComponent}
+              disabled={isReviewer || isSavingComponent || isDeletingComponent}
               value={parentId}
               onChange={(event) => setParentId(event.target.value)}
             >
@@ -175,7 +192,7 @@ export function ComponentSettingsPanel({
             <span>Order</span>
             <input
               type="number"
-              disabled={isReviewer || isSavingComponent}
+              disabled={isReviewer || isSavingComponent || isDeletingComponent}
               value={order}
               onChange={(event) => setOrder(Number(event.target.value))}
             />
@@ -185,7 +202,7 @@ export function ComponentSettingsPanel({
             <span>Config (JSON)</span>
             <textarea
               rows={8}
-              disabled={isReviewer || isSavingComponent}
+              disabled={isReviewer || isSavingComponent || isDeletingComponent}
               value={configText}
               onChange={(event) => setConfigText(event.target.value)}
             />
@@ -195,12 +212,59 @@ export function ComponentSettingsPanel({
 
           {!isReviewer && (
             <div className="ff-uibuilder-settings-actions">
-              <button className="ff-button ff-button-primary" type="submit" disabled={isSavingComponent}>
+              <button
+                className="ff-button ff-button-danger"
+                type="button"
+                disabled={isSavingComponent || isDeletingComponent}
+                onClick={() => setIsComponentDeleteConfirmOpen(true)}
+              >
+                Delete Component
+              </button>
+              <button className="ff-button ff-button-primary" type="submit" disabled={isSavingComponent || isDeletingComponent}>
                 {isSavingComponent ? 'Saving...' : 'Save Component'}
               </button>
             </div>
           )}
         </form>
+        {isComponentDeleteConfirmOpen && (
+          <div className="ff-model-dialog-layer" role="presentation">
+            <button
+              aria-label="Close delete component dialog"
+              className="ff-model-dialog-backdrop"
+              disabled={isDeletingComponent}
+              type="button"
+              onClick={() => setIsComponentDeleteConfirmOpen(false)}
+            />
+            <section className="ff-model-dialog" role="dialog" aria-labelledby="delete-component-title">
+              <div>
+                <span className="ff-model-dialog-kicker">Delete component</span>
+                <h2 id="delete-component-title">Delete {componentName}?</h2>
+                <p>
+                  This will permanently remove this UI component. Child components and bindings may also be removed by the backend.
+                </p>
+              </div>
+              {componentError && <div className="ff-model-form-error" role="alert">{componentError}</div>}
+              <div className="ff-model-dialog-actions">
+                <button
+                  className="ff-button ff-button-secondary"
+                  disabled={isDeletingComponent}
+                  type="button"
+                  onClick={() => setIsComponentDeleteConfirmOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  className="ff-button ff-button-danger"
+                  disabled={isDeletingComponent}
+                  type="button"
+                  onClick={() => void handleDeleteComponent()}
+                >
+                  {isDeletingComponent ? 'Deleting...' : 'Delete Component'}
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
         {page.project && (selectedComponent.component_type === 'table' || selectedComponent.component_type === 'form') ? (
           <ComponentBindingEditor componentId={selectedComponent.id} projectId={page.project} isReviewer={isReviewer} />
         ) : null}
