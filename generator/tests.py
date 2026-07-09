@@ -65,6 +65,12 @@ class IRBuilderValidatorTests(TestCase):
 		ir['pages'][0]['components'][0]['bindings'][0]['source'] = 'model:999999'
 		self.assertTrue(any('missing model' in issue['message'] for issue in validate_ir(ir)))
 
+		ir['pages'][0]['components'][0]['bindings'][0]['source'] = f'endpoint:{self.endpoint.id}'
+		self.assertFalse([issue for issue in validate_ir(ir) if issue['level'] == 'error'])
+
+		ir['pages'][0]['components'][0]['bindings'][0]['source'] = 'endpoint:999999'
+		self.assertTrue(any('missing endpoint' in issue['message'] for issue in validate_ir(ir)))
+
 	def test_validator_blocks_unsupported_template_targets(self):
 		ir = build_ir_for_project(self.project.id)
 		ir['settings']['django_version'] = '5.2'
@@ -215,6 +221,49 @@ class CodegenTests(TestCase):
         self.assertIn('path="/library/books/"', page_file['content'])
         self.assertIn('method="GET"', page_file['content'])
         self.assertIn('<input name="search"/>', page_file['content'])
+
+    def test_ui_builder_static_components_generate_without_bindings(self):
+        page = Page.objects.create(project=self.project, name='Static Layout', slug='static-layout')
+        PageComponent.objects.create(page=page, component_id='hero-copy', component_type='text', label='Welcome readers')
+        PageComponent.objects.create(page=page, component_id='cover-art', component_type='image', label='Cover art', config={
+            'src': '/covers/featured.png',
+            'alt': 'Featured cover',
+        })
+        PageComponent.objects.create(page=page, component_id='filters', component_type='select', label='Genre filter')
+        PageComponent.objects.create(page=page, component_id='summary-card', component_type='card', label='Summary')
+
+        files = generate_files_for_project(build_ir_for_project(self.project.id))
+        page_file = next(item for item in files if item['path'] == 'src/pages/StaticLayout.tsx')
+
+        self.assertIn('<p>Welcome readers</p>', page_file['content'])
+        self.assertIn('<img src="/covers/featured.png" alt="Featured cover"/>', page_file['content'])
+        self.assertIn('<label>Genre filter<select name="filters"><option value="">Select an option</option></select></label>', page_file['content'])
+        self.assertIn('<section><h3>Summary</h3><p>Configure this component in ForgeFlow.</p></section>', page_file['content'])
+
+    def test_ui_builder_model_bound_table_and_form_generate_model_components(self):
+        page = Page.objects.create(project=self.project, name='Model Bound', slug='model-bound')
+        table = PageComponent.objects.create(page=page, component_id='books-table', component_type='table', label='Books')
+        form = PageComponent.objects.create(page=page, component_id='book-form', component_type='form', label='Book Form')
+        ComponentBinding.objects.create(
+            component=table,
+            binding_type='context',
+            source=f'model:{self.book.id}',
+            property_name='data',
+        )
+        ComponentBinding.objects.create(
+            component=form,
+            binding_type='context',
+            source=f'model:{self.book.id}',
+            property_name='data',
+        )
+
+        files = generate_files_for_project(build_ir_for_project(self.project.id))
+        page_file = next(item for item in files if item['path'] == 'src/pages/ModelBound.tsx')
+
+        self.assertIn("import BookTable from '../components/BookTable';", page_file['content'])
+        self.assertIn("import {BookFormPage} from './BookFormPage';", page_file['content'])
+        self.assertIn('<BookTable/>', page_file['content'])
+        self.assertIn('<BookFormPage/>', page_file['content'])
 
 
 class GeneratorEndpointTests(TestCase):

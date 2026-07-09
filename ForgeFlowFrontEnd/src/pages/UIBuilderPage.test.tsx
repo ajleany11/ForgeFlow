@@ -182,6 +182,19 @@ describe('UIBuilderPage', () => {
     expect(screen.getByText('Page Settings')).toBeInTheDocument();
   });
 
+  it('shows the generated data source editor only for table and form components', async () => {
+    render(<UIBuilderPage project={currentProject} />);
+
+    await screen.findByRole('button', { name: /Root Layout/i });
+    fireEvent.click(screen.getByRole('button', { name: /Root Layout/i }));
+    expect(screen.getByText('Component Settings')).toBeInTheDocument();
+    expect(screen.queryByText('Bindings for component 21')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Orders Table/i }));
+
+    expect(await screen.findByText('Bindings for component 22')).toBeInTheDocument();
+  });
+
   it('creates a page and reloads the preferred created page', async () => {
     render(<UIBuilderPage project={currentProject} />);
 
