@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   createPage,
   createPageComponent,
+  deletePage,
   getPage,
   getPages,
   updatePage,
@@ -37,6 +38,7 @@ export function UIBuilderPage({ project, isReviewer = false }: UIBuilderPageProp
   const [notice, setNotice] = useState<string | null>(null);
   const [isCreatePageOpen, setIsCreatePageOpen] = useState(false);
   const [isCreatingPage, setIsCreatingPage] = useState(false);
+  const [deletingPageId, setDeletingPageId] = useState<number | null>(null);
 
   const loadPage = useCallback(async (pageId: number) => {
     setIsLoadingPage(true);
@@ -74,6 +76,11 @@ export function UIBuilderPage({ project, isReviewer = false }: UIBuilderPageProp
           setSelectedComponentId(null);
         }
         await loadPage(targetId);
+      } else if (nextPages.length > 0) {
+        const fallbackPageId = nextPages[0].id;
+        setSelectedPageId(fallbackPageId);
+        setSelectedComponentId(null);
+        await loadPage(fallbackPageId);
       } else if (nextPages.length === 0) {
         setSelectedPageId(null);
         setSelectedComponentId(null);
@@ -145,6 +152,26 @@ export function UIBuilderPage({ project, isReviewer = false }: UIBuilderPageProp
     await loadPages();
   };
 
+  const handleDeletePage = async (pageId: number) => {
+    setDeletingPageId(pageId);
+    setNotice(null);
+    try {
+      await deletePage(pageId);
+      setSelectedPageId(null);
+      setSelectedComponentId(null);
+      setPage(null);
+      await loadPages();
+      setNotice('Page deleted.');
+      setTimeout(() => setNotice(null), 3000);
+    } catch {
+      setNotice('Unable to delete this page.');
+      setTimeout(() => setNotice(null), 3000);
+      throw new Error('Unable to delete this page.');
+    } finally {
+      setDeletingPageId(null);
+    }
+  };
+
   if (!projectId) {
     return (
       <section className="ff-uibuilder-page">
@@ -208,6 +235,8 @@ export function UIBuilderPage({ project, isReviewer = false }: UIBuilderPageProp
           isReviewer={isReviewer}
           onUpdateComponent={handleUpdateComponent}
           onUpdatePage={handleUpdatePage}
+          onDeletePage={handleDeletePage}
+          isDeletingPage={deletingPageId === page?.id}
         />
       </div>
 

@@ -7557,7 +7557,12 @@ a.ff-graph-item-active:hover {
 
 .ff-uibuilder-settings-actions {
   display: flex;
+  gap: 10px;
   justify-content: flex-end;
+}
+
+.ff-uibuilder-settings-actions .ff-button-danger {
+  margin-right: auto;
 }
 
 .ff-uibuilder-page-meta dl {

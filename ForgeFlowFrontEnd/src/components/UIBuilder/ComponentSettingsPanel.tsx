@@ -17,6 +17,8 @@ type ComponentSettingsPanelProps = {
   isReviewer: boolean;
   onUpdateComponent: (componentId: number, payload: UpdateComponentPayload) => Promise<void>;
   onUpdatePage: (payload: UpdatePagePayload) => Promise<void>;
+  onDeletePage: (pageId: number) => Promise<void>;
+  isDeletingPage: boolean;
 };
 
 const pageStatusOptions: { value: PageStatus; label: string }[] = [
@@ -32,6 +34,8 @@ export function ComponentSettingsPanel({
   isReviewer,
   onUpdateComponent,
   onUpdatePage,
+  onDeletePage,
+  isDeletingPage,
 }: ComponentSettingsPanelProps) {
   const [label, setLabel] = useState(selectedComponent?.label || '');
   const [order, setOrder] = useState(selectedComponent?.order ?? 0);
@@ -47,6 +51,7 @@ export function ComponentSettingsPanel({
   const [pageStatus, setPageStatus] = useState<PageStatus>(page?.status || 'draft');
   const [pageError, setPageError] = useState<string | null>(null);
   const [isSavingPage, setIsSavingPage] = useState(false);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
 
   const handleComponentSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -97,6 +102,17 @@ export function ComponentSettingsPanel({
       setPageError('Unable to save page settings. Please try again.');
     } finally {
       setIsSavingPage(false);
+    }
+  };
+
+  const handleDeletePage = async () => {
+    if (!page) return;
+    setPageError(null);
+    try {
+      await onDeletePage(page.id);
+      setIsDeleteConfirmOpen(false);
+    } catch {
+      setPageError('Unable to delete this page. Please try again.');
     }
   };
 
@@ -203,7 +219,7 @@ export function ComponentSettingsPanel({
         <label>
           <span>Name</span>
           <input
-            disabled={isReviewer || isSavingPage}
+            disabled={isReviewer || isSavingPage || isDeletingPage}
             value={pageName}
             onChange={(event) => setPageName(event.target.value)}
           />
@@ -213,7 +229,7 @@ export function ComponentSettingsPanel({
           <span>Description</span>
           <textarea
             rows={3}
-            disabled={isReviewer || isSavingPage}
+            disabled={isReviewer || isSavingPage || isDeletingPage}
             value={pageDescription}
             onChange={(event) => setPageDescription(event.target.value)}
           />
@@ -222,7 +238,7 @@ export function ComponentSettingsPanel({
         <label>
           <span>Status</span>
           <select
-            disabled={isReviewer || isSavingPage}
+            disabled={isReviewer || isSavingPage || isDeletingPage}
             value={pageStatus}
             onChange={(event) => setPageStatus(event.target.value as PageStatus)}
           >
@@ -236,12 +252,60 @@ export function ComponentSettingsPanel({
 
         {!isReviewer && (
           <div className="ff-uibuilder-settings-actions">
-            <button className="ff-button ff-button-primary" type="submit" disabled={isSavingPage}>
+            <button
+              className="ff-button ff-button-danger"
+              type="button"
+              disabled={isSavingPage || isDeletingPage}
+              onClick={() => setIsDeleteConfirmOpen(true)}
+            >
+              Delete Page
+            </button>
+            <button className="ff-button ff-button-primary" type="submit" disabled={isSavingPage || isDeletingPage}>
               {isSavingPage ? 'Saving...' : 'Save Page'}
             </button>
           </div>
         )}
       </form>
+
+      {isDeleteConfirmOpen && (
+        <div className="ff-model-dialog-layer" role="presentation">
+          <button
+            aria-label="Close delete page dialog"
+            className="ff-model-dialog-backdrop"
+            disabled={isDeletingPage}
+            type="button"
+            onClick={() => setIsDeleteConfirmOpen(false)}
+          />
+          <section className="ff-model-dialog" role="dialog" aria-labelledby="delete-page-title">
+            <div>
+              <span className="ff-model-dialog-kicker">Delete page</span>
+              <h2 id="delete-page-title">Delete {page.name}?</h2>
+              <p>
+                This will permanently remove this UI page. Components and bindings on the page may also be removed by the backend.
+              </p>
+            </div>
+            {pageError && <div className="ff-model-form-error" role="alert">{pageError}</div>}
+            <div className="ff-model-dialog-actions">
+              <button
+                className="ff-button ff-button-secondary"
+                disabled={isDeletingPage}
+                type="button"
+                onClick={() => setIsDeleteConfirmOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                className="ff-button ff-button-danger"
+                disabled={isDeletingPage}
+                type="button"
+                onClick={() => void handleDeletePage()}
+              >
+                {isDeletingPage ? 'Deleting...' : 'Delete Page'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
 
       <div className="ff-uibuilder-page-meta">
         <dl>

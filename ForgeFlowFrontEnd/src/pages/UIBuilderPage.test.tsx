@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createPage,
   createPageComponent,
+  deletePage,
   getPage,
   getPages,
   updatePage,
@@ -16,6 +17,7 @@ vi.mock('../api/uiBuilderApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api/uiBuilderApi')>()),
   createPage: vi.fn(),
   createPageComponent: vi.fn(),
+  deletePage: vi.fn(),
   getPage: vi.fn(),
   getPages: vi.fn(),
   updatePage: vi.fn(),
@@ -105,6 +107,7 @@ describe('UIBuilderPage', () => {
     vi.mocked(getPage).mockImplementation(async (pageId) => (pageId === 12 ? settingsPage : dashboardPage));
     vi.mocked(createPage).mockResolvedValue({ ...settingsPage, id: 13, name: 'Reports', slug: 'reports' });
     vi.mocked(createPageComponent).mockResolvedValue({ ...dashboardPage.components[0], id: 23, component_type: 'card' });
+    vi.mocked(deletePage).mockResolvedValue();
     vi.mocked(updatePage).mockResolvedValue({ ...dashboardPage, name: 'Executive Dashboard' });
     vi.mocked(updatePageComponent).mockResolvedValue({ ...dashboardPage.components[0], label: 'Hero Layout' });
   });
@@ -258,6 +261,54 @@ describe('UIBuilderPage', () => {
     }));
   });
 
+  it('cancels page deletion from the confirmation dialog', async () => {
+    render(<UIBuilderPage project={currentProject} />);
+
+    await screen.findByText('Page Settings');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Page' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Delete Dashboard?' });
+    expect(dialog).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Delete Dashboard?' })).not.toBeInTheDocument();
+    expect(deletePage).not.toHaveBeenCalled();
+  });
+
+  it('deletes the selected page and selects the next remaining page', async () => {
+    vi.mocked(getPages)
+      .mockResolvedValueOnce(pageSummaries)
+      .mockResolvedValueOnce([pageSummaries[1]]);
+
+    render(<UIBuilderPage project={currentProject} />);
+
+    await screen.findByText('Page Settings');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Page' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete Dashboard?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete Page' }));
+
+    await waitFor(() => expect(deletePage).toHaveBeenCalledWith(11));
+    await waitFor(() => expect(getPages).toHaveBeenCalledTimes(2));
+    expect(await screen.findByLabelText('Settings component tree')).toBeInTheDocument();
+    expect(screen.getByText('Page deleted.')).toBeInTheDocument();
+    expect(getPage).toHaveBeenCalledWith(12);
+  });
+
+  it('keeps the current page visible when page deletion fails', async () => {
+    vi.mocked(deletePage).mockRejectedValueOnce(new Error('Delete failed'));
+
+    render(<UIBuilderPage project={currentProject} />);
+
+    await screen.findByText('Page Settings');
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Page' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete Dashboard?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete Page' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Unable to delete this page. Please try again.');
+    expect(screen.getByLabelText('Dashboard component tree')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Delete Dashboard?' })).toBeInTheDocument();
+  });
+
   it('renders reviewer mode without mutation controls', async () => {
     render(<UIBuilderPage project={currentProject} isReviewer />);
 
@@ -265,11 +316,13 @@ describe('UIBuilderPage', () => {
     expect(screen.queryByRole('button', { name: '+ New Page' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add Component' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save Page' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete Page' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Root Layout/i }));
     expect(screen.queryByRole('button', { name: 'Save Component' })).not.toBeInTheDocument();
     expect(createPage).not.toHaveBeenCalled();
     expect(createPageComponent).not.toHaveBeenCalled();
+    expect(deletePage).not.toHaveBeenCalled();
     expect(updatePage).not.toHaveBeenCalled();
     expect(updatePageComponent).not.toHaveBeenCalled();
   });
