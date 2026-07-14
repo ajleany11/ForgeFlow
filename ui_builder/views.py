@@ -398,11 +398,11 @@ class PageComponentViewSet(viewsets.ModelViewSet):
             qs = component.bindings.select_related('component__page')
             if binding_type:
                 qs = qs.filter(binding_type=binding_type)
-            return Response(ComponentBindingSerializer(qs, many=True).data)
+            return Response(ComponentBindingSerializer(qs, many=True, context={'request': request}).data)
         assert_project_write_access(component.page.project, request.user)
         data = request.data.copy()
         data['component'] = component.id
-        serializer = ComponentBindingSerializer(data=data)
+        serializer = ComponentBindingSerializer(data=data, context={'request': request})
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -423,13 +423,13 @@ class PageComponentViewSet(viewsets.ModelViewSet):
             component=component, pk=binding_pk,
         )
         if request.method == 'GET':
-            return Response(ComponentBindingSerializer(binding).data)
+            return Response(ComponentBindingSerializer(binding, context={'request': request}).data)
         assert_project_write_access(component.page.project, request.user)
         if request.method == 'DELETE':
             binding.delete()
             return Response(status=status.HTTP_204_NO_CONTENT)
         partial = request.method == 'PATCH'
-        serializer = ComponentBindingSerializer(binding, data=request.data, partial=partial)
+        serializer = ComponentBindingSerializer(binding, data=request.data, partial=partial, context={'request': request})
         if serializer.is_valid():
             serializer.save()
             return Response(serializer.data)
