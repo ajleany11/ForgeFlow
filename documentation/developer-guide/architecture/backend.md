@@ -2,7 +2,9 @@
 title: Backend architecture
 description: Understand Django application ownership and backend request conventions.
 audience: developers
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 ---
 
 # Backend architecture

@@ -2,7 +2,9 @@
 title: Git Integration and Deployments
 description: Connect project repository metadata and review deployment readiness.
 audience: users
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 ---
 
 # Git Integration and Deployments

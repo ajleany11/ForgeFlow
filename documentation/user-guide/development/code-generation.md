@@ -2,7 +2,9 @@
 title: Code Generation
 description: Generate, inspect, preview, and export a project package.
 audience: users
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 ---
 
 # Code Generation

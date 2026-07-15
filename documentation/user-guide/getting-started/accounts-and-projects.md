@@ -2,7 +2,9 @@
 title: Accounts and projects
 description: Sign in, create a project, switch projects, and respond to invitations.
 audience: users
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 ---
 
 # Accounts and projects

@@ -2,7 +2,9 @@
 title: Tasks and sprints
 description: Plan project work on the task board and group it into sprints.
 audience: users
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 ---
 
 # Tasks and sprints

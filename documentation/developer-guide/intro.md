@@ -2,7 +2,9 @@
 title: ForgeFlow Developer Guide
 description: Maintain, test, extend, and release the ForgeFlow platform.
 audience: developers
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 slug: /
 sidebar_position: 1
 ---

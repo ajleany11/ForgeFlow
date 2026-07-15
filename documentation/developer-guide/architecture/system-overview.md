@@ -2,7 +2,9 @@
 title: System overview
 description: Follow data from the browser through project-scoped APIs to generation output.
 audience: developers
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 ---
 
 # System overview

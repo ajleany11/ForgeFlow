@@ -60,7 +60,10 @@ export default function Home(): ReactNode {
       <main className={styles.main}>
         <section className={styles.hero}>
           <div className={styles.heroCopy}>
-            <Heading as="h1">ForgeFlow<br />Documentation</Heading>
+            <Heading as="h1">
+              <span className={styles.titleLine}>ForgeFlow</span>
+              <span className={`${styles.titleLine} ${styles.titleLineNoWrap}`}>Documentation</span>
+            </Heading>
             <p className={styles.tagline}>Build with clarity.</p>
             <p className={styles.lede}>Learn the product from first project to generated application, or inspect the platform architecture and API.</p>
             <div className={styles.actions}>

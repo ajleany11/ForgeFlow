@@ -2,7 +2,9 @@
 title: Discussions, activity, and team
 description: Review project conversations, audit activity, and manage membership.
 audience: users
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 ---
 
 # Discussions, activity, and team

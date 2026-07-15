@@ -2,7 +2,9 @@
 title: Validate a generated package
 description: Smoke-test exported backend, frontend, API, and documentation output from a clean directory.
 audience: developers
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 ---
 
 # Validate a generated package

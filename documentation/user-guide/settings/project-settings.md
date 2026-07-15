@@ -2,7 +2,9 @@
 title: Project Settings
 description: Configure project identity, environments, defaults, and owner-managed membership.
 audience: users
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 ---
 
 # Project Settings

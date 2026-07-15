@@ -2,7 +2,9 @@
 title: Roles and permissions
 description: Understand owner, developer, and reviewer access within a project.
 audience: users
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 ---
 
 # Roles and permissions

@@ -2,7 +2,9 @@
 title: Timeline and milestones
 description: Track scheduled project events, delivery targets, and progress.
 audience: users
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 ---
 
 # Timeline and milestones

@@ -2,7 +2,9 @@
 title: Welcome to ForgeFlow
 description: Understand what ForgeFlow builds and how the product areas fit together.
 audience: users
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 slug: /
 sidebar_position: 1
 ---

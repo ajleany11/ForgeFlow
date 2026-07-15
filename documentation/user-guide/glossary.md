@@ -2,7 +2,9 @@
 title: Glossary
 description: Definitions for the main ForgeFlow product and generation concepts.
 audience: users
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 ---
 
 # Glossary

@@ -2,7 +2,9 @@
 title: Build your first application
 description: Follow the shortest supported path from a new project to generated files.
 audience: users
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 ---
 
 # Build your first application

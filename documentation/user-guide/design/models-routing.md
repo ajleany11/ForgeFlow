@@ -2,7 +2,9 @@
 title: Models & Routing
 description: Define application models, fields, relationships, and routes.
 audience: users
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 ---
 
 # Models & Routing

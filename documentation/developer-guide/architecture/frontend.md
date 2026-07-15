@@ -2,7 +2,9 @@
 title: Frontend architecture
 description: Understand the React application shell, page ownership, APIs, and state boundaries.
 audience: developers
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 ---
 
 # Frontend architecture

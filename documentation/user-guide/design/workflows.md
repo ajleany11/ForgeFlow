@@ -2,7 +2,9 @@
 title: Workflow Designer
 description: Create, connect, configure, validate, and save workflow graphs.
 audience: users
-last_reviewed: 2026-07-03
+last_reviewed: 2026-07-15
+last_update:
+  date: 2026-07-15
 ---
 
 # Workflow Designer
