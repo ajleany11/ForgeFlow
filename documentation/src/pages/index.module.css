@@ -1,5 +1,6 @@
 .main {
   --grid-line: color-mix(in srgb, var(--ff-border) 38%, transparent);
+  background-color: var(--ff-bg);
   background:
     linear-gradient(var(--grid-line) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),

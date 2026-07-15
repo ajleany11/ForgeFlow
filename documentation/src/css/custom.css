@@ -18,9 +18,14 @@
   --ff-cyan: #0891b2;
 }
 
-[data-theme='dark'] {
+html[data-theme='dark'] {
   --ifm-background-color: #061321;
   --ifm-background-surface-color: #0a1929;
+  --ifm-card-background-color: #0a1a2b;
+  --ifm-color-emphasis-100: #0a1a2b;
+  --ifm-color-emphasis-200: #10273a;
+  --ifm-color-content: #e8f2fb;
+  --ifm-color-content-secondary: #9bb0c7;
   --ifm-navbar-background-color: rgba(5, 16, 29, .94);
   --ifm-footer-background-color: #04101c;
   --ifm-color-primary: #22d3ee;
@@ -40,8 +45,8 @@
   --ff-cyan: #22d3ee;
 }
 
-html { scroll-behavior: smooth; }
-body { background: var(--ff-bg); }
+html { scroll-behavior: smooth; background: var(--ff-bg); }
+body, #__docusaurus, .main-wrapper, .theme-doc-sidebar-container { background: var(--ff-bg); }
 .navbar { border-bottom: 1px solid var(--ff-border); box-shadow: none; backdrop-filter: blur(12px); }
 .navbar__brand { margin-right: 2.5rem; }
 .navbar__logo { height: 2.25rem; }
