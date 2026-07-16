@@ -2,9 +2,9 @@
 title: Database Explorer
 description: Inspect the project ERD, fields, constraints, and relationships.
 audience: users
-last_reviewed: 2026-07-15
+last_reviewed: 2026-07-16
 last_update:
-  date: 2026-07-15
+  date: 2026-07-16
 ---
 
 # Database Explorer
@@ -20,5 +20,9 @@ Each table node shows its application label, model name, description, field type
 - Use the minimap to navigate a large model.
 - Select a table to open its details panel.
 - Refresh after model or relationship changes.
+
+The selected table's panel summarizes its fields and incoming and outgoing relationships.
+
+![ForgeFlow Database Explorer showing the seeded entity relationship diagram and Asset table details.](./assets/database-explorer-erd.png)
 
 Database Explorer does not edit model positions or definitions. Make structural changes in Models & Routing, then refresh the ERD.

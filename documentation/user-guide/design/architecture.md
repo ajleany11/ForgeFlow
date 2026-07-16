@@ -2,9 +2,9 @@
 title: Architecture Designer
 description: Build and arrange the high-level application architecture graph.
 audience: users
-last_reviewed: 2026-07-15
+last_reviewed: 2026-07-16
 last_update:
-  date: 2026-07-15
+  date: 2026-07-16
 ---
 
 # Architecture Designer
@@ -18,6 +18,10 @@ The Architecture Designer stores a project canvas containing nodes, edges, and a
 3. Drag from one node handle to another to create a connection.
 4. Drag nodes to refine the layout, or use **Auto arrange** for a deterministic left-to-right layout.
 5. Select a node or edge to inspect it. Double-click a node to edit it.
+
+The details panel identifies the selected component and lists every connection attached to it.
+
+![ForgeFlow Architecture Designer showing connected application components and the selected API node details.](./assets/architecture-designer-canvas.png)
 
 Duplicate connections are rejected. Deleting a node also removes its attached edges. Canvas changes preserve the backend payload shape: nodes, edges, and viewport.
 

@@ -1,10 +1,10 @@
 ---
 title: API Designer
-description: Define endpoint methods, paths, schemas, and generated DRF previews.
+description: Define endpoint methods, paths, schemas, and generation options.
 audience: users
-last_reviewed: 2026-07-15
+last_reviewed: 2026-07-16
 last_update:
-  date: 2026-07-15
+  date: 2026-07-16
 ---
 
 # API Designer
@@ -17,7 +17,11 @@ API Designer manages reusable schemas and endpoint definitions for the generated
 2. Create an endpoint with its HTTP method, path, name, and description.
 3. Choose request and response schemas as required.
 4. Configure authentication, permissions, pagination, filtering, ordering, or other supported options.
-5. Save, validate, and inspect the generated Django REST Framework preview.
+5. Save the endpoint and inspect its linked route, request schema, and response schema metadata.
+
+The selected endpoint editor keeps its method, path, linked schemas, and generation options visible together.
+
+![ForgeFlow API Designer showing a selected maintenance-request endpoint and its linked schemas.](./assets/api-designer-endpoint-editor.png)
 
 Method accents and selected states help distinguish endpoint cards. The current API provides endpoint and schema definitions, not a relationship graph, so API Designer remains a list-and-detail editor rather than a canvas.
 

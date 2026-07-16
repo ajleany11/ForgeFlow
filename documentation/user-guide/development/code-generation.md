@@ -2,9 +2,9 @@
 title: Code Generation
 description: Generate, inspect, preview, and export a project package.
 audience: users
-last_reviewed: 2026-07-15
+last_reviewed: 2026-07-16
 last_update:
-  date: 2026-07-15
+  date: 2026-07-16
 ---
 
 # Code Generation
@@ -19,6 +19,10 @@ Code Generation converts the current ForgeFlow project into an intermediate repr
 4. Browse file summaries by root, application label, category, and path.
 5. Open individual file previews when investigating a result.
 6. Export the generated package when it is ready for external validation.
+
+Select a file in the generated tree to inspect the exact source ForgeFlow produced before exporting the package.
+
+![ForgeFlow Code Generation page showing the generated file tree and selected source preview.](./assets/generated-file-preview.png)
 
 Regeneration replaces the stored generated representation for the project. Treat ForgeFlow design data—not edited generated output—as the source of truth.
 

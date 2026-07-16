@@ -93,10 +93,10 @@ class Command(BaseCommand):
             Milestone(project=project, title='Internal launch', date=today + timedelta(days=14), percent=25, tone='#4cbf7c'),
         ])
         TimelineEvent.objects.bulk_create([
-            TimelineEvent(project=project, label='Discovery', start=5, width=18, color='#55b95e'),
-            TimelineEvent(project=project, label='Data and APIs', start=20, width=35, color='#6d4bd6'),
-            TimelineEvent(project=project, label='Workflow and UI', start=48, width=32, color='#3578d8'),
-            TimelineEvent(project=project, label='Pilot readiness', start=76, width=20, color='#f6b73d'),
+            TimelineEvent(project=project, label='Discovery', start_date=today - timedelta(days=14), end_date=today - timedelta(days=7), color='#55b95e'),
+            TimelineEvent(project=project, label='Data and APIs', start_date=today - timedelta(days=6), end_date=today + timedelta(days=2), color='#6d4bd6'),
+            TimelineEvent(project=project, label='Workflow and UI', start_date=today + timedelta(days=1), end_date=today + timedelta(days=9), color='#3578d8'),
+            TimelineEvent(project=project, label='Pilot readiness', start_date=today + timedelta(days=8), end_date=today + timedelta(days=14), color='#f6b73d'),
         ])
         GraphChange.objects.bulk_create([
             GraphChange(project=project, title='Maintenance request approval added', author_name=owner.get_full_name()),

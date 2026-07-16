@@ -2,9 +2,9 @@
 title: Accounts and projects
 description: Sign in, create a project, switch projects, and respond to invitations.
 audience: users
-last_reviewed: 2026-07-15
+last_reviewed: 2026-07-16
 last_update:
-  date: 2026-07-15
+  date: 2026-07-16
 ---
 
 # Accounts and projects
@@ -18,9 +18,13 @@ Previously used accounts can be remembered in the account switcher. Removing a r
 ## Create a project
 
 1. Open the project menu in the header.
-2. Choose **Create project**.
+2. Choose **Create new project**.
 3. Enter a name, slug, and optional description.
 4. Submit the form. The creator becomes the project owner.
+
+The dialog previews the slug that ForgeFlow derives from the project name; you can edit it before creating the project.
+
+![ForgeFlow Create project dialog with project name, slug, and description fields.](./assets/create-project-form.png)
 
 The project slug identifies the project in project-scoped requests. Keep it short, readable, and unique.
 
