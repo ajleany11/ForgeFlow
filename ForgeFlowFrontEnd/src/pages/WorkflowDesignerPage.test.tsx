@@ -24,10 +24,13 @@ vi.mock('../api/workflowApi', async (importOriginal) => ({
 }));
 
 vi.mock('../components/Workflow/WorkflowNodePalette', () => ({
-  WorkflowNodePalette: ({ onAddNode }: { onAddNode: (nodeType: 'start' | 'task') => void }) => (
+  WorkflowNodePalette: ({ onAddNode, disabled }: {
+    onAddNode: (nodeType: 'start' | 'task') => void;
+    disabled?: boolean;
+  }) => (
     <aside>
       <span>Node palette</span>
-      <button type="button" onClick={() => onAddNode('task')}>Add Task Node</button>
+      <button type="button" disabled={disabled} onClick={() => onAddNode('task')}>Add Task Node</button>
     </aside>
   ),
 }));
@@ -206,7 +209,7 @@ describe('WorkflowDesignerPage graph persistence', () => {
 
     render(<WorkflowDesignerPage project={currentProject} />);
 
-    await screen.findByTestId('workflow-canvas');
+    await waitFor(() => expect(screen.getByTestId('workflow-canvas')).toHaveAttribute('data-position', '80,80'));
     fireEvent.click(screen.getByRole('button', { name: 'Add Task Node' }));
 
     await waitFor(() => expect(bulkUpdateWorkflow).toHaveBeenCalledWith(4, expect.objectContaining({
@@ -234,6 +237,36 @@ describe('WorkflowDesignerPage graph persistence', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:workflow');
 
     clickMock.mockRestore();
+  });
+
+  it('blocks graph mutations until the workflow has loaded', async () => {
+    let resolveWorkflows: (() => void) | undefined;
+    vi.mocked(getWorkflows).mockImplementationOnce(() => new Promise((resolve) => {
+      resolveWorkflows = () => resolve({
+        page: '1',
+        status: 'ok',
+        description: '',
+        count: 1,
+        results: [workflow],
+      });
+    }));
+
+    render(<WorkflowDesignerPage project={currentProject} />);
+
+    const addNodeButton = screen.getByRole('button', { name: 'Add Task Node' });
+    expect(addNodeButton).toBeDisabled();
+    fireEvent.click(addNodeButton);
+    expect(bulkUpdateWorkflow).not.toHaveBeenCalled();
+
+    await waitFor(() => expect(getWorkflows).toHaveBeenCalledTimes(1));
+    resolveWorkflows?.();
+    await waitFor(() => expect(screen.getByTestId('workflow-canvas')).toHaveAttribute('data-position', '80,80'));
+    expect(addNodeButton).toBeEnabled();
+
+    fireEvent.click(addNodeButton);
+    await waitFor(() => expect(bulkUpdateWorkflow).toHaveBeenCalledWith(4, expect.objectContaining({
+      nodes: expect.arrayContaining([expect.objectContaining({ node_type: 'task', label: 'Task 2' })]),
+    })));
   });
 
   it('blocks mutation controls for reviewers', async () => {
