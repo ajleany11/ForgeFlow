@@ -29,6 +29,8 @@ try { $listener.Start() } catch { throw "Port $($runtime.port) is already in use
 $env:DJANGO_SETTINGS_MODULE = 'ForgeFlow.demo_settings'
 $env:FORGEFLOW_DEMO_DB = $runtime.database
 $env:FORGEFLOW_DEMO_SECRET_KEY = $runtime.secret
+$previousForgeFlowSecret = $env:FORGEFLOW_SECRET_KEY
+$env:FORGEFLOW_SECRET_KEY = $runtime.secret
 $env:FORGEFLOW_SERVE_FRONTEND = '1'
 try {
     $process = Start-Process -FilePath $python -ArgumentList @(
@@ -38,6 +40,11 @@ try {
       -RedirectStandardError (Join-Path $stateRoot 'waitress.stderr.log')
 } finally {
     Remove-Item Env:DJANGO_SETTINGS_MODULE, Env:FORGEFLOW_DEMO_DB, Env:FORGEFLOW_DEMO_SECRET_KEY, Env:FORGEFLOW_SERVE_FRONTEND -ErrorAction SilentlyContinue
+    if ($null -eq $previousForgeFlowSecret) {
+        Remove-Item Env:FORGEFLOW_SECRET_KEY -ErrorAction SilentlyContinue
+    } else {
+        $env:FORGEFLOW_SECRET_KEY = $previousForgeFlowSecret
+    }
 }
 $process.Id | Set-Content -LiteralPath $pidFile -Encoding ASCII
 

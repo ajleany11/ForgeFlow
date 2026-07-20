@@ -62,6 +62,8 @@ Remove-Item -LiteralPath $database, $baseline -Force -ErrorAction SilentlyContin
 $env:DJANGO_SETTINGS_MODULE = 'ForgeFlow.demo_settings'
 $env:FORGEFLOW_DEMO_DB = $database
 $env:FORGEFLOW_DEMO_SECRET_KEY = $secret
+$previousForgeFlowSecret = $env:FORGEFLOW_SECRET_KEY
+$env:FORGEFLOW_SECRET_KEY = $secret
 $env:FORGEFLOW_DEMO_OWNER_PASSWORD = Convert-SecureStringToPlainText $OwnerPassword
 $env:FORGEFLOW_DEMO_REVIEWER_PASSWORD = Convert-SecureStringToPlainText $ReviewerPassword
 try {
@@ -80,6 +82,11 @@ try {
     Remove-Item Env:DJANGO_SETTINGS_MODULE -ErrorAction SilentlyContinue
     Remove-Item Env:FORGEFLOW_DEMO_DB -ErrorAction SilentlyContinue
     Remove-Item Env:FORGEFLOW_DEMO_SECRET_KEY -ErrorAction SilentlyContinue
+    if ($null -eq $previousForgeFlowSecret) {
+        Remove-Item Env:FORGEFLOW_SECRET_KEY -ErrorAction SilentlyContinue
+    } else {
+        $env:FORGEFLOW_SECRET_KEY = $previousForgeFlowSecret
+    }
 }
 
 Copy-Item -LiteralPath $database -Destination $baseline -Force

@@ -10,21 +10,41 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
-from pathlib import Path
 from datetime import timedelta
+import os
+from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
+def load_local_environment() -> None:
+    """Load local-only Django configuration without overriding real environment values."""
+    environment_file = BASE_DIR / '.env'
+    if not environment_file.exists():
+        return
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-kg+nq=6243l_xewtmxy%h)7#w4y3h1%-r6qi+v)=sfzbblx_z0'
+    for raw_line in environment_file.read_text(encoding='utf-8').splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+        name, value = line.split('=', 1)
+        name = name.strip()
+        if name in {'FORGEFLOW_SECRET_KEY', 'FORGEFLOW_DEBUG'}:
+            os.environ.setdefault(name, value.strip().strip('"').strip("'"))
+
+
+load_local_environment()
+
+
+SECRET_KEY = os.environ.get('FORGEFLOW_SECRET_KEY', '').strip()
+if not SECRET_KEY:
+    raise ImproperlyConfigured('FORGEFLOW_SECRET_KEY is required.')
+
+DEBUG = os.environ.get('FORGEFLOW_DEBUG', '').strip().lower() in {'1', 'true', 'yes', 'on'}
 
 ALLOWED_HOSTS = [
     "localhost",

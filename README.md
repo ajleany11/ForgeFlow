@@ -17,6 +17,8 @@ The documentation site is a separate Docusaurus application under `documentation
 ```powershell
 py -m venv venv
 venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:FORGEFLOW_SECRET_KEY = [Convert]::ToBase64String((1..48 | ForEach-Object { Get-Random -Maximum 256 }))
+$env:FORGEFLOW_DEBUG = '1'
 venv\Scripts\python.exe manage.py migrate
 venv\Scripts\python.exe manage.py runserver
 ```
@@ -31,6 +33,8 @@ npm.cmd run dev
 ```
 
 The backend runs at `http://127.0.0.1:8000` and the frontend at `http://127.0.0.1:5173`.
+
+`FORGEFLOW_SECRET_KEY` is required for every Django process. Keep it outside version control. `FORGEFLOW_DEBUG` defaults to disabled; set it to `1` only for local development.
 
 ## Documentation site
 

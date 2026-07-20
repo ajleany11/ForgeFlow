@@ -10,6 +10,7 @@ import { WORKFLOW_NODE_ICONS } from '../Graph/graphTheme';
 type WorkflowNodePaletteProps = {
   onDragStart: (nodeType: WorkflowNodeType, event: React.DragEvent) => void;
   onAddNode: (nodeType: WorkflowNodeType) => void;
+  disabled?: boolean;
 };
 
 const NODE_TYPE_DESCRIPTIONS: Record<WorkflowNodeType, string> = {
@@ -30,7 +31,7 @@ const PALETTE_ORDER: WorkflowNodeType[] = [
   'end',
 ];
 
-export function WorkflowNodePalette({ onDragStart, onAddNode }: WorkflowNodePaletteProps) {
+export function WorkflowNodePalette({ onDragStart, onAddNode, disabled = false }: WorkflowNodePaletteProps) {
   const [search, setSearch] = useState('');
 
   const visibleTypes = useMemo(() => {
@@ -66,8 +67,11 @@ export function WorkflowNodePalette({ onDragStart, onAddNode }: WorkflowNodePale
             key={nodeType}
             type="button"
             className="ff-palette-item"
-            draggable
-            onDragStart={(event) => onDragStart(nodeType, event)}
+            disabled={disabled}
+            draggable={!disabled}
+            onDragStart={(event) => {
+              if (!disabled) onDragStart(nodeType, event);
+            }}
             onClick={() => onAddNode(nodeType)}
             title={`Add ${NODE_TYPE_LABELS[nodeType]} node`}
           >
