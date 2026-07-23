@@ -5,6 +5,8 @@ export type PageStatus = 'draft' | 'published' | 'archived';
 
 export type ComponentType =
   | 'container'
+  | 'row'
+  | 'column'
   | 'table'
   | 'form'
   | 'card'
@@ -16,7 +18,8 @@ export type ComponentType =
   | 'image'
   | 'text'
   | 'chart'
-  | 'tabs';
+  | 'tabs'
+  | 'modal';
 
 export type BindingType = 'field' | 'action' | 'state' | 'route' | 'context';
 
@@ -218,6 +221,8 @@ export async function deleteComponentBinding(componentId: number, bindingId: num
 
 export const COMPONENT_TYPE_LABELS: Record<ComponentType, string> = {
   container: 'Container',
+  row: 'Row',
+  column: 'Column',
   table: 'Table',
   form: 'Form',
   card: 'Card',
@@ -230,12 +235,18 @@ export const COMPONENT_TYPE_LABELS: Record<ComponentType, string> = {
   text: 'Text',
   chart: 'Chart',
   tabs: 'Tabs',
+  modal: 'Modal',
 };
 
 export const COMPONENT_TYPE_OPTIONS: ComponentType[] = [
-  'container', 'card', 'form', 'table', 'text', 'button',
-  'input', 'select', 'checkbox', 'radio', 'image', 'chart', 'tabs',
+  'container', 'row', 'column', 'card', 'form', 'table', 'text', 'button',
+  'input', 'select', 'checkbox', 'radio', 'image', 'chart', 'tabs', 'modal',
 ];
+
+export async function getUIPagePreview(projectId: number, pageId: number): Promise<string> {
+  const response = await api.get<{ content: string }>('/generator/page-preview/', { params: { project_id: projectId, page_id: pageId } });
+  return response.data.content;
+}
 
 export function generateComponentId(componentType: ComponentType): string {
   return `${componentType}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;

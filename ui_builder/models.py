@@ -31,6 +31,8 @@ class PageComponent(models.Model):
 
     COMPONENT_TYPE_CHOICES = [
         ('container', 'Container'),
+        ('row', 'Row'),
+        ('column', 'Column'),
         ('table', 'Table'),
         ('form', 'Form'),
         ('card', 'Card'),
@@ -43,6 +45,7 @@ class PageComponent(models.Model):
         ('text', 'Text'),
         ('chart', 'Chart'),
         ('tabs', 'Tabs'),
+        ('modal', 'Modal'),
     ]
 
     page = models.ForeignKey(Page, on_delete=models.CASCADE, related_name='components')

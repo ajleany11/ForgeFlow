@@ -17,6 +17,7 @@ from projects.permissions import assert_project_write_access, has_project_access
 from .codegen import generate_files_for_project, generate_named_preview
 from .ir import build_ir_for_project
 from .models import GeneratedFile
+from .scaffold import _component_name
 from .serializers import (
     CodeGenerationSerializer,
     GenerateRequestSerializer,
@@ -101,6 +102,27 @@ class GeneratorViewSet(viewsets.ViewSet):
         content = generate_named_preview(name, language)
 
         return Response({'name': name, 'language': language, 'content': content})
+
+    @extend_schema(tags=['generator'], responses=OpenApiTypes.OBJECT)
+    @action(detail=False, methods=['get'], url_path='page-preview')
+    def page_preview(self, request):
+        project, error = _get_project_for_user(request.query_params.get('project_id'), request.user)
+        if error:
+            return error
+        try:
+            page_id = int(request.query_params.get('page_id', ''))
+        except (TypeError, ValueError):
+            return Response({'detail': 'page_id must be an integer.'}, status=status.HTTP_400_BAD_REQUEST)
+        ir = build_ir_for_project(project.id)
+        page = next((item for item in ir.get('pages', []) if item.get('id') == page_id), None)
+        if page is None:
+            return Response({'detail': 'Page not found in this project.'}, status=status.HTTP_404_NOT_FOUND)
+        path = f"src/pages/{_component_name(page['name'])}.tsx"
+        generated = generate_files_for_project(ir)
+        preview = next((item for item in generated if item['root'] == 'frontend' and item['path'] == path), None)
+        if preview is None:
+            return Response({'detail': 'Unable to render this page preview.'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'path': preview['path'], 'content': preview['content']})
 
     @extend_schema(tags=['generator'], request=GenerateRequestSerializer, responses={201: GeneratedFileSummarySerializer(many=True)})
     @action(detail=False, methods=['post'], url_path='generate')

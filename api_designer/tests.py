@@ -1,6 +1,7 @@
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
+from api_designer.models import ApiSchema
 from models_routing.models import FieldDefinition, ModelDefinition, RouteDefinition
 
 
@@ -47,3 +48,21 @@ class APIDesignerPreviewTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn('testmodels', response.data['router'])
         self.assertIn('TestModelSerializer', response.data['serializer'])
+
+    def test_endpoint_preview_includes_saved_permission_and_mock_response(self):
+        schema = ApiSchema.objects.create(
+            name='Test response', schema={'type': 'object', 'properties': {'title': {'type': 'string'}, 'count': {'type': 'integer'}}},
+        )
+        endpoint = self.route.api_endpoints.get(method='GET')
+        endpoint.permission_requirement = 'IsAdminUser'
+        endpoint.response_schema = schema
+        endpoint.tags = ['test', 'preview']
+        endpoint.save()
+
+        preview = self.client.get(f'/api/api-designer/endpoints/{endpoint.id}/preview/')
+        self.assertEqual(preview.status_code, 200)
+        self.assertIn('permissions.IsAdminUser', preview.data['viewset'])
+
+        mock = self.client.get(f'/api/api-designer/endpoints/{endpoint.id}/mock-response/')
+        self.assertEqual(mock.status_code, 200)
+        self.assertEqual(mock.data['sample'], {'title': 'example', 'count': 0})

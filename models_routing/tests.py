@@ -113,6 +113,16 @@ class FieldDefinitionAPITests(APITestCase):
         self.assertEqual(response.data['model'], self.model_definition.id)
         self.assertTrue(FieldDefinition.objects.filter(model=self.model_definition, name='display_name').exists())
 
+    def test_owner_can_persist_indexed_field_metadata(self):
+        self.client.force_authenticate(user=self.owner)
+
+        response = self.client.patch(self.detail_url, {'indexed': True}, format='json')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data['indexed'])
+        self.field.refresh_from_db()
+        self.assertTrue(self.field.indexed)
+
     def test_owner_can_update_and_delete_field(self):
         self.client.force_authenticate(user=self.owner)
 

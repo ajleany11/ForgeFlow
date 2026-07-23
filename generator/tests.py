@@ -194,6 +194,24 @@ class CodegenTests(TestCase):
         self.assertIn('backend/manage.py', payload['files'])
         self.assertIn('frontend/package.json', payload['files'])
 
+        readme = next(item for item in files if item['root'] == 'docs' and item['path'] == 'README.md')
+        self.assertIn('Django: 6.0.6', readme['content'])
+        self.assertIn('Frontend: React TypeScript', readme['content'])
+        self.assertIn('API: Django REST Framework', readme['content'])
+        self.assertIn('Database: SQLite/PostgreSQL-compatible', readme['content'])
+
+    def test_workflow_documentation_lists_each_configured_step(self):
+        workflow = Workflow.objects.create(project=self.project, name='Review Book')
+        WorkflowNode.objects.create(workflow=workflow, node_id='start', node_type='start', label='Begin review')
+        WorkflowNode.objects.create(workflow=workflow, node_id='approval', node_type='approval', label='Approve title')
+
+        files = generate_files_for_project(build_ir_for_project(self.project.id))
+        workflow_doc = next(item for item in files if item['root'] == 'docs' and item['path'] == 'workflows.md')
+
+        self.assertIn('### Steps', workflow_doc['content'])
+        self.assertIn('- Begin review: start', workflow_doc['content'])
+        self.assertIn('- Approve title: approval', workflow_doc['content'])
+
     def test_generation_is_deterministic(self):
         first = [(item['root'], item['path'], item['content']) for item in generate_files_for_project(self.ir)]
         second = [(item['root'], item['path'], item['content']) for item in generate_files_for_project(self.ir)]
@@ -239,6 +257,19 @@ class CodegenTests(TestCase):
         self.assertIn('<img src="/covers/featured.png" alt="Featured cover"/>', page_file['content'])
         self.assertIn('<label>Genre filter<select name="filters"><option value="">Select an option</option></select></label>', page_file['content'])
         self.assertIn('<section><h3>Summary</h3><p>Configure this component in ForgeFlow.</p></section>', page_file['content'])
+
+    def test_ui_builder_layout_and_modal_components_generate_accessible_tsx(self):
+        page = Page.objects.create(project=self.project, name='Review Layout', slug='review-layout')
+        PageComponent.objects.create(page=page, component_id='row', component_type='row', label='Review row')
+        PageComponent.objects.create(page=page, component_id='column', component_type='column', label='Review column')
+        PageComponent.objects.create(page=page, component_id='modal', component_type='modal', label='Review details')
+
+        files = generate_files_for_project(build_ir_for_project(self.project.id))
+        page_file = next(item for item in files if item['path'] == 'src/pages/ReviewLayout.tsx')
+
+        self.assertIn('<section><h3>Review row</h3>', page_file['content'])
+        self.assertIn('<section><h3>Review column</h3>', page_file['content'])
+        self.assertIn('<div role="dialog" aria-label="Review details">', page_file['content'])
 
     def test_ui_builder_model_bound_table_and_form_generate_model_components(self):
         page = Page.objects.create(project=self.project, name='Model Bound', slug='model-bound')

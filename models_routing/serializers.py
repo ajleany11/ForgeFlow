@@ -69,6 +69,7 @@ class FieldDefinitionSerializer(serializers.ModelSerializer):
             'field_type_display',
             'required',
             'unique',
+            'indexed',
             'default',
             'help_text',
             'order',

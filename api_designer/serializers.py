@@ -64,6 +64,8 @@ class ApiSchemaSerializer(serializers.ModelSerializer):
             'id',
             'name',
             'description',
+            'permission_requirement',
+            'tags',
             'schema',
             'version',
             'endpoint_count',
@@ -181,6 +183,11 @@ class ApiEndpointSerializer(serializers.ModelSerializer):
         if not value.startswith('/'):
             raise serializers.ValidationError("Path must start with '/'.")
         return value
+
+    def validate_tags(self, value):
+        if not isinstance(value, list) or not all(isinstance(tag, str) for tag in value):
+            raise serializers.ValidationError('Tags must be a list of text values.')
+        return list(dict.fromkeys(tag.strip() for tag in value if tag.strip()))
 
 
 # ==================== DRF CODE PREVIEW ====================

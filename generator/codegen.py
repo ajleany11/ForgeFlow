@@ -181,6 +181,8 @@ def _field_to_django(field: Dict[str, Any]) -> str:
 
     if field.get('unique'):
         rendered_kwargs.append('unique=True')
+    elif field.get('indexed'):
+        rendered_kwargs.append('db_index=True')
 
     if field_type not in ('date', 'datetime'):
         default_value = _coerce_default(field_type, field.get('default') or '')

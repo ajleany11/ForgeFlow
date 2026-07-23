@@ -471,6 +471,7 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
         member.notifications_seen_at = timezone.now()
         member.save(update_fields=['notifications_seen_at'])
+        project.notifications.filter(user=request.user, read_at__isnull=True).update(read_at=member.notifications_seen_at)
         return Response({'notifications_seen_at': member.notifications_seen_at})
 
     def _get_scoped_or_404(self, model, error_label, **lookup):
@@ -1463,19 +1464,7 @@ class DashboardMetricsView(APIView):
             for activity in project_activities
         ]
 
-        # Notification badge counts only activity newer than this user's last
-        # "seen" timestamp for this project, so refreshing the page doesn't
-        # keep showing already-viewed activity as new. Members who have never
-        # opened the notifications panel (notifications_seen_at is None) see
-        # the full recent-activity window as unread, matching prior behavior.
-        requesting_member = project.members.filter(user=request.user).first()
-        notifications_seen_at = requesting_member.notifications_seen_at if requesting_member else None
-        if notifications_seen_at:
-            notification_count = sum(
-                1 for activity in project_activities if activity.created_at > notifications_seen_at
-            )
-        else:
-            notification_count = len(recent_activity_list)
+        notification_count = project.notifications.filter(user=request.user, read_at__isnull=True).count()
 
         team_members = [
             {

@@ -9,6 +9,7 @@ import {
   getPages,
   updatePage,
   updatePageComponent,
+  getUIPagePreview,
   type ComponentType,
   type CreatePagePayload,
   type UIPage,
@@ -41,6 +42,7 @@ export function UIBuilderPage({ project, isReviewer = false }: UIBuilderPageProp
   const [isCreatingPage, setIsCreatingPage] = useState(false);
   const [deletingPageId, setDeletingPageId] = useState<number | null>(null);
   const [deletingComponentId, setDeletingComponentId] = useState<number | null>(null);
+  const [tsxPreview, setTsxPreview] = useState<string | null>(null);
 
   const loadPage = useCallback(async (pageId: number) => {
     setIsLoadingPage(true);
@@ -211,6 +213,7 @@ export function UIBuilderPage({ project, isReviewer = false }: UIBuilderPageProp
           <h1 id="uibuilder-title">UI Builder</h1>
           <p>Create pages, build their component tree, and configure each component for {project?.name || 'this project'}.</p>
         </div>
+        {page ? <button className="ff-button" type="button" onClick={() => void getUIPagePreview(projectId, page.id).then(setTsxPreview).catch(() => setNotice('Unable to generate a TSX preview for this page.'))}>Preview TSX</button> : null}
       </div>
 
       {notice && (
@@ -262,6 +265,8 @@ export function UIBuilderPage({ project, isReviewer = false }: UIBuilderPageProp
           isDeletingComponent={deletingComponentId === selectedComponent?.id}
         />
       </div>
+
+      {tsxPreview ? <section className="ff-api-panel ff-generated-preview-panel" aria-label="Generated TSX preview"><div className="ff-api-panel-header"><span>Generated TSX</span><button type="button" onClick={() => setTsxPreview(null)}>Close</button></div><pre><code>{tsxPreview}</code></pre></section> : null}
 
       {isCreatePageOpen && (
         <PageFormModal

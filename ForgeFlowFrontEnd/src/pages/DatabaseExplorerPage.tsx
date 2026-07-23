@@ -32,6 +32,7 @@ const databaseLegend = [
   { label: 'Primary key', abbreviation: 'PK' },
   { label: 'Required', abbreviation: 'REQ' },
   { label: 'Unique', abbreviation: 'UNIQUE' },
+  { label: 'Indexed', abbreviation: 'IDX' },
 ];
 
 const sortedFields = (node: DatabaseErdNode) => [...node.data.fields]
@@ -123,6 +124,7 @@ function DatabaseModelDetailPanel({ selectedNode, nodes, edges, onClose }: Datab
                     {relationshipLabel ? <span>{relationshipLabel}</span> : null}
                     {field.required ? <span>Required</span> : null}
                     {field.unique ? <span>Unique</span> : null}
+                    {field.indexed ? <span>Indexed</span> : null}
                   </div>
                   {field.help_text ? <p>{field.help_text}</p> : null}
                 </article>

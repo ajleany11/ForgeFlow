@@ -22,6 +22,7 @@ export type FieldPayload = {
   field_type: FieldType;
   required: boolean;
   unique: boolean;
+  indexed?: boolean;
   default: string;
   help_text: string;
   order: number;

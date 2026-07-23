@@ -13,6 +13,7 @@ export type DatabaseErdField = {
   field_type_display: string;
   required: boolean;
   unique: boolean;
+  indexed?: boolean;
   default: string;
   help_text: string;
   order: number;

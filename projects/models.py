@@ -107,8 +107,31 @@ class Activity(models.Model):
         verbose_name = 'activity'
         verbose_name_plural = 'activities'
 
+    def save(self, *args, **kwargs):
+        """Persist an in-app notification for each current project member."""
+        is_new = self._state.adding
+        super().save(*args, **kwargs)
+        if is_new:
+            Notification.objects.bulk_create([
+                Notification(project=self.project, user_id=user_id, activity=self, message=self.description)
+                for user_id in ProjectMember.objects.filter(project=self.project).values_list('user_id', flat=True)
+            ])
+
     def __str__(self):
         return f"{self.user.username if self.user else 'Unknown'} - {self.activity_type} on {self.project.name}"
+
+
+class Notification(models.Model):
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name='notifications')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='forgeflow_notifications')
+    activity = models.ForeignKey(Activity, on_delete=models.CASCADE, related_name='notifications')
+    message = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['project', 'user', 'read_at'])]
 
 
 class Task(models.Model):

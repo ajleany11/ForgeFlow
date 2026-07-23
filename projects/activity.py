@@ -13,7 +13,7 @@ def log_project_activity(
     target_name='',
 ):
     """Create one project activity entry with a consistent payload shape."""
-    return Activity.objects.create(
+    activity = Activity.objects.create(
         project=project,
         user=user,
         activity_type=activity_type,
@@ -23,3 +23,4 @@ def log_project_activity(
         target_name=target_name,
         metadata=metadata or {},
     )
+    return activity

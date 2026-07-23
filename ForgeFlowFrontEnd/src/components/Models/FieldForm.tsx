@@ -22,6 +22,7 @@ const emptyPayload: FieldPayload = {
   field_type: 'char',
   required: false,
   unique: false,
+  indexed: false,
   default: '',
   help_text: '',
   order: 0,
@@ -32,6 +33,7 @@ const fieldToPayload = (field: FieldDefinition): FieldPayload => ({
   field_type: field.field_type as FieldType,
   required: field.required,
   unique: field.unique,
+  indexed: field.indexed,
   default: field.default,
   help_text: field.help_text,
   order: field.order,
@@ -179,6 +181,15 @@ export function FieldForm({
             disabled={isSaving}
           />
           <span>Unique</span>
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={Boolean(values.indexed)}
+            onChange={(event) => setValues((current) => ({ ...current, indexed: event.target.checked }))}
+            disabled={isSaving || values.unique}
+          />
+          <span>Indexed</span>
         </label>
       </div>
 

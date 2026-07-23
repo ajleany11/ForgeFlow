@@ -1,9 +1,14 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   API_HTTP_METHOD_OPTIONS,
   type ApiEndpoint,
   type HttpMethod,
   type UpdateApiEndpointPayload,
+  getApiCodePreview,
+  getApiMockResponse,
+  getApiSchemas,
+  type ApiCodePreview,
+  type ApiSchema,
 } from '../../api/apiDesignerApi';
 import { EndpointEmptyState } from './EndpointEmptyState';
 import { EndpointMethodBadge } from './EndpointMethodBadge';
@@ -21,6 +26,10 @@ type EndpointFormState = {
   method: HttpMethod;
   path: string;
   description: string;
+  permission_requirement: string;
+  tags: string;
+  request_schema: string;
+  response_schema: string;
 };
 
 const formatDate = (value?: string) => {
@@ -78,7 +87,17 @@ function EndpointDetailForm({
     method: endpoint.method,
     path: endpoint.path || '',
     description: endpoint.description || '',
+    permission_requirement: endpoint.permission_requirement || 'IsAuthenticated',
+    tags: (endpoint.tags || []).join(', '),
+    request_schema: endpoint.request_schema == null ? '' : String(endpoint.request_schema),
+    response_schema: endpoint.response_schema == null ? '' : String(endpoint.response_schema),
   });
+  const [schemas, setSchemas] = useState<ApiSchema[]>([]);
+  const [preview, setPreview] = useState<ApiCodePreview | null>(null);
+  const [mockResponse, setMockResponse] = useState<unknown>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+
+  useEffect(() => { void getApiSchemas().then(setSchemas).catch(() => setSchemas([])); }, []);
   const [validationError, setValidationError] = useState<string | null>(null);
   const isValid = useMemo(() => form.name.trim().length > 0 && form.path.trim().length > 0, [form.name, form.path]);
 
@@ -96,6 +115,10 @@ function EndpointDetailForm({
       method: form.method,
       path: form.path.trim(),
       description: form.description.trim(),
+      permission_requirement: form.permission_requirement.trim() || 'IsAuthenticated',
+      tags: form.tags.split(',').map((tag) => tag.trim()).filter(Boolean),
+      request_schema: form.request_schema ? Number(form.request_schema) : null,
+      response_schema: form.response_schema ? Number(form.response_schema) : null,
     });
   };
 
@@ -129,6 +152,16 @@ function EndpointDetailForm({
             aria-invalid={!form.name.trim()}
           />
         </label>
+
+        <div className="ff-api-form-grid">
+          <label><span>Permission class</span><input value={form.permission_requirement} onChange={(event) => setForm((current) => ({ ...current, permission_requirement: event.target.value }))} /></label>
+          <label><span>Tags</span><input value={form.tags} placeholder="customers, admin" onChange={(event) => setForm((current) => ({ ...current, tags: event.target.value }))} /></label>
+        </div>
+
+        <div className="ff-api-form-grid">
+          <label><span>Request schema</span><select value={form.request_schema} onChange={(event) => setForm((current) => ({ ...current, request_schema: event.target.value }))}><option value="">None</option>{schemas.map((schema) => <option key={schema.id} value={schema.id}>{schema.name}</option>)}</select></label>
+          <label><span>Response schema</span><select value={form.response_schema} onChange={(event) => setForm((current) => ({ ...current, response_schema: event.target.value }))}><option value="">None</option>{schemas.map((schema) => <option key={schema.id} value={schema.id}>{schema.name}</option>)}</select></label>
+        </div>
 
         <div className="ff-api-form-grid">
           <label>
@@ -191,16 +224,22 @@ function EndpointDetailForm({
           </div>
         </div>
 
-        <div className="ff-api-deferred-note">
-          Permissions and tags are deferred until the backend exposes persistent fields for them.
-        </div>
-
         <div className="ff-api-detail-actions">
           <button className="ff-button ff-button-primary" type="submit" disabled={!isValid || isSaving}>
             {isSaving ? 'Saving...' : 'Save Endpoint'}
           </button>
         </div>
       </form>
+
+      <section className="ff-api-preview-panel" aria-label="Generated API preview">
+        <div className="ff-api-detail-actions">
+          <button className="ff-button" type="button" onClick={() => void getApiCodePreview(endpoint.id).then(setPreview).catch(() => setPreviewError('Link this endpoint to a model route before previewing code.'))}>Preview DRF Code</button>
+          <button className="ff-button" type="button" onClick={() => void getApiMockResponse(endpoint.id).then((result) => setMockResponse(result.sample)).catch(() => setPreviewError('Unable to generate a mock response.'))}>Mock Response</button>
+        </div>
+        {previewError ? <div className="ff-model-form-error" role="alert">{previewError}</div> : null}
+        {preview ? <pre><code>{`${preview.serializer}\n\n${preview.viewset}\n\n${preview.router}`}</code></pre> : null}
+        {mockResponse !== null ? <pre><code>{JSON.stringify(mockResponse, null, 2)}</code></pre> : null}
+      </section>
     </section>
   );
 }

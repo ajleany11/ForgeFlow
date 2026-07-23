@@ -60,6 +60,7 @@ class FieldDefinition(models.Model):
     field_type = models.CharField(max_length=50, choices=FIELD_TYPE_CHOICES)
     required = models.BooleanField(default=False)
     unique = models.BooleanField(default=False)
+    indexed = models.BooleanField(default=False)
     default = models.TextField(blank=True)
     help_text = models.TextField(blank=True)
     order = models.PositiveIntegerField(default=0)

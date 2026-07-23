@@ -37,6 +37,8 @@ class ApiEndpoint(models.Model):
     path = models.CharField(max_length=255)
     method = models.CharField(max_length=10, choices=HTTP_METHOD_CHOICES, default="GET")
     description = models.TextField(blank=True)
+    permission_requirement = models.CharField(max_length=120, blank=True, default='IsAuthenticated')
+    tags = models.JSONField(default=list, blank=True)
     request_schema = models.ForeignKey(
         ApiSchema,
         null=True,

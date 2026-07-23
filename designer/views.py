@@ -186,6 +186,7 @@ class ERDDataView(APIView):
                     'field_type_display': FIELD_TYPE_REGISTRY.get(f.field_type, {}).get('django_field', f.field_type),
                     'required': f.required,
                     'unique': f.unique,
+                    'indexed': f.indexed,
                     'default': f.default,
                     'help_text': f.help_text,
                     'order': f.order,

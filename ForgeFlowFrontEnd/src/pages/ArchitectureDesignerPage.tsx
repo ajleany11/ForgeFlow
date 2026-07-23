@@ -81,6 +81,7 @@ export function ArchitectureDesignerPage({ project, isReviewer = false }: Archit
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [visibleNodeTypes, setVisibleNodeTypes] = useState<ArchitectureNodeType[]>(() => Object.keys(ARCHITECTURE_NODE_META) as ArchitectureNodeType[]);
   const flowRef = useRef<ReactFlowInstance<ArchitectureFlowNode, ArchitectureFlowEdge> | null>(null);
   const canvasRef = useRef<CanvasState | null>(null);
   const nodesRef = useRef<ArchitectureFlowNode[]>([]);
@@ -89,7 +90,9 @@ export function ArchitectureDesignerPage({ project, isReviewer = false }: Archit
   const saveVersionRef = useRef(0);
   const suppressViewportSaveRef = useRef(false);
 
-  const flowEdges = useMemo(() => architectureEdges.map(toFlowEdge), [architectureEdges]);
+  const visibleNodes = useMemo(() => flowNodes.filter((node) => visibleNodeTypes.includes(node.data.nodeType)), [flowNodes, visibleNodeTypes]);
+  const visibleIds = useMemo(() => new Set(visibleNodes.map((node) => node.id)), [visibleNodes]);
+  const flowEdges = useMemo(() => architectureEdges.filter((edge) => visibleIds.has(edge.source) && visibleIds.has(edge.target)).map(toFlowEdge), [architectureEdges, visibleIds]);
   const selectedNode = flowNodes.find((node) => node.id === selectedNodeId) || null;
   const nodeMap = useMemo(() => new Map(flowNodes.map((node) => [node.id, node])), [flowNodes]);
 
@@ -339,6 +342,7 @@ export function ArchitectureDesignerPage({ project, isReviewer = false }: Archit
       </div>
 
       {isReviewer ? <div className="ff-state-banner"><span>You have read-only access to this architecture diagram.</span></div> : null}
+      <fieldset className="ff-architecture-filters"><legend>Filter node types</legend>{nodeTypeOptions.map((option) => <label key={option.value}><input type="checkbox" checked={visibleNodeTypes.includes(option.value)} onChange={(event) => setVisibleNodeTypes((current) => event.target.checked ? [...current, option.value] : current.filter((value) => value !== option.value))} />{option.label}</label>)}</fieldset>
       {(isLoading || isSaving || error || notice) ? (
         <div className={`ff-state-banner ${error ? 'error' : ''}`}>
           <span>{error || notice || (isLoading ? 'Loading architecture canvas...' : 'Saving canvas...')}</span>
@@ -351,7 +355,7 @@ export function ArchitectureDesignerPage({ project, isReviewer = false }: Archit
           <ForgeFlowGraphCanvas<ArchitectureFlowNode, ArchitectureFlowEdge>
             key={canvas?.id || projectId}
             containerClassName="ff-architecture-canvas"
-            nodes={flowNodes}
+            nodes={visibleNodes}
             edges={flowEdges}
             nodeTypes={architectureNodeTypes}
             defaultViewport={canvas?.viewport || defaultViewport}

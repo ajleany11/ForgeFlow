@@ -41,5 +41,4 @@ Resolve schema warnings in the owning view or serializer. Do not change runtime 
 - Update `last_reviewed` only after verification.
 - Build with broken-link checking enabled.
 - Test local search from the served production build.
-- Regenerate OpenAPI for API changes.
 - Keep secrets, production URLs, private data, and build output out of the repository.

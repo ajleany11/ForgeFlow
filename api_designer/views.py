@@ -33,6 +33,56 @@ from .models import ApiEndpoint, ApiSchema
 from .serializers import ApiEndpointSerializer, ApiSchemaSerializer, DRFPreviewSerializer
 
 
+def _render_preview(preview_serializer, permission_requirement='IsAuthenticated'):
+    serializer_name = preview_serializer.build_serializer_name()
+    viewset_name = preview_serializer.build_viewset_name()
+    router_prefix = preview_serializer.build_router_prefix()
+    router_basename = preview_serializer.build_router_basename()
+    model = preview_serializer._resolved_model()
+    if model and not preview_serializer.validated_data.get('fields'):
+        field_names = ['id'] + [field.name for field in model.fields.select_related('model').all()]
+        fields_repr = '[' + ', '.join(f"'{name}'" for name in field_names) + ']'
+        serializer_code = '\n'.join([
+            'from rest_framework import serializers', '', '',
+            f'class {serializer_name}(serializers.ModelSerializer):', '    class Meta:',
+            f'        model = {model.name}  # {model.app_label}.{model.name}', f'        fields = {fields_repr}',
+        ])
+    else:
+        field_lines = preview_serializer.get_field_lines() or ['    pass']
+        serializer_code = '\n'.join(['from rest_framework import serializers', '', '', f'class {serializer_name}(serializers.Serializer):', *field_lines])
+    permission_class = permission_requirement.strip() or 'IsAuthenticated'
+    viewset_code = '\n'.join([
+        'from rest_framework import permissions, viewsets', f'from .serializers import {serializer_name}', '', '',
+        f'class {viewset_name}(viewsets.ModelViewSet):', f'    serializer_class = {serializer_name}',
+        f'    permission_classes = [permissions.{permission_class}]', '    queryset = []  # Replace with your queryset',
+    ])
+    router_code = '\n'.join([
+        'from rest_framework.routers import DefaultRouter', f'from .views import {viewset_name}', '', '',
+        'router = DefaultRouter()', f"router.register(r'{router_prefix}', {viewset_name}, basename='{router_basename}')", '', 'urlpatterns = router.urls',
+    ])
+    return {'serializer': serializer_code, 'viewset': viewset_code, 'router': router_code}
+
+
+def _mock_from_schema(schema):
+    if not schema:
+        return {}
+    payload = schema.schema or {}
+    def build(value):
+        if 'example' in value:
+            return value['example']
+        kind = value.get('type')
+        if kind == 'object':
+            return {key: build(item) for key, item in value.get('properties', {}).items()}
+        if kind == 'array':
+            return [build(value.get('items', {}))]
+        if kind in ('integer', 'number'):
+            return 0
+        if kind == 'boolean':
+            return False
+        return value.get('default', 'example')
+    return build(payload)
+
+
 def _user_project_filter(user):
     """
     Return a Q filter that matches projects where the user is the creator
@@ -241,6 +291,22 @@ class ApiEndpointViewSet(viewsets.ModelViewSet):
         assert_project_write_access(instance.project, self.request.user)
         instance.delete()
 
+    @action(detail=True, methods=['get'], url_path='preview')
+    def preview(self, request, pk=None):
+        endpoint = self.get_object()
+        if not endpoint.route_definition_id:
+            return Response({'detail': 'Link this endpoint to a model route before previewing generated DRF code.'}, status=status.HTTP_400_BAD_REQUEST)
+        preview_serializer = DRFPreviewSerializer(
+            data={'route_definition': endpoint.route_definition_id}, context={'request': request}
+        )
+        preview_serializer.is_valid(raise_exception=True)
+        return Response(_render_preview(preview_serializer, endpoint.permission_requirement))
+
+    @action(detail=True, methods=['get'], url_path='mock-response')
+    def mock_response(self, request, pk=None):
+        endpoint = self.get_object()
+        return Response({'endpoint_id': endpoint.id, 'sample': _mock_from_schema(endpoint.response_schema)})
+
     @action(detail=False, methods=['post'], url_path='generate')
     def generate(self, request):
         """
@@ -378,64 +444,7 @@ class APIDesignerViewSet(viewsets.ViewSet):
         serializer = DRFPreviewSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
 
-        serializer_name = serializer.build_serializer_name()
-        viewset_name = serializer.build_viewset_name()
-        router_prefix = serializer.build_router_prefix()
-        router_basename = serializer.build_router_basename()
-
-        model = serializer._resolved_model()
-
-        if model and not serializer.validated_data.get('fields'):
-            # Generate a ModelSerializer with a Meta class listing all field names.
-            field_names = ['id'] + [f.name for f in model.fields.select_related('model').all()]
-            fields_repr = '[' + ', '.join(f"'{n}'" for n in field_names) + ']'
-            serializer_code = '\n'.join([
-                'from rest_framework import serializers',
-                '',
-                '',
-                f'class {serializer_name}(serializers.ModelSerializer):',
-                '    class Meta:',
-                f'        model = {model.name}  # {model.app_label}.{model.name}',
-                f'        fields = {fields_repr}',
-            ])
-        else:
-            field_lines = serializer.get_field_lines()
-            if not field_lines:
-                field_lines = ['    pass']
-            serializer_code = '\n'.join([
-                'from rest_framework import serializers',
-                '',
-                '',
-                f'class {serializer_name}(serializers.Serializer):',
-                *field_lines,
-            ])
-
-        viewset_code = '\n'.join([
-            'from rest_framework import viewsets',
-            f'from .serializers import {serializer_name}',
-            '',
-            '',
-            f'class {viewset_name}(viewsets.ModelViewSet):',
-            f'    serializer_class = {serializer_name}',
-            '    queryset = []  # Replace with your queryset',
-        ])
-
-        router_code = '\n'.join([
-            'from rest_framework.routers import DefaultRouter',
-            f'from .views import {viewset_name}',
-            '',
-            '',
-            'router = DefaultRouter()',
-            f"router.register(r'{router_prefix}', {viewset_name}, basename='{router_basename}')",
-            '',
-            'urlpatterns = router.urls',
-        ])
-
-        return Response({
-            'serializer': serializer_code,
-            'viewset': viewset_code,
-            'router': router_code,
-        }, status=status.HTTP_200_OK)
+        return Response(_render_preview(serializer), status=status.HTTP_200_OK)
 
 
 # ==================== OVERVIEW ====================
